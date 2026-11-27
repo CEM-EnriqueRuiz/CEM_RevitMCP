@@ -1,13 +1,16 @@
 ---
 title: Threading and external events
 type: concept
-updated: 2026-10-06
+updated: 2026-11-27
 sources: [plugin/Core/SocketService.cs, plugin/Core/ExternalEventManager.cs, plugin/Core/CommandExecutor.cs, server/src/utils/ConnectionManager.ts, server/src/utils/SocketClient.ts]
 related: [../decisions/0002-command-raises-external-event.md, four-part-tool-pattern.md, ../modules/plugin.md]
 tags: [threading, revit-api, upstream]
 ---
 
 # Threading and external events
+
+> **Since [0028](../decisions/0028-python-mcp-server.md)** (2026-11-27): The client side is now `RevitConnection` in `server/cem_revit_mcp/connection.py`: the same global lock,
+> new socket per call, 5 s connect and 120 s per attempt; the TS names below are history.
 
 **Origin: upstream.** The rule is [0002](../decisions/0002-command-raises-external-event.md).
 

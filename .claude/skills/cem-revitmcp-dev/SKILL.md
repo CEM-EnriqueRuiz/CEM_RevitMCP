@@ -1,12 +1,12 @@
 ---
 name: cem-revitmcp-dev
-description: Add or modify tools in the CEM Revit MCP server — the 4-part pattern (TS tool + C# Command + EventHandler + Models) wired through command.json and a localhost socket. Use when adding an MCP tool that drives Revit, or changing the command set / server. Triggers "MCP tool", "Revit MCP", "add a command to the MCP server", "CEM_AIModeler", "send_code_to_revit".
+description: Add or modify tools in the CEM Revit MCP server — the 4-part pattern (Python tool + C# Command + EventHandler + Models) wired through command.json and a localhost socket. Use when adding an MCP tool that drives Revit, or changing the command set / server. Triggers "MCP tool", "Revit MCP", "add a command to the MCP server", "CEM_AIModeler", "send_code_to_revit".
 ---
 
 # CEM_RevitMCP development
 
 CEM_RevitMCP is a **fork of `mcp-servers-for-revit`** that lets an AI agent drive Revit. A
-TypeScript MCP server (`server/`, 125 MCP tools) talks JSON-RPC over TCP :8080 to a C# plugin
+Python MCP server (`server/`, package `cem_revit_mcp`, 125 MCP tools) talks JSON-RPC over TCP :8080 to a C# plugin
 (`plugin/`, CEM_IAModeler) that dispatches to a command set (`commandset/`,
 CEM_IAModeler_CommandSet, 127 commands registered in `command.json`). It is hosted and deployed by
 CEM_RibbonUI in the sibling `CEM_RevitAPI` repo. Upstream code is marked as such in the wiki; extend
@@ -33,8 +33,8 @@ classes. Procedure page: [csharp-procedure](../../../../../CEM_CSharpExtended/do
 
 ## Hard rules
 
-1. A tool = `server/src/tools/<name>.ts` + `commandset/{Commands,Services,Models}/<Domain>/` + a `command.json` entry → [0001](../../../docs/decisions/0001-extend-via-four-part-pattern.md)
-2. `server.tool("x")`, `CommandName => "x"` and `command.json` `commandName` are byte-identical; a mismatch fails silently → [0001](../../../docs/decisions/0001-extend-via-four-part-pattern.md)
+1. A tool = a `RevitTool` in `server/cem_revit_mcp/tools/<domain>.py` + `commandset/{Commands,Services,Models}/<Domain>/` + a `command.json` entry → [0001](../../../docs/decisions/0001-extend-via-four-part-pattern.md)
+2. `RevitTool(name="x")`, `CommandName => "x"` and `command.json` `commandName` are byte-identical; a mismatch fails silently → [0001](../../../docs/decisions/0001-extend-via-four-part-pattern.md)
 3. The Command never calls the Revit API; the EventHandler owns the Transaction and signals in `finally` → [0002](../../../docs/decisions/0002-command-raises-external-event.md)
 4. Domains from API namespaces; tool prefix == folder == namespace suffix → [0003](../../../docs/decisions/0003-domains-from-api-namespaces.md), [0004](../../../docs/decisions/0004-prefix-equals-folder-equals-namespace.md)
 5. mm in/out, `AIResult<T>` with a readable `Message`, skip-and-warn batches, names and enums, idempotent → [0005](../../../docs/decisions/0005-ai-grade-tool-conventions.md)
@@ -45,16 +45,16 @@ classes. Procedure page: [csharp-procedure](../../../../../CEM_CSharpExtended/do
 10. The code wins over `CEM_RevitMCP.md` (legacy, partly stale) → [doc drift](../../../docs/concepts/doc-drift.md)
 11. `send_code_to_revit` writes the exact code to `%TEMP%\Cemengal\RevitMCP\code\` before it runs; the log line points at it (`"<see result.codeFile>"`) with the mode, document, outcome and duration, and a run that outlives its timeout adds a `late` line. No body in the JSONL, no `Recipes\` dump on ACC → [0027](../../../docs/decisions/0027-send-code-scripts-traced-to-local-temp.md) (superseding [0023](../../../docs/decisions/0023-send-code-scripts-not-persisted.md))
 12. No CEM_API calls here today (the server talks to Revit only); any future one goes through CEM_CSharpExtended's `Api`, never a route or URL in this repo → root [0023](../../../../../docs/decisions/0023-one-shared-request-layer.md)
-13. Nothing writes under ACC or beside the DLL: logs and temporary artefacts go through CEM_CSharpExtended's `CemTempFolder` to `%TEMP%\Cemengal\RevitMCP` (`McpLocalFiles.App`); a new writer goes on the inventory of `server/tests/guards/no-acc-writes.test.ts` → [0026](../../../docs/decisions/0026-logs-and-artefacts-in-local-temp.md), root [0031](../../../../../docs/decisions/0031-nothing-writes-under-acc-logs-in-local-temp.md)
-14. The socket is authenticated: every request carries the listener's token as `params.auth` (`SocketClient.ts` adds it; never bypass it). `SocketService` checks it, in constant time, before `CommandExecutor`, then removes it. Nothing may run a command before that check, and nothing may log, trace or return the token. Log values as `{0}` arguments, never by interpolation: `Logger` escapes every argument (CWE-117). The MCP server runs as the Revit user → [0022](../../../docs/decisions/0022-local-shared-secret-handshake.md)
+13. Nothing writes under ACC or beside the DLL: logs and temporary artefacts go through CEM_CSharpExtended's `CemTempFolder` to `%TEMP%\Cemengal\RevitMCP` (`McpLocalFiles.App`); a new writer goes on the inventory of `server/tests/guards/test_no_acc_writes.py` → [0026](../../../docs/decisions/0026-logs-and-artefacts-in-local-temp.md), root [0031](../../../../../docs/decisions/0031-nothing-writes-under-acc-logs-in-local-temp.md)
+14. The socket is authenticated: every request carries the listener's token as `params.auth` (`server/cem_revit_mcp/connection.py` adds it; never bypass it). `SocketService` checks it, in constant time, before `CommandExecutor`, then removes it. Nothing may run a command before that check, and nothing may log, trace or return the token. Log values as `{0}` arguments, never by interpolation: `Logger` escapes every argument (CWE-117). The MCP server runs as the Revit user → [0022](../../../docs/decisions/0022-local-shared-secret-handshake.md)
 
 The step-by-step procedure is in [add a tool](../../../docs/workflows/add-a-tool.md).
 
 ## Verify
 
 ```bash
-cd server && npx vitest run      # schema tests; write the new tool's test first
-cd server && npm run build       # build/index.js, what the MCP client runs
+cd server && .venv/Scripts/python.exe -m pytest -q    # write the new tool's test first; no build step
+# first time: cd server && python -m venv .venv && .venv/Scripts/python.exe -m pip install -e ".[dev]"
 ```
 
 ```powershell

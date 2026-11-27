@@ -1,7 +1,7 @@
 ---
 title: Smoke test (full chain, live Revit)
 type: workflow
-updated: 2026-11-03
+updated: 2026-11-27
 sources: [CEM_RevitMCP.md, b04b41e, https://github.com/CEM-EnriqueRuiz/CEM_API/issues/82, .mcp.json]
 related: [build-and-deploy.md, test.md, ../modules/family-editing.md, ../concepts/audit-trails.md]
 tags: [verify, smoke-test]
@@ -14,38 +14,39 @@ This is a manual end-to-end check, not a test ([test](test.md)). It was original
 
 ## Prereqs
 
-Revit 2024 with a scratch **project** (and optionally an **.rfa**). `server/build/index.js` built
-(`cd server && npm install && npm run build`). Command set deployed
+Revit 2024 with a scratch **project** (and optionally an **.rfa**). `server\.venv` installed
+(`cd server; python -m venv .venv; .venv\Scripts\python.exe -m pip install -e ".[dev]"`). Command set deployed
 ([build and deploy](build-and-deploy.md)).
 
-## Point the MCP client at the local build
+## Point the MCP client at the local server
 
-The published npm package lacks the Cemengal tools.
+The published npm package of upstream lacks the Cemengal tools; the server is this repo's Python package
+([0028](../decisions/0028-python-mcp-server.md)).
 
-**Claude Code in this repo needs no registration.** `.mcp.json` declares `cem-revit-ai` with the path
-`${CEM_REVITMCP_SERVER:-server/build/index.js}`, relative to the repo root. `server/build/` is not tracked, so a fresh
-checkout still needs `cd server && npm install && npm run build`.
+**Claude Code in this repo needs no registration.** `.mcp.json` declares `cem-revit-ai` as
+`${CEM_REVITMCP_PYTHON:-server\.venv\Scripts\python.exe} -m cem_revit_mcp`, relative to the repo root, with
+backslashes (Claude Code runs it through `cmd`). An old user-scope `cem-revit-ai` running `node …\build\index.js` fails
+(the build is deleted): remove it with `claude mcp remove cem-revit-ai -s user`.
 
-**Any other client, or a session started outside this repo,** registers the build itself:
+**Any other client, or a session started outside this repo,** registers the server itself:
 
 ```json
 { "mcpServers": { "cem-revit-ai": {
-  "command": "node",
-  "args": ["<Cemengal checkout>\\CEM_IA\\CEM_RevitMCP\\server\\build\\index.js"] } } }
+  "command": "<Cemengal checkout>\\CEM_IA\\CEM_RevitMCP\\server\\.venv\\Scripts\\python.exe",
+  "args": ["-m", "cem_revit_mcp"] } } }
 ```
 
-Claude Code: `claude mcp add cem-revit-ai -- node "<…>\CEM_IA\CEM_RevitMCP\server\build\index.js"`.
-The old doc's path has an extra `mcp-servers-for-revit\` level, which is stale.
+A client that speaks only HTTP: start `python -m cem_revit_mcp --transport http --port 8765` and send
+`Authorization: Bearer <the content of %LOCALAPPDATA%\Cemengal\RevitMCP\mcp-http-token>` to
+`http://127.0.0.1:8765/mcp`, with no `Origin` header.
 
-Claude Desktop on the development machine does the same since 2026-10-25: its `revit-mcp` runs
-`C:\Program Files\nodejs\node.exe D:\repos\Cemengal\CEM_IA\CEM_RevitMCP\server\build\index.js` (124 tools, 6 `cem_*`).
-Before, it ran the June 15 bundle copied to `C:\00-CMOT\…\05-CEMAIModeler\Server\index.js` (118 tools, no `cem_*`).
-Colleagues' copy in ACC `05-CEMAIModeler\Server` stays the June bundle until the menu is published
-([CEM_API#82](../sources/issues/CEM-EnriqueRuiz-CEM_API-82.md)).
+Claude Desktop's `revit-mcp` on the development machine ran `node …\server\build\index.js` (since 2026-10-25); that
+build is deleted, so it needs the Python command above. Colleagues' copy in ACC `05-CEMAIModeler\Server` stays the
+June bundle until the menu is published ([CEM_API#82](../sources/issues/CEM-EnriqueRuiz-CEM_API-82.md)).
 
 ## Start the Revit side
 
-Open a project, then Cemengal ribbon → **CEM_RevitAI** ("Open Server": listening on 8080, commands
+Open a project, then Cemengal ribbon → **CEM_AIModeler** ("Open Server": listening on 8080, commands
 loaded). Leave the project active.
 
 ## Run, in order (read-only first)
@@ -151,11 +152,12 @@ Revit's "Guardar archivo" prompt takes `BM_CLICK` on its `&No` button. UI Automa
 
 | Symptom | Cause |
 |---|---|
-| "connect to revit client failed" / 连接到Revit客户端失败 | server not started, or wrong port. A token file left while Revit is closed means a plugin from before the `ApplicationClosing` fix ([0022](../decisions/0022-local-shared-secret-handshake.md)), or a crash |
+| "connect to revit client failed" | server not started, or wrong port. A token file left while Revit is closed means a plugin from before the `ApplicationClosing` fix ([0022](../decisions/0022-local-shared-secret-handshake.md)), or a crash |
 | "Cannot read the Revit MCP token at … (ENOENT)" | the MCP service is not started in Revit, so there is no token file yet ([0022](../decisions/0022-local-shared-secret-handshake.md)) |
 | "Cannot read the Revit MCP token at … (EPERM/EACCES)" | the MCP server runs under another Windows account (a sandbox): by design it cannot read the token; run it as the Revit user |
 | "Revit refused the request: the token … does not match" | the server read a stale or foreign token twice; restart the MCP service in Revit. An old server build, which sends no token, gets a bare "Unauthorized" |
-| tools missing in the client | client on the npm package or a stale build; use local `build/index.js`, `npm run build` |
+| tools missing in the client | client on the upstream npm package or the deleted `build/index.js`; run `python -m cem_revit_mcp` from `server\.venv` |
+| every call times out after `say_hello` | its "Hello MCP!" dialog is modal in Revit: close it |
 | "Method not found" / command not found | registry not deployed, or a name mismatch among the three strings |
 | "No <X>Type available" | the project lacks that type |
 | 0 commands loaded | rebuild CEM_RibbonUI **with Revit closed** |

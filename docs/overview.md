@@ -1,7 +1,7 @@
 ---
 title: CEM_RevitMCP overview
 type: overview
-updated: 2026-10-07
+updated: 2026-11-27
 sources: [README.md, CEM_RevitMCP.md, command.json, CEM_RevitMCP.sln]
 related: [concepts/upstream-and-fork.md, concepts/four-part-tool-pattern.md, modules/toolset.md]
 tags: [overview]
@@ -13,14 +13,14 @@ An **MCP server that lets an AI agent drive Autodesk Revit**. It is a **fork** o
 [`mcp-servers-for-revit`](https://github.com/mcp-servers-for-revit/mcp-servers-for-revit), extended
 by Cemengal from 23 to **127 commands** so Claude can act as a senior Revit modeler (architecture,
 MEP, families, structure, coordination, parameters), with `take_screenshot` as its eyes. It is a
-shipped Cemengal product feature ("CEM_RevitAI" on the Cemengal ribbon), not just a dev tool.
+shipped Cemengal product feature ("CEM_AIModeler" on the Cemengal ribbon), not just a dev tool.
 Upstream vs Cemengal parts: [upstream and fork](concepts/upstream-and-fork.md).
 
 ## Architecture
 
 ```
-MCP client (Claude) ──stdio──► server/ (TS, build/index.js)  ── one tool per file, auto-registered
-                                   │ withRevitConnection: mutex, new TCP socket per call
+MCP client (Claude) ──stdio / loopback HTTP──► server/ (Python, cem_revit_mcp)  ── RevitTool per tool, by domain
+                                   │ RevitConnection: global lock, new TCP socket per call, token as params.auth
                                    ▼ JSON-RPC over TCP :8080
                     plugin/ CEM_IAModeler.dll (in Revit) ── SocketService → CommandExecutor (+ audit log)
                                    │ CommandManager loads by CommandName (reflection) from command.json
@@ -31,7 +31,7 @@ MCP client (Claude) ──stdio──► server/ (TS, build/index.js)  ── on
 
 | Part | Page |
 |---|---|
-| `server/`: TS MCP server, 124 tools, vitest schema suite | [server](modules/server.md) |
+| `server/`: Python MCP server (MCP SDK), 125 tools, pytest suite ([0028](decisions/0028-python-mcp-server.md)) | [server](modules/server.md) |
 | `plugin/`: socket, registry, dispatch, audit log, license-gated toggle | [plugin](modules/plugin.md) |
 | `commandset/`: Commands / Services / Models / Utils by domain | [commandset](modules/commandset.md) |
 | `command.json`: the registry (source of truth, 127 entries) | [command registry](modules/command-registry.md) |
@@ -52,7 +52,7 @@ threads matter: [threading](concepts/threading-and-external-events.md).
   repo.
 - Path: `Cemengal/CEM_IA/CEM_RevitMCP` (flat sibling, not a submodule). Root map:
   [repos/CEM_RevitMCP](../../../docs/repos/CEM_RevitMCP.md) in the root wiki.
-- Revit 2020–2026 (net48 for R20–R24, net8 for R25/R26). Node ≥ 20.
+- Revit 2020–2026 (net48 for R20–R24, net8 for R25/R26). Python ≥ 3.12 for the server.
 
 ## History in one paragraph
 
@@ -62,4 +62,5 @@ domain folders and reached 120 commands, with audit trails, the license gate, th
 pipeline and family-edit sessions (`aa88b96`, 2026-06-15). In August it added agent docs and the
 vitest schema suite ([CEM_API#50](sources/issues/CEM-EnriqueRuiz-CEM_API-50.md)). This wiki was
 bootstrapped on 2026-10-06 and replaces `CEM_RevitMCP.md` as the knowledge base
-([0020](decisions/0020-wiki-is-the-knowledge-base.md)).
+([0020](decisions/0020-wiki-is-the-knowledge-base.md)). On 2026-11-27 the TS server was replaced by a Python one with
+the same tools ([CEM_Workspace#10](sources/issues/CEMENGAL-CEM_Workspace-10.md)).

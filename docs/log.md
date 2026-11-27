@@ -309,3 +309,17 @@ Updated: [0022](decisions/0022-local-shared-secret-handshake.md), [audit trails]
 [plugin](modules/plugin.md), [tests](modules/tests.md), [test](workflows/test.md), `server/tests/TESTS.md`. Doc drift fixed in
 [build and deploy](workflows/build-and-deploy.md): the provisioned SDK is machine-specific, and PATH's `dotnet` works when it
 is 8.0 or later. No deploy; pushed after CEM_CSharpExtended.
+
+## [2026-11-27] ingest | CEMENGAL/CEM_Workspace#10 the Python MCP server replaces the Node one, localhost first
+
+`server/` is the Python package `cem_revit_mcp` on the official MCP SDK; the TS server, npm, esbuild bundle and
+`.mcpb` manifest are deleted, and the vitest suite is ported to pytest (599 tests) → [source page](sources/issues/CEMENGAL-CEM_Workspace-10.md),
+with the replaced-behaviour table, the tests and the live acceptance. New [0028](decisions/0028-python-mcp-server.md);
+[0015](decisions/0015-single-file-bundle.md) and [0016](decisions/0016-schema-only-ts-unit-tests.md) superseded.
+Updated: [server](modules/server.md), [tests](modules/tests.md), [test](workflows/test.md),
+[build and deploy](workflows/build-and-deploy.md), [smoke test](workflows/smoke-test.md), [add a tool](workflows/add-a-tool.md),
+[overview](overview.md), [index](index.md), `CLAUDE.md`, `AGENTS.md`, the `cem-revitmcp-dev` skill and agent, `.mcp.json`
+(`CEM_REVITMCP_PYTHON`). Doc drift fixed where touched: the ribbon button is CEM_AIModeler. Pages that still name
+the TS files as history ([0021](decisions/0021-loopback-only-socket.md), [0022](decisions/0022-local-shared-secret-handshake.md),
+[four-part pattern](concepts/four-part-tool-pattern.md), [threading](concepts/threading-and-external-events.md)) now
+read through 0028: `connection.py` is the port of `ConnectionManager.ts` and `SocketClient.ts`.

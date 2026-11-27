@@ -42,7 +42,8 @@ if ($escapeArgs) {
 }
 
 # --- McpAuthToken.Write(folder, token) under two readers:
-# - the TS client's readFileSync in a tight loop, in a Node process (it shares delete): the POSIX rename's case;
+# - the Python client's own read (token_reader.py, RevitTokenFile.read_text) in a tight loop, in its own process
+#   (it shares delete, as Node's readFileSync did): the POSIX rename's case;
 # - here, a scanner-like .NET reader that does NOT share delete (FileShare.Read), holding each open for about 2 ms
 #   every 10 ms: the bounded retry's case. One that never lets go cannot be outwaited; the write then fails clearly.
 Add-Type -TypeDefinition @"

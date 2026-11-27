@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cem-revit-mcp"
+version = "2.0.0"
+description = "Cemengal's Revit MCP server: drives Revit through the CEM_IAModeler plugin's authenticated loopback socket"
+requires-python = ">=3.12"
+dependencies = [
+    "mcp>=1.26,<2",
+    "pydantic>=2",
+    "jsonschema>=4.20",
+    "uvicorn>=0.30",
+    "pywin32>=306; sys_platform == 'win32'",
+]
+
+# The test runner, for development only (docs/workflows/test.md)
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+cem-revit-mcp = "cem_revit_mcp.cli:main"
+
+# Only the package ships; tests/ stays out of the wheel
+[tool.hatch.build.targets.wheel]
+packages = ["cem_revit_mcp"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# starlette.testclient on httpx (the HTTP transport tests): a deprecation notice, not a failure
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient` is deprecated"]

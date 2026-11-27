@@ -2,13 +2,17 @@
 title: "0022 Local shared-secret handshake for the Revit socket"
 type: decision
 status: current
-updated: 2026-11-09
+updated: 2026-11-27
 sources: ["the user, 2026-11-01 («Con la SEG5 hacemos lo que recomiendas»)", "the security review of CEMENGAL/CEM_Workspace#5 (SEC-5)", plugin/Security/McpAuthToken.cs, plugin/Core/SocketService.cs, plugin/Utils/ActionLogger.cs, plugin/Utils/McpLocalFiles.cs, server/src/utils/SocketClient.ts, plugin/Utils/Logger.cs, "CEMENGAL/CEM_AutocadAPI#4 part 2 (the user, 2026-11-09: «Sigue con la parte 2»): LogText replaced by CEM_CSharpExtended's XStringExtensions.EscapeForLog", "the SEC-5 fix batch, 2026-11-02 (the user: «respecto a SEC-5 hacemos lo que propones»)", server/tests/plugin/runtime.test.ts, server/tests/utils/auth.test.ts, server/tests/guards/socket-auth-pins.test.ts, server/tests/guards/no-acc-writes.test.ts, "the second SEC-5 batch, 2026-11-02 (the user: «2. sí»)", plugin/Core/CommandManager.cs, server/tests/guards/log-format.test.ts]
 related: [0021-loopback-only-socket.md, 0014-license-gated-listener.md, 0027-send-code-scripts-traced-to-local-temp.md, ../concepts/audit-trails.md, ../modules/plugin.md, ../modules/server.md]
 tags: [security, socket, divergence]
 ---
 
 # 0022 Local shared-secret handshake for the Revit socket
+
+> **Since [0028](0028-python-mcp-server.md)** (2026-11-27): The server side (token read, `params.auth`, one retry on -33200) now lives in
+> `server/cem_revit_mcp/connection.py`, tested by `server/tests/connection/test_auth.py`; the guards are
+> `server/tests/guards/test_*.py`. The TS paths below are history.
 
 **Status: current since 2026-11-01** (SEC-5). It was proposed on 2026-10-06 as a follow-up to
 [0021](0021-loopback-only-socket.md). It was decided before the CEM_Modeler pilot, in which a Codex agent drives Revit

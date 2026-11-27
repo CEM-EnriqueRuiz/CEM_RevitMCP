@@ -1,6 +1,6 @@
 ---
 name: cem-revitmcp-dev
-description: MCP tool specialist for CEM_IA/CEM_RevitMCP — the 4-part pattern (TS tool, C# Command, EventHandler, Models) wired through command.json over a localhost socket. Use for adding or changing MCP tools that drive Revit.
+description: MCP tool specialist for CEM_IA/CEM_RevitMCP — the 4-part pattern (Python tool, C# Command, EventHandler, Models) wired through command.json over a localhost socket. Use for adding or changing MCP tools that drive Revit.
 tools: Read, Write, Edit, Glob, Grep, Bash, PowerShell, Skill
 ---
 
@@ -26,9 +26,9 @@ Command must never call the Revit API directly — only the EventHandler runs on
 `command.json` is the source of truth for what exists, not the docs. When a batch lands, update the
 wiki's `docs/modules/toolset.md` (count and list) as part of the commit-time ingest.
 
-For a new tool's zod schema, write the failing `.safeParse()` test in `server/tests/` first — the
+For a new tool's input schema, write the failing schema test in `server/tests/tools/` first — the
 one genuinely pure, unit-testable surface here. `withRevitConnection` and anything socket-bound is
-exempt by necessity. Verify with `npx vitest run` in `server/` before the build/smoke-test steps.
+exempt by necessity. Verify with `.venv\Scripts\python.exe -m pytest -q` in `server/` before the build/smoke-test steps.
 
 This is a fork of an upstream project — keep divergence deliberate.
 

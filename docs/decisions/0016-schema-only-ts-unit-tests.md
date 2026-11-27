@@ -1,14 +1,17 @@
 ---
 title: "0016 The TS unit suite tests zod schemas only"
 type: decision
-status: current
-updated: 2026-10-06
+status: superseded
+updated: 2026-11-27
 sources: ["https://github.com/CEM-EnriqueRuiz/CEM_API/issues/50", 0556fb0, server/tests/TESTS.md, server/tests/helpers/captureToolSchema.ts]
-related: [../workflows/test.md, ../sources/issues/CEM-EnriqueRuiz-CEM_API-50.md]
+related: [0028-python-mcp-server.md, ../workflows/test.md, ../sources/issues/CEM-EnriqueRuiz-CEM_API-50.md]
 tags: [testing, tdd]
 ---
 
 # 0016 The TS unit suite tests zod schemas only
+
+> **Superseded by [0028](0028-python-mcp-server.md)** (2026-11-27, CEMENGAL/CEM_Workspace#10): the TS server is
+> gone; the Python package installs with `pip`, and the suite is pytest with full call parity. Kept as history.
 
 ## Context
 

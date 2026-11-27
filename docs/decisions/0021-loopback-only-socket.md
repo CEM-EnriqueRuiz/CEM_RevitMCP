@@ -2,13 +2,16 @@
 title: "0021 Loopback-only socket, pinned client host, and audited dispatch"
 type: decision
 status: current
-updated: 2026-11-01
+updated: 2026-11-27
 sources: [plugin/Core/SocketService.cs, server/src/utils/ConnectionManager.ts, server/tests/utils/connection.test.ts, plugin/Core/CommandExecutor.cs]
 related: [0014-license-gated-listener.md, 0013-hardcoded-failsoft-audit-trails.md, 0022-local-shared-secret-handshake.md, ../concepts/threading-and-external-events.md, ../concepts/upstream-and-fork.md]
 tags: [security, socket, audit, divergence]
 ---
 
 # 0021 Loopback-only socket, pinned client host, and audited dispatch
+
+> **Since [0028](0028-python-mcp-server.md)** (2026-11-27): The client side now lives in `server/cem_revit_mcp/connection.py` (`REVIT_HOST`, `REVIT_PORT`), tested by
+> `server/tests/connection/test_connection.py`; the TS paths below are history.
 
 **CEM divergence from upstream** (`mcp-servers-for-revit` binds `IPAddress.Any` and dispatches
 directly). Drafted on 2026-10-06 and committed on 2026-10-07 as a HOT FIX with no issue link

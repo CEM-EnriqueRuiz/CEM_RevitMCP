@@ -1,14 +1,17 @@
 ---
 title: "0015 Bundle the server into one self-contained file"
 type: decision
-status: current
-updated: 2026-10-06
+status: superseded
+updated: 2026-11-27
 sources: [aa88b96, server/scripts/bundle.mjs, server/scripts/generate-tool-registry.mjs, server/src/index.bundle.ts]
-related: [../modules/server.md, 0012-drop-sqlite-store-pack.md]
+related: [0028-python-mcp-server.md, ../modules/server.md, 0012-drop-sqlite-store-pack.md]
 tags: [server, build, distribution]
 ---
 
 # 0015 Bundle the server into one self-contained file
+
+> **Superseded by [0028](0028-python-mcp-server.md)** (2026-11-27, CEMENGAL/CEM_Workspace#10): the TS server is
+> gone; the Python package installs with `pip`, and the suite is pytest with full call parity. Kept as history.
 
 ## Context
 

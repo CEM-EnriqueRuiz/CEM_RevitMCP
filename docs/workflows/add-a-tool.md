@@ -1,7 +1,7 @@
 ---
 title: Add (or change) an MCP tool
 type: workflow
-updated: 2026-10-06
+updated: 2026-11-27
 sources: [CEM_RevitMCP.md, .claude/skills/cem-revitmcp-dev/SKILL.md, command.json, server/tests/TESTS.md]
 related: [../concepts/four-part-tool-pattern.md, ../concepts/ai-grade-conventions.md, ../concepts/domains-and-naming.md, test.md, build-and-deploy.md, smoke-test.md, finish-a-change.md]
 tags: [workflow, tools]
@@ -24,11 +24,10 @@ tags: [workflow, tools]
 
 ## 1. Write the schema test first (TDD)
 
-In `server/tests/tools/<name>.test.ts`, copy an existing test. Use
-`captureToolSchema(register<Name>Tool, "<name>")` and assert: minimal valid parses, fully specified
-valid parses, and each invalid shape fails. Run it and watch it fail (the tool file doesn't exist
+In `server/tests/tools/test_<name>.py`, copy an existing test (`schema_case.py` is the shared shape) and
+assert: minimal valid input is accepted, fully specified valid input is accepted, and each invalid shape is refused. Run it and watch it fail (the tool file doesn't exist
 yet). Add a line to `server/tests/TESTS.md`. The C# side is exempt from TDD here: it needs a live
-Revit, so state that exemption in your report ([0016](../decisions/0016-schema-only-ts-unit-tests.md)).
+Revit, so state that exemption in your report ([test](test.md)).
 
 ## 2. The four parts
 
@@ -40,21 +39,21 @@ Revit, so state that exemption in your report ([0016](../decisions/0016-schema-o
    in `finally` ([threading](../concepts/threading-and-external-events.md)).
 3. `commandset/Commands/<Domain>/<Name>Command.cs`: `ExternalEventCommandBase`, compact template.
    **No Revit API calls here** ([0002](../decisions/0002-command-raises-external-event.md)).
-4. `server/src/tools/<name>.ts`: zod shape mirroring the DTO, every field `.describe()`d,
-   `withRevitConnection(c => c.sendCommand("<name>", params))`, and an exported
-   `register<Name>Tool`. No list to edit.
+4. A `RevitTool(name=..., description=..., input_schema=..., failure=..., params=Params(...))` in
+   `server/cem_revit_mcp/tools/<domain>.py`'s `TOOLS`: a JSON Schema mirroring the DTO, every field described. It
+   joins `ALL_TOOLS` with no list to edit. A tool with its own behaviour subclasses `RevitTool`.
 5. `command.json`: `{ "commandName": "<name>", "description": "…", "assemblyPath":
    "CEM_IAModeler_CommandSet.dll" }`.
 
 ## 3. Check the three names
 
 ```bash
-grep -rn '"<name>"' server/src/tools/<name>.ts commandset/Commands command.json   # expect 3+ hits
+grep -rn "<name>" server/cem_revit_mcp/tools commandset/Commands command.json   # expect 3+ hits
 ```
 
 ## 4. Verify, then finish
 
-- `cd server && npx vitest run` passes, and `npm run build` is clean ([test](test.md)).
+- `cd server; .venv\Scripts\python.exe -m pytest -q` passes ([test](test.md)); `test_command_registry.py` checks the names.
 - Build the command set and redeploy through CEM_RibbonUI ([build and deploy](build-and-deploy.md)).
 - Run the [smoke test](smoke-test.md) for the new tool. Report what you drove separately from what
   is asserted.
@@ -71,5 +70,5 @@ grep -rn '"<name>"' server/src/tools/<name>.ts commandset/Commands command.json 
 - [ ] mm in/out; `AIResult<T>` with a human-readable `Message` and `⚠ Warnings`
 - [ ] Batch skip-and-warn; names and enums both accepted; idempotent by name
 - [ ] Multi-version safe (`ElementIdExtensions`, `REVIT20xx_OR_GREATER`)
-- [ ] Schema test written first; `npx vitest run` green; `npm run build` clean
+- [ ] Schema test written first; pytest green
 - [ ] Wiki updated in the same commit

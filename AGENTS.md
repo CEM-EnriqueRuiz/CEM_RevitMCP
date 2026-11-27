@@ -1,6 +1,6 @@
 # CEM_RevitMCP — agent instructions
 
-A fork of `mcp-servers-for-revit`: a TypeScript MCP server (`server/`) that drives Revit through a
+A fork of `mcp-servers-for-revit`: a Python MCP server (`server/`, package `cem_revit_mcp`) that drives Revit through a
 C# plugin (`plugin/`) and command set (`commandset/`) over a localhost socket.
 
 1. **Read [docs/index.md](docs/index.md) ("Start here") first**, then the pages it names. The wiki

@@ -1,71 +1,76 @@
-# mcp-server-for-revit
+# cem-revit-mcp
 
-MCP server for interacting with Autodesk Revit through AI assistants like Claude.
-
-This package is the MCP server component of [mcp-servers-for-revit](https://github.com/mcp-servers-for-revit/mcp-servers-for-revit). It exposes Revit operations as MCP tools that AI clients can call. The server communicates with the [Revit plugin](https://github.com/mcp-servers-for-revit/mcp-servers-for-revit) over WebSocket to execute commands inside Revit.
+Cemengal's Revit MCP server (`cem-revit-ai`): a Python package on the official MCP Python SDK that exposes Revit
+operations as MCP tools. It drives Revit through the CEM_IAModeler plugin's socket on `127.0.0.1:8080`, every request
+authenticated with the token the plugin writes at each start (`%LOCALAPPDATA%\Cemengal\RevitMCP\token`, decision 0022).
+It replaced the TypeScript server of the upstream fork (`mcp-servers-for-revit`) with the same 125 tools: names,
+descriptions and input schemas unchanged.
 
 > [!NOTE]
-> This server requires the mcp-servers-for-revit Revit plugin to be installed and running inside Revit. See the [full project README](https://github.com/mcp-servers-for-revit/mcp-servers-for-revit) for setup instructions.
+> Revit must be open with a model, and **CEM_RevitAI** pressed in the Cemengal ribbon, which starts the plugin's
+> listener. Run the server as the same Windows user as Revit: under another account the token is unreadable by design.
 
-## Setup
+## Install
 
-**Claude Code**
+Python 3.13 (3.12 or later):
 
-```bash
-claude mcp add mcp-server-for-revit -- npx -y mcp-server-for-revit
+```powershell
+cd server
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -e ".[dev]"
 ```
 
-**Claude Desktop**
+## Run
 
-Claude Desktop → Settings → Developer → Edit Config → `claude_desktop_config.json`:
+stdio, the default, which every `.mcp.json` uses:
+
+```powershell
+server\.venv\Scripts\python.exe -m cem_revit_mcp      # or server\.venv\Scripts\cem-revit-mcp.exe
+```
+
+In this repo's `.mcp.json`:
 
 ```json
-{
-    "mcpServers": {
-        "mcp-server-for-revit": {
-            "command": "npx",
-            "args": ["-y", "mcp-server-for-revit"]
-        }
-    }
-}
+"cem-revit-ai": { "type": "stdio", "command": "${CEM_REVITMCP_PYTHON:-server\\.venv\\Scripts\\python.exe}", "args": ["-m", "cem_revit_mcp"] }
 ```
 
-Restart Claude Desktop. When you see the hammer icon, the MCP server is connected.
+`CEM_REVITMCP_PYTHON` overrides the Python to run: the `python.exe` of any venv where `cem_revit_mcp` is installed. The
+path uses backslashes: Claude Code on Windows starts the command through `cmd`, which cannot run a relative path
+written with `/`. The old `CEM_REVITMCP_SERVER` named the TS server's `build/index.js` for `node`; it no longer applies.
 
-## Supported Tools
+Streamable HTTP, opt-in, for local MCP clients that speak HTTP:
 
-| Tool | Description |
-| ---- | ----------- |
-| `get_current_view_info` | Get current active view info |
-| `get_current_view_elements` | Get elements from the current active view |
-| `get_available_family_types` | Get available family types in current project |
-| `get_selected_elements` | Get currently selected elements |
-| `get_material_quantities` | Calculate material quantities and takeoffs |
-| `ai_element_filter` | Intelligent element querying tool for AI assistants |
-| `analyze_model_statistics` | Analyze model complexity with element counts |
-| `create_point_based_element` | Create point-based elements (door, window, furniture) |
-| `create_line_based_element` | Create line-based elements (wall, beam, pipe) |
-| `create_surface_based_element` | Create surface-based elements (floor, ceiling, roof) |
-| `create_grid` | Create a grid system with smart spacing generation |
-| `create_level` | Create levels at specified elevations |
-| `create_room` | Create and place rooms at specified locations |
-| `create_dimensions` | Create dimension annotations in the current view |
-| `create_structural_framing_system` | Create a structural beam framing system |
-| `delete_element` | Delete elements by ID |
-| `operate_element` | Operate on elements (select, setColor, hide, etc.) |
-| `color_elements` | Color elements based on a parameter value |
-| `tag_all_walls` | Tag all walls in the current view |
-| `tag_all_rooms` | Tag all rooms in the current view |
-| `export_room_data` | Export all room data from the project |
-| `send_code_to_revit` | Send C# code to Revit to execute |
-| `say_hello` | Display a greeting dialog in Revit (connection test) |
-
-## Development
-
-```bash
-npm install
-npm run build
+```powershell
+server\.venv\Scripts\python.exe -m cem_revit_mcp --transport http --port 8765
 ```
+
+- It binds `127.0.0.1` only, and refuses to start on any other host.
+- It refuses any request whose `Host` is not `127.0.0.1:<port>` or `localhost:<port>` (421), and any request with an
+  `Origin` header (403).
+- Every request needs `Authorization: Bearer <token>`. The token is written at each start to
+  `%LOCALAPPDATA%\Cemengal\RevitMCP\mcp-http-token`, readable only by you and SYSTEM, and deleted at exit. The server
+  prints the URL and the file's path, never the token.
+
+## Test
+
+```powershell
+cd server
+.venv\Scripts\python.exe -m pytest -q
+```
+
+Build plugin Debug R24 first, or `tests/plugin/test_runtime.py` skips (see `docs/workflows/test.md`).
+
+## Layout
+
+| Path | Role |
+| ---- | ---- |
+| `cem_revit_mcp/server.py` | `RevitMcpServer`: FastMCP, listing and calling the tools with their own JSON Schemas |
+| `cem_revit_mcp/connection.py` | `RevitConnection` and `RevitTokenFile`: the socket client of the plugin (0021, 0022) |
+| `cem_revit_mcp/tools/` | one module per domain (`core`, `arch`, `mep`, `struct`, `family`, `viz`, `coord`, `parent`, `cem`), `base.py` the shared `RevitTool` |
+| `cem_revit_mcp/http_transport.py` | the loopback Streamable HTTP transport and its bearer guard |
+| `cem_revit_mcp/http_token.py` | the HTTP bearer token file, the server's only file write |
+| `cem_revit_mcp/cli.py` | the command line (`python -m cem_revit_mcp`, `cem-revit-mcp`) |
+| `tests/` | pytest; `fixtures/ts-tools-list.json` and `ts-tool-calls.json` are the TS server's captured behaviour |
 
 ## License
 

@@ -1,7 +1,7 @@
 ---
 title: Build and deploy
 type: workflow
-updated: 2026-11-09
+updated: 2026-11-27
 sources: [commandset/CEM_IAModeler_CommandSet.csproj, plugin/CEM_IAModeler.csproj, server/package.json, CEM_RevitMCP.sln, .mcp.json]
 related: [../decisions/0011-cem-ribbonui-hosts-deployment.md, ../modules/server.md, ../modules/commandset.md, smoke-test.md]
 tags: [build, deploy]
@@ -9,14 +9,16 @@ tags: [build, deploy]
 
 # Build and deploy
 
-## TS server
+## Python server
 
-```bash
+```powershell
 cd server
-npm install
-npm run build      # rimraf build && tsc  → build/index.js  (what the MCP client runs)
-npm run bundle     # optional: dist/index.js single self-contained file
+python -m venv .venv                                   # once, Python 3.12 or later
+.venv\Scripts\python.exe -m pip install -e ".[dev]"     # editable: no build step after a change
 ```
+
+`server\.venv\Scripts\python.exe -m cem_revit_mcp` is what the MCP client runs ([server](../modules/server.md),
+[0028](../decisions/0028-python-mcp-server.md)).
 
 ## C# command set (compile only)
 
@@ -75,7 +77,8 @@ involved; it registers an add-in with **no UI**, so nothing can start the server
 
 ## Start it
 
-In Revit: Cemengal ribbon → **CEM_RevitAI** button (calls `MCPServiceConnection`, license-gated).
+In Revit: Cemengal ribbon → **CEM_AIModeler** button (calls `MCPServiceConnection`, license-gated).
 A dialog shows "Open Server": it is listening on 8080 and has loaded the commands. A Claude Code session in
-this repo reaches it through the `cem-revit-ai` entry in `.mcp.json`, once `npm install` and `npm run build` have
-run in `server/`. Point any other MCP client at the local `server/build/index.js` ([smoke test](smoke-test.md)).
+this repo reaches it through the `cem-revit-ai` entry in `.mcp.json`, once `server\.venv` is installed. Point any
+other MCP client at `<checkout>\CEM_IA\CEM_RevitMCP\server\.venv\Scripts\python.exe -m cem_revit_mcp` (stdio), or
+start it with `--transport http` for a loopback HTTP client ([smoke test](smoke-test.md)).

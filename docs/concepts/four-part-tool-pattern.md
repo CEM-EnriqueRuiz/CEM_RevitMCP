@@ -1,13 +1,16 @@
 ---
 title: The four-part tool pattern
 type: concept
-updated: 2026-10-07
+updated: 2026-11-27
 sources: [CEM_RevitMCP.md, commandset/Commands/Struct/StructCommands.cs, server/src/tools/register.ts, command.json]
 related: [../decisions/0001-extend-via-four-part-pattern.md, ../workflows/add-a-tool.md, threading-and-external-events.md]
 tags: [tools, architecture]
 ---
 
 # The four-part tool pattern
+
+> **Since [0028](../decisions/0028-python-mcp-server.md)** (2026-11-27): The server part is now a `RevitTool` in `server/cem_revit_mcp/tools/<domain>.py`, listed statically
+> in `ALL_TOOLS`; the TS file and `register.ts` scan below are history ([add a tool](../workflows/add-a-tool.md)).
 
 One MCP tool spans both projects. A single command-name string ties them together.
 
