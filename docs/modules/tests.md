@@ -2,7 +2,7 @@
 title: Test suites (server/tests and tests/commandset)
 type: module
 updated: 2026-11-27
-sources: [server/tests/TESTS.md, server/tests/test_tools_list_parity.py, server/tests/test_tool_calls_parity.py, server/tests/connection/test_auth.py, server/tests/http/test_http_transport.py, server/tests/http/test_http_token.py, server/tests/guards/test_no_acc_writes.py, server/tests/guards/test_socket_auth_pins.py, server/tests/plugin/test_runtime.py, tests/commandset/CEM_IAModeler_Test.csproj, ea54485]
+sources: [server/tests/TESTS.md, server/tests/test_tools_list_parity.py, server/tests/test_tool_calls_parity.py, server/tests/connection/test_auth.py, server/tests/http/test_http_transport.py, server/tests/http/test_http_token.py, server/tests/guards/test_no_acc_writes.py, server/tests/guards/test_socket_auth_pins.py, server/tests/guards/test_revitauth_gate_pins.py, server/tests/plugin/test_runtime.py, tests/commandset/CEM_IAModeler_Test.csproj, ea54485]
 related: [../decisions/0028-python-mcp-server.md, ../decisions/0016-schema-only-ts-unit-tests.md, ../workflows/test.md]
 tags: [testing]
 ---
@@ -14,7 +14,7 @@ tags: [testing]
 | Server, socket and source-guard tests | `server/tests/` | pytest | Cemengal; vitest from `0556fb0` ([CEM_API#50](../sources/issues/CEM-EnriqueRuiz-CEM_API-50.md)), ported to pytest in [CEM_Workspace#10](../sources/issues/CEMENGAL-CEM_Workspace-10.md) | nothing; plugin Debug R24 built for `plugin/` |
 | C# integration tests | `tests/commandset/` (`CEM_IAModeler_Test.csproj`) | `Nice3point.TUnit.Revit` | upstream, `ea54485` (40 tests) | a live, licensed Revit |
 
-## server/tests (599 tests, 22 files, 2026-11-27)
+## server/tests (643 tests, 24 files, 2026-11-27)
 
 `server/tests/TESTS.md` is the traceability note: one line per test file, with what it protects. Add one per new test.
 
@@ -37,7 +37,7 @@ tags: [testing]
   loopback) and the token file (ACL user and SYSTEM only, foreign owner refused, temp file ACL'd before its content,
   reparse points refused, revoked at exit).
 - `guards/` (C# read from source, unchanged since the TS suite): `test_socket_auth_pins.py` (the plugin's side of
-  0022), `test_log_format.py` (every `_logger` message a valid composite format), `test_modeller_pins.py` (the
+  0022), `test_log_format.py` (every `_logger` message a valid composite format), `test_revitauth_gate_pins.py` (*new*, #11: RevitAuth the only gate, the token issued only on the gated command's path, the Python server never calling CEM_API; [0014](../decisions/0014-license-gated-listener.md)), `test_modeller_pins.py` (the
   modelling agent's fixes, the skills' counts), `test_no_acc_writes.py` (the root-0031 guard, now also over
   `server/cem_revit_mcp`, whose only writer, `http_token.py`, is on the inventory;
   [0026](../decisions/0026-logs-and-artefacts-in-local-temp.md)).

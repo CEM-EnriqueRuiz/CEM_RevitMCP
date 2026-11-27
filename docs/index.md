@@ -138,6 +138,7 @@ Issues:
 - [CEMENGAL/CEM_CSharpExtended#1](sources/issues/CEMENGAL-CEM_CSharpExtended-1.md): C# libraries mirror the native library (root 0041); here only the compile migration, `CemTempFolder` from `CEM_CSharpExtended.IO`, and the helpers left for later.
 - [CEMENGAL/CEM_AutocadAPI#4](sources/issues/CEMENGAL-CEM_AutocadAPI-4.md): the log escaper moves to CEM_CSharpExtended; the plugin's `LogText` gives way to `EscapeForLog`, with `EscapeArgs` as the Logger's own policy ([0022](decisions/0022-local-shared-secret-handshake.md)).
 - [CEMENGAL/CEM_Workspace#10](sources/issues/CEMENGAL-CEM_Workspace-10.md): the Python MCP server replaces the TS one, localhost first: parity fixtures, the socket client, loopback HTTP, the live acceptance ([0028](decisions/0028-python-mcp-server.md)).
+- [CEMENGAL/CEM_Workspace#11](sources/issues/CEMENGAL-CEM_Workspace-11.md): a login for every MCP; here no login, RevitAuth stays the only gate, pinned by `test_revitauth_gate_pins.py` ([0014](decisions/0014-license-gated-listener.md)).
 
 Commits without an issue:
 

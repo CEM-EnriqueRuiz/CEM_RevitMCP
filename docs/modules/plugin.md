@@ -1,7 +1,7 @@
 ---
 title: plugin/ — the Revit add-in (CEM_IAModeler)
 type: module
-updated: 2026-11-09
+updated: 2026-11-27
 sources: [plugin/CEM_IAModeler.csproj, plugin/Core/SocketService.cs, plugin/Core/CommandManager.cs, plugin/Core/CommandExecutor.cs, plugin/Core/MCPServiceConnection.cs, plugin/Core/Application.cs, plugin/Utils/ActionLogger.cs, plugin/Utils/Logger.cs, plugin/Utils/PathManager.cs, plugin/Utils/McpLocalFiles.cs, plugin/Security/McpAuthToken.cs, plugin/Configuration/ConfigurationManager.cs, plugin/UI/CommandSetSettingsPage.xaml.cs]
 related: [../decisions/0022-local-shared-secret-handshake.md, ../decisions/0026-logs-and-artefacts-in-local-temp.md, ../concepts/threading-and-external-events.md, ../decisions/0011-cem-ribbonui-hosts-deployment.md, ../decisions/0014-license-gated-listener.md, ../concepts/audit-trails.md]
 tags: [plugin, csharp]
@@ -16,7 +16,7 @@ external-event plumbing. It holds no tool logic.
 | File | Role | Cemengal change |
 |---|---|---|
 | `Core/Application.cs` | `IExternalApplication`; registers **no UI**, stops the socket on shutdown | UI removed ([0011](../decisions/0011-cem-ribbonui-hosts-deployment.md)) |
-| `Core/MCPServiceConnection.cs` | the toggle command the ribbon button calls: Initialize + Start, or Stop | license-gated via `CEM_RevitAuth.AuthenticatedExternalCommand` ([0014](../decisions/0014-license-gated-listener.md)) |
+| `Core/MCPServiceConnection.cs` | the toggle command the ribbon button calls: Initialize + Start, or Stop | license-gated via `CEM_RevitAuth.AuthenticatedExternalCommand` ([0014](../decisions/0014-license-gated-listener.md)); the only starter of the service, so the token exists only once RevitAuth has passed, the Revit MCP's only gate (no login, CEMENGAL/CEM_Workspace#11; pinned by `test_revitauth_gate_pins.py`) |
 | `Core/SocketService.cs` | singleton `TcpListener(BindAddress = IPAddress.Loopback, 8080)`, hardwired port; on Initialize, sets up `ExternalEventManager` and runs `CommandManager.LoadCommands()`; parses JSON-RPC, checks the token, and dispatches via `CommandExecutor` | loopback bind + audited dispatch ([0021](../decisions/0021-loopback-only-socket.md)); the port held with `ExclusiveAddressUse`, set on each new listener before it binds (SEC-5.2); a token issued at each `Start` once the port is bound, revoked on `Stop`, which Revit's `ApplicationClosing` also calls (subscribed in `Initialize`, removed on `Stop`), whatever the host does; a request without it gets `Unauthorized` (-33200) before `CommandExecutor`, and `auth` is removed from the params; the raw request is no longer traced ([0022](../decisions/0022-local-shared-secret-handshake.md)) |
 | `Security/McpAuthToken.cs` | `Issue` (32 CSPRNG bytes to `%LOCALAPPDATA%\Cemengal\RevitMCP\token`: user and SYSTEM only, inheritance off, temp file then one rename (POSIX semantics where supported, else `MoveFileEx`), retried for about 1.3 s while a reader that does not share delete holds the file, no reparse points, no foreign-owned folder), `Matches` (constant time), `Revoke` | **new** ([0022](../decisions/0022-local-shared-secret-handshake.md)); the one writer outside `CemTempFolder` |
 | `Core/CommandManager.cs` | reads the registry config and loads `assemblyPath` (relative to `PathManager.GetCommandsDirectoryPath()`), registers the `IRevitCommand` whose `CommandName` matches | the unsupported-version warning's format string fixed, `({1}}` to `({1})` (2026-11-02, [0022](../decisions/0022-local-shared-secret-handshake.md)) |

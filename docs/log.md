@@ -342,3 +342,13 @@ remaining TS paths moved to their Python ports in [0001](decisions/0001-extend-v
 [family editing](modules/family-editing.md), [parent tools](modules/parent-tools.md), [overview](overview.md),
 [finish a change](workflows/finish-a-change.md); `README.md`, `CEM_RevitMCP.md`, `server/tests/TESTS.md`.
 Left for a C# pass: three plugin comments naming TS files.
+
+## [2026-11-27] ingest | CEMENGAL/CEM_Workspace#11 a login for every MCP: the Revit MCP keeps RevitAuth as its only gate
+
+Section 3 of the contract: no new login here, the user's rule («RevitMCP could only need the RevitAuth token of the
+menu, to work»). The code already complied, so a guard and the wiki only, no C#: `test_revitauth_gate_pins.py` (38;
+8 on the real source, 30 synthetic violations) pins `MCPServiceConnection : AuthenticatedExternalCommand` with its
+sealed licence check, `McpAuthToken.Issue` once in `SocketService.Start` after the bind, nothing else starting the
+service, and the Python server never calling CEM_API → [source page](sources/issues/CEMENGAL-CEM_Workspace-11.md).
+643 passed. Updated: [0014](decisions/0014-license-gated-listener.md), [plugin](modules/plugin.md),
+[server](modules/server.md), [tests](modules/tests.md), `server/tests/TESTS.md`.

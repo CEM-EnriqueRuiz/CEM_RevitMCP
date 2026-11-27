@@ -2,7 +2,7 @@
 title: server/ — the Python MCP server (cem_revit_mcp)
 type: module
 updated: 2026-11-27
-sources: [server/pyproject.toml, server/cem_revit_mcp/server.py, server/cem_revit_mcp/connection.py, server/cem_revit_mcp/tools/base.py, server/cem_revit_mcp/tools/__init__.py, server/cem_revit_mcp/http_transport.py, server/cem_revit_mcp/http_token.py, server/cem_revit_mcp/cli.py, server/README.md, .mcp.json]
+sources: [server/pyproject.toml, server/cem_revit_mcp/server.py, server/cem_revit_mcp/connection.py, server/cem_revit_mcp/tools/base.py, server/cem_revit_mcp/tools/__init__.py, server/cem_revit_mcp/http_transport.py, server/cem_revit_mcp/http_token.py, server/cem_revit_mcp/cli.py, server/README.md, .mcp.json, server/tests/guards/test_revitauth_gate_pins.py]
 related: [../decisions/0028-python-mcp-server.md, ../decisions/0022-local-shared-secret-handshake.md, ../decisions/0021-loopback-only-socket.md, ../concepts/four-part-tool-pattern.md, ../workflows/build-and-deploy.md, ../sources/issues/CEMENGAL-CEM_Workspace-10.md]
 tags: [server, python]
 ---
@@ -13,6 +13,13 @@ tags: [server, python]
 ([0028](../decisions/0028-python-mcp-server.md)). It replaced upstream's TypeScript server with the same 125 tools:
 names, descriptions and input schemas unchanged, proven against fixtures captured from the TS server. This is what
 the LLM sees: an MCP server (`cem-revit-ai`) whose tools forward to Revit over TCP.
+
+**No login, no CEM_API call** (CEMENGAL/CEM_Workspace#11, root decision 0050). Unlike CEM_API's `/mcp`, this server
+asks for no CEM_API login: the only gate is RevitAuth, before Revit's listener writes its token
+([0014](../decisions/0014-license-gated-listener.md), [0022](../decisions/0022-local-shared-secret-handshake.md)). The
+package imports no HTTP or MCP client and opens one outbound socket, `connection.py`'s, to `127.0.0.1:8080`; the HTTP
+transport's bearer token is its own loopback secret, not a CEM_API login. Pinned by
+`tests/guards/test_revitauth_gate_pins.py`.
 
 ## Layout
 
