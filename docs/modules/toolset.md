@@ -1,8 +1,8 @@
 ---
 title: The toolset (127 commands by domain)
 type: module
-updated: 2026-11-01
-sources: [https://github.com/CEMENGAL/CEM_Workspace/issues/5, command.json, commandset/Commands, server/src/tools, 86cf705, commandset/Services/Views/ExportViewImageEventHandler.cs, server/tests/guards/modeller-pins.test.ts]
+updated: 2026-11-27
+sources: [https://github.com/CEMENGAL/CEM_Workspace/issues/5, command.json, commandset/Commands, server/cem_revit_mcp/tools, 86cf705, commandset/Services/Views/ExportViewImageEventHandler.cs, server/tests/guards/test_modeller_pins.py]
 related: [../concepts/domains-and-naming.md, ../decisions/0006-create-methods-not-full-parity.md, ../concepts/upstream-and-fork.md]
 tags: [toolset, catalog]
 ---
@@ -44,7 +44,7 @@ else was added by Cemengal.
 `command.json` entries may carry `"access": "read"` or `"access": "write"`, for the read-only supervisor profile that
 is planned but not built (per-client exposure and enforcement are later work;
 [0007](../decisions/0007-personas-deferred.md) deferred personas). Today only `export_view_image` is tagged `read`.
-`server/tests/guards/modeller-pins.test.ts` requires its tag and allows no other values. The plugin ignores the field
+`server/tests/guards/test_modeller_pins.py` requires its tag and allows no other values. The plugin ignores the field
 (Newtonsoft skips unknown properties). An untagged entry is unclassified, not read. The folder is no guide:
 `operate_element`, in `Access`, writes.
 
@@ -53,8 +53,7 @@ is planned but not built (per-client exposure and enforcement are later work;
 - `create_room` (upstream, Core) and `arch_create_room` (Cemengal) both create rooms.
 - `get_available_family_types` (upstream) and `family_get_types` (Cemengal) overlap.
 - `delete_element` (upstream) and `delete_elements` (Cemengal batch).
-- `color_splash`'s TS file is `color_splash.ts`; upstream used to call the TS tool
-  `color_elements` ([0012](../decisions/0012-drop-sqlite-store-pack.md)).
+- `color_splash` was called `color_elements` upstream ([0012](../decisions/0012-drop-sqlite-store-pack.md)).
 
 ## Build order history (all planned packs complete)
 

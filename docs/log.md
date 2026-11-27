@@ -1,7 +1,7 @@
 ---
 title: CEM_RevitMCP wiki log
 type: log
-updated: 2026-11-09
+updated: 2026-11-27
 sources: []
 related: [index.md]
 tags: [log]
@@ -323,3 +323,22 @@ Updated: [server](modules/server.md), [tests](modules/tests.md), [test](workflow
 the TS files as history ([0021](decisions/0021-loopback-only-socket.md), [0022](decisions/0022-local-shared-secret-handshake.md),
 [four-part pattern](concepts/four-part-tool-pattern.md), [threading](concepts/threading-and-external-events.md)) now
 read through 0028: `connection.py` is the port of `ConnectionManager.ts` and `SocketClient.ts`.
+
+## [2026-11-27] ingest | CEMENGAL/CEM_Workspace#10 pass 2: fix batch 1, the Node release files deleted, the TS paths moved
+
+From the QA and security reviews of pass 1, test-first: a second HTTP start on a taken port binds before it writes
+anything and no longer deletes the running server's token (SEC-1); an empty `Origin` is refused (SEC-2); every npm
+instruction outside `docs/` is gone, with `.github/workflows/release.yml` and `scripts/release.ps1`, and the new guard
+`test_no_node_server.py` keeps it so (QA-1); the server is Windows only, with no POSIX branch (QA-2) →
+[source page](sources/issues/CEMENGAL-CEM_Workspace-10.md) (pass 2 table, known gaps). 605 passed.
+Updated: [0028](decisions/0028-python-mcp-server.md), [server](modules/server.md), [release](workflows/release.md)
+(no tag release), [upstream and fork](concepts/upstream-and-fork.md), [doc drift](concepts/doc-drift.md), and the
+remaining TS paths moved to their Python ports in [0001](decisions/0001-extend-via-four-part-pattern.md),
+[0002](decisions/0002-command-raises-external-event.md), [0018](decisions/0018-send-code-transaction-mode.md),
+[0021](decisions/0021-loopback-only-socket.md), [0022](decisions/0022-local-shared-secret-handshake.md),
+[0026](decisions/0026-logs-and-artefacts-in-local-temp.md), [0027](decisions/0027-send-code-scripts-traced-to-local-temp.md),
+[four-part pattern](concepts/four-part-tool-pattern.md), [threading](concepts/threading-and-external-events.md),
+[audit trails](concepts/audit-trails.md), [toolset](modules/toolset.md), [send code](modules/send-code-to-revit.md),
+[family editing](modules/family-editing.md), [parent tools](modules/parent-tools.md), [overview](overview.md),
+[finish a change](workflows/finish-a-change.md); `README.md`, `CEM_RevitMCP.md`, `server/tests/TESTS.md`.
+Left for a C# pass: three plugin comments naming TS files.

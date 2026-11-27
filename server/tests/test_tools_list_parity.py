@@ -1,6 +1,6 @@
 """Proof of parity: the Python server's tools/list against the TypeScript server's.
 
-fixtures/ts-tools-list.json is the TS server's own tools/list (server/build/index.js), captured with the MCP Python
+fixtures/ts-tools-list.json is the TS server's own tools/list (its tsc build), captured with the MCP Python
 SDK's client before the TS server was deleted (CEMENGAL/CEM_Workspace#10). Every tool keeps its name, description and
 input schema: field names, types, required flags, enums, defaults, bounds and every field description.
 

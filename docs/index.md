@@ -1,7 +1,7 @@
 ---
 title: CEM_RevitMCP wiki index
 type: index
-updated: 2026-11-09
+updated: 2026-11-27
 sources: [command.json, CEM_RevitMCP.md, .claude/skills/cem-revitmcp-dev/SKILL.md, .claude/skills/cem-aimodeler/SKILL.md]
 related: [overview.md, log.md]
 tags: [index]
@@ -93,7 +93,7 @@ add-ins → [Cemengal add-ins through the MCP](concepts/cemengal-addins-via-mcp.
 - [build and deploy](workflows/build-and-deploy.md): Python server, C#, CEM_RibbonUI hosting, starting the server.
 - [test](workflows/test.md): pytest loop, TDD exemptions, TUnit tier.
 - [smoke test](workflows/smoke-test.md): live end-to-end check and triage.
-- [release](workflows/release.md): upstream release machinery (broken for the fork).
+- [release](workflows/release.md): none for the fork; upstream's machinery deleted (CEM_Workspace#10).
 - [finish a change](workflows/finish-a-change.md): commit-time wiki ingest.
 
 ## Decisions

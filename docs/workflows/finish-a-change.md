@@ -1,7 +1,7 @@
 ---
 title: Finish a change (commit-time wiki ingest)
 type: workflow
-updated: 2026-10-06
+updated: 2026-11-27
 sources: [CLAUDE.md, .claude/settings.json]
 related: [../decisions/0020-wiki-is-the-knowledge-base.md, ../log.md, ../index.md]
 tags: [process, wiki, commit]
@@ -14,7 +14,7 @@ Rules: [CROSS_REPO.md §4 and §9](../../../../CROSS_REPO.md). Tooling:
 
 ## Sequence
 
-1. Implement and verify (`npx vitest run`, `npm run build`, C# build, smoke test). **Don't commit
+1. Implement and verify (`cd server; .venv\Scripts\python.exe -m pytest -q`, C# build, smoke test). **Don't commit
    yet.**
 2. The user tests and then sends the **issue URL**. That is the go-ahead to commit. Work on `main`;
    don't branch or push unless asked.

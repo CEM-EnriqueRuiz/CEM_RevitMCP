@@ -3,7 +3,7 @@ title: "0021 Loopback-only socket, pinned client host, and audited dispatch"
 type: decision
 status: current
 updated: 2026-11-27
-sources: [plugin/Core/SocketService.cs, server/src/utils/ConnectionManager.ts, server/tests/utils/connection.test.ts, plugin/Core/CommandExecutor.cs]
+sources: [plugin/Core/SocketService.cs, server/cem_revit_mcp/connection.py, server/tests/connection/test_connection.py, plugin/Core/CommandExecutor.cs]
 related: [0014-license-gated-listener.md, 0013-hardcoded-failsoft-audit-trails.md, 0022-local-shared-secret-handshake.md, ../concepts/threading-and-external-events.md, ../concepts/upstream-and-fork.md]
 tags: [security, socket, audit, divergence]
 ---
@@ -36,7 +36,7 @@ directly). Drafted on 2026-10-06 and committed on 2026-10-07 as a HOT FIX with n
 ## Decision
 
 1. **Bind IPv4 loopback only:** `SocketService.BindAddress = IPAddress.Loopback` (`127.0.0.1`).
-2. **Pin the client:** `ConnectionManager.ts` exports `REVIT_HOST = "127.0.0.1"` and
+2. **Pin the client:** `connection.py` (`ConnectionManager.ts` before 0028) defines `REVIT_HOST = "127.0.0.1"` and
    `REVIT_PORT = 8080` and connects to them.
    *Rejected:* binding both `127.0.0.1` and `::1`. That means two listeners and more code, and it
    only helps foreign clients that use `localhost`. Both ends are ours, so one IPv4 listener plus
@@ -56,10 +56,9 @@ directly). Drafted on 2026-10-06 and committed on 2026-10-07 as a HOT FIX with n
 
 - Remote hosts can no longer connect. Local processes still can, but since
   [0022](0022-local-shared-secret-handshake.md) a request without the listener's token is refused.
-- The old npm/upstream TS server using `localhost` still works on Node 20+ (its happy-eyeballs
-  fallback reaches 127.0.0.1), but don't rely on it.
-- Tests: `server/tests/utils/connection.test.ts` asserts the pinned host and port, and drives
-  `withRevitConnection` against a fake listener bound only to `127.0.0.1:8080` (skipped if 8080 is
+- The upstream npm server is refused anyway since 0022: it sends no token.
+- Tests: `server/tests/connection/test_connection.py` asserts the pinned host and port, and drives
+  `RevitConnection` against a fake listener bound only to `127.0.0.1:8080` (skipped if 8080 is
   busy). A mutation to `"localhost"` fails the host test.
   **No C# unit test:** the plugin has no Revit-free test project, and `tests/commandset` (TUnit) runs
   only inside live Revit and references neither the plugin nor the command set. The bind address

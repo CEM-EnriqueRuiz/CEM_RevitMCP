@@ -2,8 +2,8 @@
 title: "0026 Logs and temporary artefacts go to %TEMP%\\Cemengal\\RevitMCP; nothing writes under ACC or beside the DLL"
 type: decision
 status: current
-updated: 2026-11-08
-sources: [https://github.com/CEM-EnriqueRuiz/CEM_API/issues/82, https://github.com/CEMENGAL/CEM_Workspace/issues/5, https://github.com/CEMENGAL/CEM_CSharpExtended/issues/1, "root decision 0031 (the user, 2026-10-24 and 2026-10-25)", plugin/Utils/ActionLogger.cs, plugin/Utils/Logger.cs, plugin/Utils/PathManager.cs, plugin/Utils/McpLocalFiles.cs, plugin/Configuration/ConfigurationManager.cs, plugin/UI/CommandSetSettingsPage.xaml.cs, commandset/Utils/McpLocalFiles.cs, commandset/Services/AnnotationComponents/TakeScreenshotEventHandler.cs, commandset/Services/Core/CoreParamQueryEventHandlers.cs, commandset/Services/Core/CreateSharedParameterEventHandler.cs, commandset/Services/Family/FamilySessionEventHandlers.cs, server/tests/guards/no-acc-writes.test.ts]
+updated: 2026-11-27
+sources: [https://github.com/CEM-EnriqueRuiz/CEM_API/issues/82, https://github.com/CEMENGAL/CEM_Workspace/issues/5, https://github.com/CEMENGAL/CEM_CSharpExtended/issues/1, "root decision 0031 (the user, 2026-10-24 and 2026-10-25)", plugin/Utils/ActionLogger.cs, plugin/Utils/Logger.cs, plugin/Utils/PathManager.cs, plugin/Utils/McpLocalFiles.cs, plugin/Configuration/ConfigurationManager.cs, plugin/UI/CommandSetSettingsPage.xaml.cs, commandset/Utils/McpLocalFiles.cs, commandset/Services/AnnotationComponents/TakeScreenshotEventHandler.cs, commandset/Services/Core/CoreParamQueryEventHandlers.cs, commandset/Services/Core/CreateSharedParameterEventHandler.cs, commandset/Services/Family/FamilySessionEventHandlers.cs, server/tests/guards/test_no_acc_writes.py]
 related: [../sources/issues/CEM-EnriqueRuiz-CEM_API-82.md, 0023-send-code-scripts-not-persisted.md, 0013-hardcoded-failsoft-audit-trails.md, 0011-cem-ribbonui-hosts-deployment.md, 0024-standalone-deploy-only-without-ribbon-host.md, ../concepts/audit-trails.md, ../modules/plugin.md, ../modules/commandset.md, ../workflows/test.md]
 tags: [logging, audit, acc, deploy, cem_csharpextended]
 ---
@@ -81,11 +81,11 @@ name `RevitMCP` (`McpLocalFiles.App`, one constant in each project):
   error log names the path. The command-set settings page is **read-only**: it never rewrites the registry on
   load, and Save explains that the registry ships with the deploy (change `command.json` and redeploy).
 - `SaveToDesktop` is deleted.
-- **Guard:** `server/tests/guards/no-acc-writes.test.ts` (vitest, in the fast loop) reads the C# source. It
+- **Guard:** `server/tests/guards/test_no_acc_writes.py` (pytest, in the fast loop; vitest before [0028](0028-python-mcp-server.md)) reads the C# source. It
   fails when:
   - a source or project file holds an ACC path;
   - code uses the raw temp folder, the Desktop or Documents;
-  - the Node server writes a file;
+  - the Python server writes a file;
   - a file that derives a path from the add-in folder (`Assembly.Location`, `PathManager.`) writes;
   - a C# file not on its inventory writes, or an inventoried one takes its path from somewhere other than
     `CemTempFolder`.

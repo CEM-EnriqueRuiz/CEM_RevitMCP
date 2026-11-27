@@ -1,7 +1,7 @@
 ---
 title: Upstream and fork boundary
 type: concept
-updated: 2026-10-06
+updated: 2026-11-27
 sources: [d8c3223, 86cf705, b04b41e, aa88b96, README.md, .github/workflows/release.yml, scripts/release.ps1]
 related: [../decisions/0001-extend-via-four-part-pattern.md, ../sources/commits/2026-02.md, ../sources/commits/2026-04.md, ../sources/commits/2026-06.md]
 tags: [fork, upstream]
@@ -30,8 +30,8 @@ upstream code as Cemengal-original.
   get_material_quantities, get_selected_elements, operate_element, say_hello, send_code_to_revit,
   tag_rooms, tag_walls`.
 - `tests/commandset/` TUnit integration suite (`ea54485`), `ElementIdExtensions` (`cd63a1e`),
-  `send_code_to_revit` transaction mode (`17d0108`), `.github/workflows/release.yml`,
-  `scripts/release.ps1`, `README.md` (still upstream's text), and `LICENSE` (MIT).
+  `send_code_to_revit` transaction mode (`17d0108`), the tag release machinery (deleted in
+  [CEM_Workspace#10](../sources/issues/CEMENGAL-CEM_Workspace-10.md)), `README.md`, and `LICENSE` (MIT).
 
 ## What Cemengal added or changed (6 commits, 2026-06-13 →)
 
@@ -49,13 +49,12 @@ upstream code as Cemengal-original.
   added the single-file bundle ([0015](../decisions/0015-single-file-bundle.md)).
 - The vitest schema suite ([0016](../decisions/0016-schema-only-ts-unit-tests.md)), `CLAUDE.md`,
   the skill, and this wiki.
+- The Python server that replaced upstream's TypeScript one ([0028](../decisions/0028-python-mcp-server.md)).
 
 ## Divergence discipline
 
 - The renames make upstream merges painful: every C# file's namespace differs. Pulling upstream
   means a manual port, not a merge. No upstream sync has happened since `86cf705`.
-- `server/package.json` still carries upstream's npm identity (`mcp-server-for-revit`,
-  repository/bugs/homepage URLs). Don't `npm publish` from here.
-- `.github/workflows/release.yml` and `scripts/release.ps1` are upstream's release machinery and
-  reference `mcp-servers-for-revit.sln`, which no longer exists. They are broken for this fork
-  ([release](../workflows/release.md)).
+- The server is no longer upstream's code ([0028](../decisions/0028-python-mcp-server.md)): an upstream server change
+  is ported to `server/cem_revit_mcp/` by hand.
+- Upstream's release machinery is deleted; the fork has no tag release ([release](../workflows/release.md)).

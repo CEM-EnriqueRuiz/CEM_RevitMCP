@@ -2,7 +2,7 @@
 title: Threading and external events
 type: concept
 updated: 2026-11-27
-sources: [plugin/Core/SocketService.cs, plugin/Core/ExternalEventManager.cs, plugin/Core/CommandExecutor.cs, server/src/utils/ConnectionManager.ts, server/src/utils/SocketClient.ts]
+sources: [plugin/Core/SocketService.cs, plugin/Core/ExternalEventManager.cs, plugin/Core/CommandExecutor.cs, server/cem_revit_mcp/connection.py]
 related: [../decisions/0002-command-raises-external-event.md, four-part-tool-pattern.md, ../modules/plugin.md]
 tags: [threading, revit-api, upstream]
 ---
@@ -16,11 +16,11 @@ tags: [threading, revit-api, upstream]
 
 ## The request path
 
-1. An MCP client calls a tool. The TS handler calls `withRevitConnection(...)`
-   (`server/src/utils/ConnectionManager.ts`). This **serializes all requests through a mutex**,
+1. An MCP client calls a tool. The Python tool calls `RevitConnection`
+   (`server/cem_revit_mcp/connection.py`). This **serializes all requests through a global lock**,
    opens a fresh TCP connection to `127.0.0.1:8080` (`REVIT_HOST`/`REVIT_PORT`, [0021](../decisions/0021-loopback-only-socket.md)) (5 s connect timeout), sends one JSON-RPC
    command, and disconnects. Parallel tool calls run one at a time.
-2. `RevitClientConnection.sendCommand` (`SocketClient.ts`) buffers the response until the whole JSON
+2. `RevitConnection` (`connection.py`) buffers the response until the whole JSON
    parses (so large base64 images work), with a **120 s** timeout.
 3. Inside Revit, `SocketService` (a `TcpListener` on `SocketService.BindAddress` = `IPAddress.Loopback`, port 8080, hardwired) receives the
    request on a **background thread**, parses and validates it, and calls `CommandExecutor.ExecuteCommand`

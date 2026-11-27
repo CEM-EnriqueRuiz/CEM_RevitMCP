@@ -2,7 +2,7 @@
 title: "CEMENGAL/CEM_Workspace#10: the Python MCP server replaces the Node one, localhost first"
 type: source
 updated: 2026-11-27
-sources: [https://github.com/CEMENGAL/CEM_Workspace/issues/10, "the Orca brief of 2026-11-27 (task_813b1d3efa4b)", "the user, 2026-11-27 («include inside repo mcp claude config now», «ok, commit it and push»)", server/pyproject.toml, server/cem_revit_mcp, server/tests, .mcp.json]
+sources: [https://github.com/CEMENGAL/CEM_Workspace/issues/10, "the Orca brief of 2026-11-27 (task_813b1d3efa4b)", "the QA and security reviews of pass 1 and the fix-batch briefs (task_8be4d239ae1b, task_fd3deb34adc2, task_a974f2e20622)", "the user, 2026-11-27: pass 2 approved", "the user, 2026-11-27 («include inside repo mcp claude config now», «ok, commit it and push»)", server/pyproject.toml, server/cem_revit_mcp, server/tests, .mcp.json]
 related: [../../decisions/0028-python-mcp-server.md, ../../modules/server.md, ../../modules/tests.md, ../../workflows/test.md, ../../workflows/build-and-deploy.md, ../../workflows/smoke-test.md]
 tags: [issue, server, python, transport, security]
 ---
@@ -54,7 +54,7 @@ All recorded in [0028](../../decisions/0028-python-mcp-server.md), with the reje
 | socket closed before Revit answers | fails at once (was a 120 s wait) |
 | numbers outside 1e-4…1e16 | Python's repr, still valid JSON |
 | serverInfo | `cem-revit-ai` 2.0.0 (was `mcp-server-for-revit` 1.0.0) |
-| release workflow and `scripts/release.ps1` | untouched (release.md says to file an issue first); they now fail at npm |
+| release workflow and `scripts/release.ps1` | deleted in pass 2 (no tag release for the fork); see below |
 
 ## Tests
 
@@ -71,7 +71,8 @@ Revit 2024 on a CEM_Test model, deployed through CEM_RibbonUI (Debug R24), over 
 the token file's ACL protected. One call through `claude -p` with this repo's `.mcp.json`. Revit was closed without
 saving.
 
-Not proven live: `take_screenshot` (the workstation was locked; to redo on an unlocked desktop).
+`take_screenshot` was proven live later the same day, through a `claude -p` session in CEM_RevitModeler with its
+`.mcp.json` (`get_current_view_info`, `take_screenshot`, `analyze_model_statistics`).
 `cem_swap_list_presets` failed inside the add-in (`System.Text.Json 9.0.0.0` not loadable): a CEM_RevitAPI deploy
 issue, not this server. `say_hello` opens a modal dialog that blocks later calls until closed.
 
@@ -83,8 +84,45 @@ issue, not this server. `say_hello` opens a modal dialog that blocks later calls
   knowledge repo that uses this MCP: only that config line concerned it.
 - The user environment variable `CEM_REVITMCP_SERVER` is obsolete; nothing reads it.
 
+## Pass 2: fix batch 1 and the Node leftovers (approved by the user; QA 0 blocking, security 0 open)
+
+Each fix was test-first (red, then green):
+
+| Finding | Was | Now | Test |
+|---|---|---|---|
+| SEC-1 | a second `--transport http` start on a taken port wrote its token, failed to bind, then deleted the token file the running server's clients read | `LoopbackHttpTransport.bind` binds 127.0.0.1 with `SO_EXCLUSIVEADDRUSE` before anything else; on failure `cli.main` exits 2 ("cannot bind 127.0.0.1:<port> …") having written and revoked nothing; the token is issued only once the port is owned, and only that token is revoked | `test_cli.py::test_a_second_http_start_that_cannot_bind_leaves_the_running_servers_token_alone`, two real processes |
+| SEC-2 | an empty `Origin:` header was served (the SDK treats it as absent) | `BearerTokenGuard` refuses any request carrying an `origin` header with 403, after the bearer check (no token is still 401) | `""` added to the origin cases of `http/test_http_transport.py` |
+| QA-1 | npm and `build/index.js` instructions outside `server/` (README, `CEM_RevitMCP.md`, the release files) | rewritten for the venv and `python -m cem_revit_mcp`; the release workflow and `scripts/release.ps1` deleted (the fork has no tag release, [release](../../workflows/release.md)); the `.gitignore` Node block removed | new `guards/test_no_node_server.py`: no tracked file outside `docs/` runs an npm/npx command or names the old build or npm package files |
+| QA-2 | a POSIX ACL branch and `sys.platform` checks in a Windows-only server | `_PosixAcl` deleted, the token read always shares delete, and `cli.main` refuses any OS but Windows at once (exit 2) | `test_cli.py::test_any_other_os_than_windows_is_refused_at_once`, `::test_the_server_keeps_no_posix_branch` |
+
+*Rejected:* keeping the release workflow with its npm steps cut (it still built a solution that no longer exists and
+had nothing of the server to publish); a POSIX fallback for the token ACL (Revit and decision 0022 are Windows-only).
+
+The SEC-1 test showed that the port listens a moment before the token is written; the tests wait for both
+(`_wait_serving`), green 12 times in a row. Live on port 49995: no bearer 401, right bearer 200, right bearer with an
+empty Origin 403, a second start exit 2 with the token unchanged, Ctrl+Break exit 0 with the token deleted.
+
+The wiki's remaining TS paths were moved to their Python ports (`connection.py`, `tools/<domain>.py`,
+`tests/**/test_*.py`) in [0001](../../decisions/0001-extend-via-four-part-pattern.md), [0002](../../decisions/0002-command-raises-external-event.md),
+[0018](../../decisions/0018-send-code-transaction-mode.md), [0021](../../decisions/0021-loopback-only-socket.md),
+[0022](../../decisions/0022-local-shared-secret-handshake.md), [0026](../../decisions/0026-logs-and-artefacts-in-local-temp.md),
+[0027](../../decisions/0027-send-code-scripts-traced-to-local-temp.md) and the concept and module pages. Superseded
+and historical pages (0007, 0012, [0015](../../decisions/0015-single-file-bundle.md),
+[0016](../../decisions/0016-schema-only-ts-unit-tests.md), `sources/`) keep their TS paths as history.
+
+Pass 2 tests: `cd server; .venv\Scripts\python.exe -m pytest -q` → **605 passed** at commit time (with Revit listening on 8080,
+`connection/test_connection.py`'s bind test skips: 604 passed, 1 skipped).
+
+## Known gaps
+
+- Three C# comments still name deleted TS files, left for a later C# pass (no C# in this issue):
+  `plugin/Core/SocketService.cs:26` (`ConnectionManager.ts`), `plugin/Security/McpAuthToken.cs:23`
+  (`SocketClient.ts`) and `:109` (`runtime.test.ts`).
+
 ## Open items
 
 - The root `CROSS_REPO.md` §8 test command and `run-tests.ps1` are the root's to update.
-- Release workflow: delete or rework, the user's decision.
+- The user environment variable `CEM_REVITMCP_SERVER` can be deleted.
+- `cem_swap_list_presets`: CEM_RevitAPI's `System.Text.Json` deploy issue.
+- Step 2 (the tunnel) is a later issue.
 - The ribbon button's label is CEM_AIModeler; older pages said CEM_RevitAI (fixed where touched).

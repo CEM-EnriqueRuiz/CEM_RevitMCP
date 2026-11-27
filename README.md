@@ -25,11 +25,11 @@ flowchart LR
     CommandSet -->|executes| Revit
 ```
 
-The **MCP Server** (TypeScript) translates tool calls from AI clients into WebSocket messages. The **Revit Plugin** (C#) runs inside Revit, listens for those messages, and dispatches them to the **Command Set** (C#), which executes the actual Revit API operations and returns results back up the chain.
+The **MCP Server** (Python, in this fork) translates tool calls from AI clients into socket messages. The **Revit Plugin** (C#) runs inside Revit, listens for those messages, and dispatches them to the **Command Set** (C#), which executes the actual Revit API operations and returns results back up the chain.
 
 ## Requirements
 
-- **Node.js 18+** (for the MCP server)
+- **Python 3.12+** on Windows (for the MCP server)
 - **Autodesk Revit 2020 - 2026** (any supported version)
 
 ## Quick Start (Using a Release)
@@ -63,14 +63,20 @@ The **MCP Server** (TypeScript) translates tool calls from AI clients into WebSo
 
 ## MCP Server Setup
 
-The MCP server is published as an npm package and can be run directly with `npx`.
+In this fork the MCP server is the Python package in `server/` (`cem_revit_mcp`, see [server/README.md](server/README.md)).
+Install it once into its own venv:
 
-**Claude Code**
+```powershell
+cd server
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -e ".[dev]"
+```
 
-Run this in a **terminal** (not inside Claude Code):
+**Claude Code** in this repo needs nothing more: `.mcp.json` declares `cem-revit-ai`. Elsewhere, run this in a
+**terminal** (not inside Claude Code):
 
-```bash
-claude mcp add mcp-server-for-revit -- cmd /c npx -y mcp-server-for-revit
+```powershell
+claude mcp add cem-revit-ai -- "<checkout>\server\.venv\Scripts\python.exe" -m cem_revit_mcp
 ```
 
 **Claude Desktop**
@@ -80,9 +86,9 @@ Claude Desktop → Settings → Developer → Edit Config → `claude_desktop_co
 ```json
 {
     "mcpServers": {
-        "mcp-server-for-revit": {
-            "command": "cmd",
-            "args": ["/c", "npx", "-y", "mcp-server-for-revit"]
+        "cem-revit-ai": {
+            "command": "<checkout>\server\.venv\Scripts\python.exe",
+            "args": ["-m", "cem_revit_mcp"]
         }
     }
 }
@@ -225,13 +231,13 @@ public class MyTests : RevitApiTest
 
 ### MCP Server
 
-```bash
+```powershell
 cd server
-npm install
-npm run build
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -e ".[dev]"   # editable: no build step
+.venv\Scripts\python.exe -m pytest -q                 # the test suite
+.venv\Scripts\python.exe -m cem_revit_mcp             # run it (stdio)
 ```
-
-The server compiles TypeScript to `server/build/`. During development you can run it directly with `npx tsx server/src/index.ts`.
 
 ### Revit Plugin + Command Set
 
@@ -248,38 +254,20 @@ Building the solution automatically assembles the complete deployable layout in 
 mcp-servers-for-revit/
 ├── mcp-servers-for-revit.sln    # Combined solution (plugin + commandset + tests)
 ├── command.json     # Command set manifest
-├── server/          # MCP server (TypeScript) - tools exposed to AI clients
+├── server/          # MCP server (Python) - tools exposed to AI clients
 ├── plugin/          # Revit add-in (C#) - WebSocket bridge inside Revit
 ├── commandset/      # Command implementations (C#) - Revit API operations
 ├── tests/           # Integration tests (C#) - TUnit tests against live Revit
 ├── assets/          # Images for documentation
-├── .github/         # CI/CD workflows, contributing guide, code of conduct
 ├── LICENSE
 └── README.md
 ```
 
 ## Releasing
 
-A single `v*` tag drives the entire release. The [release workflow](.github/workflows/release.yml) automatically:
-
-- Builds the Revit plugin + command set for Revit 2020-2026
-- Creates a GitHub release with `mcp-servers-for-revit-vX.Y.Z-Revit<year>.zip` assets
-- Publishes the MCP server to npm as [`mcp-server-for-revit`](https://www.npmjs.com/package/mcp-server-for-revit)
-
-To create a release:
-
-1. Run the bump script (updates `server/package.json`, `server/package-lock.json`, and `plugin/Properties/AssemblyInfo.cs`, then commits and tags):
-   ```powershell
-   ./scripts/release.ps1 -Version X.Y.Z
-   ```
-
-2. Push to trigger the workflow:
-   ```bash
-   git push origin main --tags
-   ```
-
-> [!NOTE]
-> npm publish uses [trusted publishing](https://docs.npmjs.com/trusted-publishers/) via OIDC — no npm token is required. Provenance attestation is generated automatically.
+This fork has no tag release: Cemengal builds and deploys the plugin and command set through CEM_RibbonUI (sibling
+`CEM_RevitAPI` repo; see [docs/workflows/build-and-deploy.md](docs/workflows/build-and-deploy.md)), and the MCP server
+runs from `server/` (see [server/README.md](server/README.md)).
 
 ## Acknowledgements
 

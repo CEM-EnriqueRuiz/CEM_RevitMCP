@@ -4,12 +4,15 @@ The Revit socket runs any C#; decision 0022 keeps every other Windows account aw
 become a way around that, so:
 - it binds 127.0.0.1 only, and refuses to start on any other host (not even "localhost", which may resolve to ::1);
 - the SDK's DNS-rebinding protection rejects a Host that is not 127.0.0.1 or localhost on this port (421) and any
-  request with an Origin header, a browser's (403), as CEM_API's /mcp does (root 0040);
+  request with an Origin header, a browser's (403), as CEM_API's /mcp does (root 0040); the guard below also refuses
+  an empty Origin, which the SDK would treat as absent;
+- the port is bound exclusively before the token is written, so a second start on a taken port changes nothing;
 - every request needs `Authorization: Bearer <token>`, the token from McpHttpToken's per-user file, compared in
   constant time; without it, 401 before the SDK sees the request.
 """
 
 import hmac
+import socket
 
 import uvicorn
 from mcp.server.transport_security import TransportSecuritySettings
@@ -28,10 +31,15 @@ class BearerTokenGuard:
         self._expected = token.encode("utf-8")
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "lifespan" and not self._authorised(scope):
-            refusal = Response("Unauthorized", status_code=401, headers={"WWW-Authenticate": 'Bearer realm="cem-revit-ai"'})
-            await refusal(scope, receive, send)
-            return
+        if scope["type"] != "lifespan":
+            if not self._authorised(scope):
+                refusal = Response("Unauthorized", status_code=401, headers={"WWW-Authenticate": 'Bearer realm="cem-revit-ai"'})
+                await refusal(scope, receive, send)
+                return
+            if "origin" in Headers(scope=scope):
+                # The SDK treats an empty Origin as absent; any Origin header, even empty, means a browser page.
+                await Response("Invalid Origin header", status_code=403)(scope, receive, send)
+                return
         await self.app(scope, receive, send)
 
     def _authorised(self, scope: Scope) -> bool:
@@ -59,6 +67,20 @@ class LoopbackHttpTransport:
             allowed_hosts=[f"127.0.0.1:{port}", f"localhost:{port}"],
             allowed_origins=[],  # any Origin header is refused: no browser page may call this endpoint
         )
+
+    @classmethod
+    def bind(cls, port: int) -> socket.socket:
+        """The listening socket on 127.0.0.1:port, bound exclusively (as the plugin binds 8080): no other process can
+        bind the same port, even with SO_REUSEADDR. Raises OSError when the port is taken."""
+        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            listener.bind((cls.HOST, port))
+            listener.listen(2048)
+        except BaseException:
+            listener.close()
+            raise
+        return listener
 
     @classmethod
     def check_host(cls, host: str) -> None:

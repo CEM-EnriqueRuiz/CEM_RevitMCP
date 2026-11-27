@@ -86,7 +86,7 @@ def test_a_foreign_host_header_is_refused_even_with_the_token(client, host):
     assert response.status_code == 421
 
 
-@pytest.mark.parametrize("origin", [f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}", "http://evil.example", "null"])
+@pytest.mark.parametrize("origin", [f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}", "http://evil.example", "null", ""])
 def test_any_origin_header_is_refused_even_a_loopback_one(client, origin):
     response = post(client, {"Authorization": f"Bearer {TOKEN}", "Origin": origin})
     assert response.status_code == 403

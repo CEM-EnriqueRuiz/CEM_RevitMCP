@@ -2,7 +2,7 @@
 title: "0001 Extend the fork through the four-part tool pattern"
 type: decision
 status: current
-updated: 2026-10-06
+updated: 2026-11-27
 sources: [b04b41e, aa88b96, command.json, plugin/Core/CommandManager.cs]
 related: [../concepts/four-part-tool-pattern.md, ../concepts/upstream-and-fork.md, 0002-command-raises-external-event.md]
 tags: [fork, architecture, tools]
@@ -25,7 +25,7 @@ socket, dispatch) is not redesigned:
 
 | Part | Path |
 |---|---|
-| TS tool | `server/src/tools/<name>.ts` |
+| Python tool | a `RevitTool` in `server/cem_revit_mcp/tools/<domain>.py`, in `ALL_TOOLS` (a TS file before [0028](0028-python-mcp-server.md)) |
 | C# Command | `commandset/Commands/<Domain>/` |
 | C# EventHandler | `commandset/Services/<Domain>/` |
 | C# Models | `commandset/Models/<Domain>/` (or `Models/Common`) |
@@ -40,8 +40,8 @@ fails silently: the tool never resolves, and nothing reports it.
 
 - Of the 120 registered commands, 97 were added by Cemengal (`b04b41e`, `aa88b96`) without changing
   the upstream dispatch model.
-- `command.json` is the authoritative list. On the TS side, `register.ts` scans the tools folder,
-  so there is no list to edit there.
+- `command.json` is the authoritative list. On the server side, `ALL_TOOLS` lists the tools
+  statically ([0028](0028-python-mcp-server.md); the TS server's `register.ts` scanned its folder).
 - Several Cemengal files hold more than one Command or EventHandler class. For example,
   `Commands/Struct/StructCommands.cs` holds four commands, and `StructLineMemberEventHandler` serves
   both beam and brace. "One Command + one EventHandler per tool" means per tool *class*, not per

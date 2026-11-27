@@ -59,5 +59,9 @@ needs its own root decision and is not part of this one.
 - Two messages changed on purpose: a connect timeout says `connect to revit client failed` (was Chinese), and a
   socket closed before Revit answers fails at once instead of waiting 120 s.
 - JS number formatting outside 1e-4…1e16 differs (Python's shortest repr); integral floats are written as JS did.
-- `.github/workflows/release.yml` and `scripts/release.ps1` still assume npm and now fail at that step; see
-  [release](../workflows/release.md).
+- `.github/workflows/release.yml` and `scripts/release.ps1` (upstream's tag release, npm included) are deleted in
+  pass 2, with every npm or `build/index.js` instruction outside `docs/`; the guard
+  `server/tests/guards/test_no_node_server.py` keeps them out ([release](../workflows/release.md)).
+- Fix batch 1 (pass 2, from the QA and security reviews): a second HTTP start on a taken port fails to bind before
+  it writes anything, so it no longer deletes the running server's token (SEC-1); an empty `Origin` is refused like
+  any other (SEC-2); the server is Windows only and refuses another OS at once, with no POSIX branch (QA-2).

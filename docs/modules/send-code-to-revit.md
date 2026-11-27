@@ -1,8 +1,8 @@
 ---
 title: send_code_to_revit — the escape hatch
 type: module
-updated: 2026-11-01
-sources: [https://github.com/CEMENGAL/CEM_Workspace/issues/5, server/src/tools/send_code_to_revit.ts, commandset/Commands/ExecuteDynamicCode/ExecuteCodeCommand.cs, commandset/Commands/ExecuteDynamicCode/ExecuteCodeEventHandler.cs, plugin/Utils/ActionLogger.cs, server/src/utils/SocketClient.ts, server/tests/guards/modeller-pins.test.ts]
+updated: 2026-11-27
+sources: [https://github.com/CEMENGAL/CEM_Workspace/issues/5, server/cem_revit_mcp/tools/core.py, commandset/Commands/ExecuteDynamicCode/ExecuteCodeCommand.cs, commandset/Commands/ExecuteDynamicCode/ExecuteCodeEventHandler.cs, plugin/Utils/ActionLogger.cs, server/cem_revit_mcp/connection.py, server/tests/guards/test_modeller_pins.py]
 related: [../decisions/0027-send-code-scripts-traced-to-local-temp.md, ../decisions/0018-send-code-transaction-mode.md, ../concepts/audit-trails.md, ../concepts/cemengal-addins-via-mcp.md, ../decisions/0008-parent-tools-from-recipe-corpus.md, ../decisions/0006-create-methods-not-full-parity.md]
 tags: [send-code, roslyn, upstream]
 ---

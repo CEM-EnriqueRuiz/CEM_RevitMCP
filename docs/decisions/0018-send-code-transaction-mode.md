@@ -2,8 +2,8 @@
 title: "0018 send_code_to_revit takes a transactionMode (auto | none)"
 type: decision
 status: current
-updated: 2026-11-01
-sources: [17d0108, 86cf705, server/src/tools/send_code_to_revit.ts, commandset/Commands/ExecuteDynamicCode/ExecuteCodeEventHandler.cs]
+updated: 2026-11-27
+sources: [17d0108, 86cf705, server/cem_revit_mcp/tools/core.py, commandset/Commands/ExecuteDynamicCode/ExecuteCodeEventHandler.cs]
 related: [../modules/send-code-to-revit.md, 0027-send-code-scripts-traced-to-local-temp.md]
 tags: [send-code, transactions, upstream]
 ---

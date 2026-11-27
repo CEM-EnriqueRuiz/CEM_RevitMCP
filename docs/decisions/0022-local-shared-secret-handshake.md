@@ -3,7 +3,7 @@ title: "0022 Local shared-secret handshake for the Revit socket"
 type: decision
 status: current
 updated: 2026-11-27
-sources: ["the user, 2026-11-01 («Con la SEG5 hacemos lo que recomiendas»)", "the security review of CEMENGAL/CEM_Workspace#5 (SEC-5)", plugin/Security/McpAuthToken.cs, plugin/Core/SocketService.cs, plugin/Utils/ActionLogger.cs, plugin/Utils/McpLocalFiles.cs, server/src/utils/SocketClient.ts, plugin/Utils/Logger.cs, "CEMENGAL/CEM_AutocadAPI#4 part 2 (the user, 2026-11-09: «Sigue con la parte 2»): LogText replaced by CEM_CSharpExtended's XStringExtensions.EscapeForLog", "the SEC-5 fix batch, 2026-11-02 (the user: «respecto a SEC-5 hacemos lo que propones»)", server/tests/plugin/runtime.test.ts, server/tests/utils/auth.test.ts, server/tests/guards/socket-auth-pins.test.ts, server/tests/guards/no-acc-writes.test.ts, "the second SEC-5 batch, 2026-11-02 (the user: «2. sí»)", plugin/Core/CommandManager.cs, server/tests/guards/log-format.test.ts]
+sources: ["the user, 2026-11-01 («Con la SEG5 hacemos lo que recomiendas»)", "the security review of CEMENGAL/CEM_Workspace#5 (SEC-5)", plugin/Security/McpAuthToken.cs, plugin/Core/SocketService.cs, plugin/Utils/ActionLogger.cs, plugin/Utils/McpLocalFiles.cs, server/cem_revit_mcp/connection.py, plugin/Utils/Logger.cs, "CEMENGAL/CEM_AutocadAPI#4 part 2 (the user, 2026-11-09: «Sigue con la parte 2»): LogText replaced by CEM_CSharpExtended's XStringExtensions.EscapeForLog", "the SEC-5 fix batch, 2026-11-02 (the user: «respecto a SEC-5 hacemos lo que propones»)", server/tests/plugin/test_runtime.py, server/tests/connection/test_auth.py, server/tests/guards/test_socket_auth_pins.py, server/tests/guards/test_no_acc_writes.py, "the second SEC-5 batch, 2026-11-02 (the user: «2. sí»)", plugin/Core/CommandManager.cs, server/tests/guards/test_log_format.py]
 related: [0021-loopback-only-socket.md, 0014-license-gated-listener.md, 0027-send-code-scripts-traced-to-local-temp.md, ../concepts/audit-trails.md, ../modules/plugin.md, ../modules/server.md]
 tags: [security, socket, divergence]
 ---
@@ -12,7 +12,7 @@ tags: [security, socket, divergence]
 
 > **Since [0028](0028-python-mcp-server.md)** (2026-11-27): The server side (token read, `params.auth`, one retry on -33200) now lives in
 > `server/cem_revit_mcp/connection.py`, tested by `server/tests/connection/test_auth.py`; the guards are
-> `server/tests/guards/test_*.py`. The TS paths below are history.
+> `server/tests/guards/test_*.py`. The test paths below are the ported pytest files.
 
 **Status: current since 2026-11-01** (SEC-5). It was proposed on 2026-10-06 as a follow-up to
 [0021](0021-loopback-only-socket.md). It was decided before the CEM_Modeler pilot, in which a Codex agent drives Revit
@@ -109,18 +109,18 @@ Anything that reaches `127.0.0.1:8080` can run `send_code_to_revit`, that is any
 
 - An account other than the user's can still connect to `127.0.0.1:8080`, but every request it sends is refused before
   it reaches a command.
-- An old TS server build, or the upstream npm server, is refused: rebuild `server/` together with the plugin.
+- The upstream npm server, which sends no token, is refused; run this repo's Python server ([0028](0028-python-mcp-server.md)).
 - **Tests:**
-  - `server/tests/utils/auth.test.ts` (9) runs the real client against a fake plugin: the token is sent, a restart is
+  - `server/tests/connection/test_auth.py` runs the real client against a fake plugin: the token is sent, a restart is
     re-read and retried once, a wrong token is refused after one retry, a missing file sends nothing, the token is
     never in an error or on the console, and the 120 s timeout is not retried.
-  - `server/tests/guards/socket-auth-pins.test.ts` (24) pins the C#: the CSPRNG, the path, the ACL, the owner check,
+  - `server/tests/guards/test_socket_auth_pins.py` (24) pins the C#: the CSPRNG, the path, the ACL, the owner check,
     the closing subscription and its removal on `Stop`, the exclusive port set before each bind,
     the temp file then the move, the reparse checks, the check before `CommandExecutor`, the constant-time compare, the
     stripped param, no token variable in any log, trace or exception in `plugin/` or `commandset/`, the Logger's
     `EscapeArgs` on `EscapeForLog`, and no `LogText` left in `plugin/` or `commandset/` (#4).
   - `no-acc-writes` lists `McpAuthToken.cs` as the one writer outside `CemTempFolder`.
-  - `server/tests/plugin/runtime.test.ts` (8, since 2026-11-02) loads the built plugin DLL in Windows PowerShell, with no
+  - `server/tests/plugin/test_runtime.py` (8, since 2026-11-02) loads the built plugin DLL in Windows PowerShell, with no
     Revit:
     - the Logger's `EscapeArgs` leaves no control character or line separator in caller text, in lower-case hex, never
       cuts it, keeps a null argument null, turns a null text into `""` and keeps numbers and dates formattable; the
@@ -144,7 +144,7 @@ Anything that reaches `127.0.0.1:8080` can run `send_code_to_revit`, that is any
 - **A malformed log format, found in the SEC-5 review, fixed (2026-11-02).** `CommandManager`'s unsupported-version
   warning read `({1}}`, which `string.Format` rejects with a `FormatException`; it now reads `({1})`. The line runs
   only when a command's `supportedRevitVersions` excludes the running Revit, and the exception was caught as a
-  failed command load. `server/tests/guards/log-format.test.ts` (3, red first on that line) checks every `_logger`
+  failed command load. `server/tests/guards/test_log_format.py` (3, red first on that line) checks every `_logger`
   message in `plugin/` against .NET's composite format rules and its argument count.
 - **Checked without Revit (2026-11-01):** the built R24 DLL was loaded in PowerShell.
   - `Issue` wrote 64 hex characters, and only the exact token matched.
@@ -179,7 +179,7 @@ Anything that reaches `127.0.0.1:8080` can run `send_code_to_revit`, that is any
     removed the file, and on again (B2) wrote a new one with the same ACL.
 - **Open design question: the listener does not prove itself to the client (SEC-5.3, Info, CWE-940).** Recorded,
   not decided; it is for the user.
-  - The token authenticates the client to the listener only. `SocketClient.ts` sends `params.auth` to whoever listens
+  - The token authenticates the client to the listener only. `connection.py` sends `params.auth` to whoever listens
     on `127.0.0.1:8080` and trusts the answer.
   - The port can be held by someone else while Revit's listener is down: after a crash, which skips
     `ApplicationClosing` and leaves the file, or when another account takes the port first.

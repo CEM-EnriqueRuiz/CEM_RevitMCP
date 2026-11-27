@@ -60,7 +60,7 @@ Upstream built the architecture and 23 commands (Feb–Apr 2026; last synced `86
 added 53 commands (`b04b41e`, 2026-06-13), then renamed everything to CEM_IAModeler, aligned the
 domain folders and reached 120 commands, with audit trails, the license gate, the `parent_*`
 pipeline and family-edit sessions (`aa88b96`, 2026-06-15). In August it added agent docs and the
-vitest schema suite ([CEM_API#50](sources/issues/CEM-EnriqueRuiz-CEM_API-50.md)). This wiki was
+vitest schema suite (pytest since 0028) ([CEM_API#50](sources/issues/CEM-EnriqueRuiz-CEM_API-50.md)). This wiki was
 bootstrapped on 2026-10-06 and replaces `CEM_RevitMCP.md` as the knowledge base
 ([0020](decisions/0020-wiki-is-the-knowledge-base.md)). On 2026-11-27 the TS server was replaced by a Python one with
 the same tools ([CEM_Workspace#10](sources/issues/CEMENGAL-CEM_Workspace-10.md)).

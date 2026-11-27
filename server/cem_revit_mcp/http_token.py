@@ -14,7 +14,6 @@ This is the server's only file write (tests/guards/test_no_acc_writes.py): never
 
 import os
 import secrets
-import sys
 import time
 from pathlib import Path
 
@@ -42,7 +41,7 @@ class McpHttpToken:
         self._acl.refuse_foreign_owner(self.folder)
         self._acl.protect(self.folder, folder=True)
         temp = self.folder / f"{self.FILE_NAME}.{secrets.token_hex(8)}.tmp"
-        os.close(os.open(temp, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_BINARY", 0), 0o600))
+        os.close(os.open(temp, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_BINARY))
         try:
             self._acl.protect(temp, folder=False)
             with open(temp, "wb") as file:
@@ -86,8 +85,8 @@ class McpHttpToken:
                 raise PermissionError(f"Refusing to write the MCP HTTP token through a junction or link: {path}")
 
     @property
-    def _acl(self) -> "_WindowsAcl | _PosixAcl":
-        return _WindowsAcl() if sys.platform == "win32" else _PosixAcl()
+    def _acl(self) -> "_WindowsAcl":
+        return _WindowsAcl()
 
 
 class _WindowsAcl:
@@ -130,13 +129,3 @@ class _WindowsAcl:
         if ws.ConvertSidToStringSid(owner) not in allowed:
             raise PermissionError(f"Refusing the MCP HTTP token folder: another account owns {path}")
 
-
-class _PosixAcl:
-    """Elsewhere: the user only (mode 700/600), and a folder the user owns."""
-
-    def protect(self, path: Path, folder: bool) -> None:
-        os.chmod(path, 0o700 if folder else 0o600)
-
-    def refuse_foreign_owner(self, path: Path) -> None:
-        if os.stat(path).st_uid != os.getuid():
-            raise PermissionError(f"Refusing the MCP HTTP token folder: another account owns {path}")

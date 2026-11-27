@@ -14,7 +14,6 @@ import asyncio
 import json
 import os
 import random
-import sys
 import time
 import weakref
 from pathlib import Path
@@ -81,13 +80,9 @@ class RevitTokenFile:
 
     @classmethod
     def read_text(cls, path: Path) -> str:
-        """The file's text, trimmed. On Windows it is opened sharing read, write AND delete, as Node's readFileSync
-        did: the plugin's POSIX-semantics rename can then replace the file while this read holds it (0022 §3)."""
-        if sys.platform == "win32":
-            data = cls._read_sharing_delete(path)
-        else:
-            data = path.read_bytes()
-        return data.decode("utf-8-sig", errors="replace").strip()
+        """The file's text, trimmed. It is opened sharing read, write AND delete, as Node's readFileSync did: the
+        plugin's POSIX-semantics rename can then replace the file while this read holds it (0022 §3)."""
+        return cls._read_sharing_delete(path).decode("utf-8-sig", errors="replace").strip()
 
     @staticmethod
     def _read_sharing_delete(path: Path) -> bytes:

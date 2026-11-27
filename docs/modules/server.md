@@ -35,9 +35,11 @@ the LLM sees: an MCP server (`cem-revit-ai`) whose tools forward to Revit over T
 - stdio (default): `server\.venv\Scripts\python.exe -m cem_revit_mcp`. This repo's `.mcp.json`:
   `"command": "${CEM_REVITMCP_PYTHON:-server\\.venv\\Scripts\\python.exe}", "args": ["-m", "cem_revit_mcp"]`.
 - HTTP: `--transport http --port 8765` → `http://127.0.0.1:8765/mcp`. Binds 127.0.0.1 only; a foreign `Host` gets
-  421, any `Origin` 403, no or a wrong bearer 401. The token is written to
-  `%LOCALAPPDATA%\Cemengal\RevitMCP\mcp-http-token` (user and SYSTEM only) at start and deleted at exit; the server
-  prints the URL and the path, never the token.
+  421, any `Origin` header 403 (an empty one too), no or a wrong bearer 401. The port is bound exclusively first;
+  only then is the token written to `%LOCALAPPDATA%\Cemengal\RevitMCP\mcp-http-token` (user and SYSTEM only), and
+  it is deleted at exit. A second start on a taken port exits 2 ("cannot bind …") and leaves the running server's
+  token alone. The server prints the URL and the path, never the token.
+- Windows only: `cli.main` refuses any other OS at once (exit 2), and the server has no POSIX branch.
 
 ## Rules
 

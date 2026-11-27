@@ -1,7 +1,7 @@
 ---
 title: Known doc drift and latent issues
 type: concept
-updated: 2026-11-01
+updated: 2026-11-27
 sources: [CEM_RevitMCP.md, server/tests/TESTS.md, server/manifest.json, server/src/tools/register.ts, .github/workflows/release.yml, README.md, command.json]
 related: [../decisions/0026-logs-and-artefacts-in-local-temp.md, ../decisions/0019-single-authoritative-doc.md, ../decisions/0012-drop-sqlite-store-pack.md, ../decisions/0015-single-file-bundle.md]
 tags: [drift, gotchas, todo]
@@ -31,13 +31,13 @@ the truth.** None of these were fixed in code; each needs its own change with an
 
 ## Latent code issues (not fixed; report or file an issue)
 
-- **`register.ts` does not exclude `register.generated.ts`.** After `npm run bundle`, `npm run
+- ~~**`register.ts` does not exclude `register.generated.ts`.**~~ gone with the TS server ([0028](../decisions/0028-python-mcp-server.md)). Original note: After `npm run bundle`, `npm run
   build` compiles the generated file, and the dev server imports it and re-registers every tool.
   The MCP SDK throws on a duplicate tool name; the error is caught per file. Likely just one error
   line in the log, but the runtime effect is unverified. The precondition is real: at bootstrap,
   `server/build/tools/register.generated.js` existed in the local build
   ([0015](../decisions/0015-single-file-bundle.md)).
-- **Release pipeline is broken for the fork:** `.github/workflows/release.yml` builds
+- ~~**Release pipeline is broken for the fork**~~ deleted 2026-11-27 ([CEM_Workspace#10](../sources/issues/CEMENGAL-CEM_Workspace-10.md)). Original note: `.github/workflows/release.yml` builds
   `mcp-servers-for-revit.sln` (renamed to `CEM_RevitMCP.sln`) with Node 18 (engines require >=20)
   and publishes the upstream npm package name ([release](../workflows/release.md)).
 - ~~**Listener binds all interfaces**~~ fixed (HOT FIX, 2026-10-07) by [0021](../decisions/0021-loopback-only-socket.md), which also fixed the never-written audit log (`SocketService` bypassed `CommandExecutor`). Original note: `SocketService` used `IPAddress.Any:8080` (upstream). Any host

@@ -1,8 +1,8 @@
 ---
 title: Audit trails and local files (Screenshots, action log, plugin log)
 type: concept
-updated: 2026-11-09
-sources: [https://github.com/CEM-EnriqueRuiz/CEM_API/issues/82, plugin/Utils/ActionLogger.cs, plugin/Security/McpAuthToken.cs, plugin/Utils/Logger.cs, plugin/Utils/McpLocalFiles.cs, plugin/Core/CommandExecutor.cs, commandset/Commands/ExecuteDynamicCode/ExecuteCodeEventHandler.cs, commandset/Commands/ExecuteDynamicCode/ExecuteCodeCommand.cs, commandset/Services/Views/ExportViewImageEventHandler.cs, commandset/Services/AnnotationComponents/TakeScreenshotEventHandler.cs, commandset/Utils/McpLocalFiles.cs, server/tests/guards/no-acc-writes.test.ts]
+updated: 2026-11-27
+sources: [https://github.com/CEM-EnriqueRuiz/CEM_API/issues/82, plugin/Utils/ActionLogger.cs, plugin/Security/McpAuthToken.cs, plugin/Utils/Logger.cs, plugin/Utils/McpLocalFiles.cs, plugin/Core/CommandExecutor.cs, commandset/Commands/ExecuteDynamicCode/ExecuteCodeEventHandler.cs, commandset/Commands/ExecuteDynamicCode/ExecuteCodeCommand.cs, commandset/Services/Views/ExportViewImageEventHandler.cs, commandset/Services/AnnotationComponents/TakeScreenshotEventHandler.cs, commandset/Utils/McpLocalFiles.cs, server/tests/guards/test_no_acc_writes.py]
 related: [../decisions/0022-local-shared-secret-handshake.md, ../decisions/0027-send-code-scripts-traced-to-local-temp.md, ../decisions/0026-logs-and-artefacts-in-local-temp.md, ../decisions/0023-send-code-scripts-not-persisted.md, ../decisions/0013-hardcoded-failsoft-audit-trails.md, ../decisions/0008-parent-tools-from-recipe-corpus.md]
 tags: [logging, audit, acc]
 ---
@@ -75,7 +75,7 @@ It is readable only by the user and SYSTEM, replaced at each start and deleted a
   and U+2028/U+2029 become `\u` plus lower-case hex (`\u001b`); nothing is cut, and a null text becomes `""`. So a
   refused method, a command name or an exception message stays on its own line.
   Don't build a logger message by interpolation: pass the values as arguments (`socket-auth-pins` fails otherwise).
-  `actions-*.jsonl` is JSON, which already escapes them. The pins in `server/tests/guards/socket-auth-pins.test.ts` fail
+  `actions-*.jsonl` is JSON, which already escapes them. The pins in `server/tests/guards/test_socket_auth_pins.py` fail
   otherwise.
 
 - **No write through a junction or link (SEC-8, CWE-59, 2026-11-01).**
@@ -91,7 +91,7 @@ It is readable only by the user and SYSTEM, replaced at each start and deleted a
   - The empty-copy-folder sweep skips reparse points.
 - Every file write goes through `CemTempFolder` (`AppendLog`, `NewArtifactFile`, `ArtifactFolder`). Never write
   under ACC (any `ACCDocs` path), next to the DLL (`PathManager` paths), to the raw `%TEMP%`, or to the Desktop.
-  The guard `server/tests/guards/no-acc-writes.test.ts` fails otherwise. A new writer goes on its inventory,
+  The guard `server/tests/guards/test_no_acc_writes.py` fails otherwise. A new writer goes on its inventory,
   with the reason. The one exception is the token writer (`McpAuthToken.cs`), listed apart and pinned to
   `%LOCALAPPDATA%\Cemengal\RevitMCP`.
 - Keep them fail-soft. A logging exception must never fail a command (`AppendLog` never throws).

@@ -2,8 +2,8 @@
 title: "0027 send_code_to_revit traces the exact code it runs to %TEMP%\\Cemengal\\RevitMCP\\code"
 type: decision
 status: current
-updated: 2026-11-01
-sources: [https://github.com/CEMENGAL/CEM_Workspace/issues/5, "the user, 2026-11-01 («1. ok» to the modelling-agent fixes)", commandset/Commands/ExecuteDynamicCode/ExecuteCodeCommand.cs, commandset/Commands/ExecuteDynamicCode/ExecuteCodeEventHandler.cs, plugin/Utils/ActionLogger.cs, server/src/tools/send_code_to_revit.ts, server/tests/guards/modeller-pins.test.ts, server/tests/guards/no-acc-writes.test.ts]
+updated: 2026-11-27
+sources: [https://github.com/CEMENGAL/CEM_Workspace/issues/5, "the user, 2026-11-01 («1. ok» to the modelling-agent fixes)", commandset/Commands/ExecuteDynamicCode/ExecuteCodeCommand.cs, commandset/Commands/ExecuteDynamicCode/ExecuteCodeEventHandler.cs, plugin/Utils/ActionLogger.cs, server/cem_revit_mcp/tools/core.py, server/tests/guards/test_modeller_pins.py, server/tests/guards/test_no_acc_writes.py]
 related: [../sources/issues/CEMENGAL-CEM_Workspace-5.md, 0023-send-code-scripts-not-persisted.md, 0026-logs-and-artefacts-in-local-temp.md, 0018-send-code-transaction-mode.md, 0008-parent-tools-from-recipe-corpus.md, ../modules/send-code-to-revit.md, ../concepts/audit-trails.md]
 tags: [send-code, audit, logging, transactions]
 ---
@@ -86,8 +86,8 @@ wrong.
 
 - `code\` joins `Screenshots\`, `SharedParameters\`, `Families\` and `images\` in the
   [audit trails](../concepts/audit-trails.md). `ExecuteCodeCommand.cs` is on the writer inventory of
-  `server/tests/guards/no-acc-writes.test.ts`.
-- `server/tests/guards/modeller-pins.test.ts` pins:
+  `server/tests/guards/test_no_acc_writes.py`.
+- `server/tests/guards/test_modeller_pins.py` pins:
   - the code write before the raise;
   - the abandon on timeout and the late line;
   - the result fields, and the commit status check;

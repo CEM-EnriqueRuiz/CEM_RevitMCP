@@ -20,11 +20,11 @@ with eyes (`take_screenshot`) to evaluate and iterate.
 ## 1. The two projects + the socket chain
 
 ```
-Claude (MCP client) ─► local TS server (server/build/index.js) ─► TCP :8080 ─► RevitMCPPlugin ─► RevitMCPCommandSet (the 120 commands)
+Claude (MCP client) ─► local Python server (server/, python -m cem_revit_mcp) ─► TCP :8080 ─► RevitMCPPlugin ─► RevitMCPCommandSet (the 120 commands)
 ```
 
-- **`server/`** (TypeScript) — what the LLM sees. One file per tool in `server/src/tools/`, auto-discovered
-  by `register.ts` (any exported function whose name starts with `register*`). No manual wiring.
+- **`server/`** (Python, `cem_revit_mcp`) — what the LLM sees. One `RevitTool` per tool in
+  `server/cem_revit_mcp/tools/<domain>.py`, listed in each module's `TOOLS`. No other wiring.
 - **`commandset/`** (C#, runs in Revit) — Command + EventHandler + Model DTOs per tool. One monolithic
   `RevitMCPCommandSet.dll` per Revit version (2020–2026).
 - **`plugin/`** (C#) — the socket service, command registry/dispatch (`CommandExecutor`), external-event
@@ -105,8 +105,8 @@ server/src/tools/                 (flat; names self-group by prefix)
 ## 4. The anatomy of one tool (4 parts, 3 names that must match byte-for-byte)
 
 ```
-server/src/tools/<name>.ts        server.tool("my_command", desc, zodSchema, handler)
-                                  handler → withRevitConnection(c => c.sendCommand("my_command", params))
+server/cem_revit_mcp/tools/<domain>.py   RevitTool(name="my_command", description, input_schema, failure, params)
+                                  call → RevitConnection.call("my_command", params)
         │  TCP JSON-RPC :8080
         ▼
 commandset/Commands/<Domain>/MyCommand.cs    : ExternalEventCommandBase — parse JObject, raise event, wait
@@ -148,8 +148,8 @@ public class MyCommand : ExternalEventCommandBase
 **EventHandler** — `IExternalEventHandler, IWaitableExternalEventHandler`; owns its own `Transaction`;
 returns `AIResult<T>` with a rich `Message`; signals `_resetEvent.Set()` in `finally`.
 
-**TS tool** — zod schema mirrors the C# DTO field-for-field (describe **every** field — the LLM reads them);
-`sendCommand("name", params)`; exported `register*` function.
+**Python tool** — its JSON Schema mirrors the C# DTO field-for-field (describe **every** field — the LLM reads
+them); a `RevitTool` in the domain module's `TOOLS`.
 
 ### Conventions (non-negotiable — these make tools "AI-grade")
 1. **mm in, mm out** (lengths mm, angles deg). Convert at the boundary via `JZPoint.ToXYZ` / `McpResolveUtils.MmToFt`.
@@ -163,9 +163,9 @@ returns `AIResult<T>` with a rich `Message`; signals `_resetEvent.Set()` in `fin
 
 ### Build & deploy checklist (per batch)
 1. `dotnet build commandset\RevitMCPCommandSet.csproj -c "Debug R24" -p:Platform=x64` (`-p:DeployRevitAddin=false` to compile without deploying).
-2. Add `command.json` entries; add `server/src/tools/<name>.ts`; `cd server && npm run build`.
+2. Add `command.json` entries; add a `RevitTool` in `server/cem_revit_mcp/tools/<domain>.py`; run the tests (`cd server; .venv\Scripts\python.exe -m pytest -q`).
 3. Rebuild CEM_RibbonUI **with Revit closed** (it stages `Commands\` + `commandRegistry.json` next to the plugin and deploys). A locked-DLL `MSB3231` here = the deploy step, not a code error.
-4. In Revit click **CEM_RevitAI** to start the server; point the MCP client at `server/build/index.js`.
+4. In Revit click **CEM_AIModeler** to start the server; point the MCP client at `server\.venv\Scripts\python.exe -m cem_revit_mcp`.
 5. Smoke-test from Claude; read the `AIResult.Message`.
 
 ---
@@ -204,7 +204,7 @@ parent_reconstruct_native, parent_validate_deviation
 
 **Removed (were TS-only local SQLite, never touched Revit):** store_project_data, store_room_data,
 query_stored_data + the `src/database/` layer. Dropped along with the `better-sqlite3` native dependency so the
-server bundles to a single cross-platform file (`npm run bundle` -> `dist/index.js`); the cache was a per-machine
+TS server could bundle to a single file (since replaced by the Python package, decision 0028); the cache was a per-machine
 scratchpad that nothing else used.
 
 > Naming note: a TS tool targeting a Revit command must use the exact `command.json` name (e.g. `color_splash`,
@@ -254,18 +254,18 @@ warrants it (LLM tool-selection degrades with very large undifferentiated lists)
 
 ## 8. Smoke test (verify the full chain end-to-end)
 
-**Prereqs:** Revit 2024 + a scratch **project** (and optionally an **.rfa**); `server/build/index.js` built
-(`cd server && npm install && npm run build`).
+**Prereqs:** Revit 2024 + a scratch **project** (and optionally an **.rfa**); the server's venv installed
+(`cd server; python -m venv .venv; .venv\Scripts\python.exe -m pip install -e ".[dev]"`).
 
-**Point the MCP client at the LOCAL build** (the published npm package lacks new tools):
+**Point the MCP client at the local server** (this repo's `.mcp.json` already does):
 ```json
 { "mcpServers": { "cem-revit-ai": {
-  "command": "node",
-  "args": ["d:\\repos\\Cemengal\\CEM_IA\\CEM_RevitMCP\\mcp-servers-for-revit\\server\\build\\index.js"] } } }
+  "command": "<checkout>\\server\\.venv\\Scripts\\python.exe",
+  "args": ["-m", "cem_revit_mcp"] } } }
 ```
-(Claude Code CLI: `claude mcp add cem-revit-ai -- node "…\server\build\index.js"`.)
+(Claude Code CLI: `claude mcp add cem-revit-ai -- "<checkout>\server\.venv\Scripts\python.exe" -m cem_revit_mcp`.)
 
-**Start Revit side:** open a project → Cemengal ribbon → **CEM_RevitAI** (says "Open Server" → listens on :8080
+**Start Revit side:** open a project → Cemengal ribbon → **CEM_AIModeler** (says "Open Server" → listens on :8080
 and loads the background commands). Leave the project active.
 
 **Run, in order** (read-only first):
@@ -278,6 +278,6 @@ family-editor tools succeed in an .rfa and fail clearly in a project. Afterwards
 should show `family_*`/`arch_*` calls rather than `send_code_to_revit`.
 
 **Triage:** "connect to revit client failed" → server not started / wrong port. Tools missing → client on
-npm package or stale build (use local `build/index.js`, `npm run build`). "Command not found" → registry not
+upstream's npm package (use the local Python server). "Command not found" → registry not
 deployed / name mismatch. "No <X>Type available" → project lacks that type. 0 commands loaded → rebuild
 CEM_RibbonUI **with Revit closed**.

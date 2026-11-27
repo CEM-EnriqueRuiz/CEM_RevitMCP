@@ -1,8 +1,8 @@
 ---
 title: Family tools (family_*) and the family-edit session
 type: module
-updated: 2026-11-01
-sources: [https://github.com/CEMENGAL/CEM_Workspace/issues/5, commandset/Commands/Family, server/tests/guards/modeller-pins.test.ts, commandset/Services/Family/FamilySessionEventHandlers.cs, commandset/Services/Family/FamilyGeomEventHandlers.cs, commandset/Models/Family/FamilyGeomModels.cs]
+updated: 2026-11-27
+sources: [https://github.com/CEMENGAL/CEM_Workspace/issues/5, commandset/Commands/Family, server/tests/guards/test_modeller_pins.py, commandset/Services/Family/FamilySessionEventHandlers.cs, commandset/Services/Family/FamilyGeomEventHandlers.cs, commandset/Models/Family/FamilyGeomModels.cs]
 related: [../decisions/0009-small-composable-family-tools.md, ../decisions/0010-no-newblend-use-sloped-extrusions.md, toolset.md]
 tags: [family]
 ---
