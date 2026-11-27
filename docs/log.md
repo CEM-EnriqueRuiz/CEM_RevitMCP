@@ -352,3 +352,10 @@ sealed licence check, `McpAuthToken.Issue` once in `SocketService.Start` after t
 service, and the Python server never calling CEM_API → [source page](sources/issues/CEMENGAL-CEM_Workspace-11.md).
 643 passed. Updated: [0014](decisions/0014-license-gated-listener.md), [plugin](modules/plugin.md),
 [server](modules/server.md), [tests](modules/tests.md), `server/tests/TESTS.md`.
+
+## [2026-11-27] ingest | CEMENGAL/CEM_Workspace#11 the login rule is root decision 0051, not 0050
+
+A teammate took root 0050 for #12 at the same moment, so the login rule was renumbered
+[0051](../../../docs/decisions/0051-every-mcp-user-logs-in.md). Every mention here moved and links it: [0014](decisions/0014-license-gated-listener.md),
+[server](modules/server.md), the [source page](sources/issues/CEMENGAL-CEM_Workspace-11.md), `server/tests/TESTS.md`
+and the guard's docstring.

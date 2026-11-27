@@ -14,7 +14,7 @@ tags: [server, python]
 names, descriptions and input schemas unchanged, proven against fixtures captured from the TS server. This is what
 the LLM sees: an MCP server (`cem-revit-ai`) whose tools forward to Revit over TCP.
 
-**No login, no CEM_API call** (CEMENGAL/CEM_Workspace#11, root decision 0050). Unlike CEM_API's `/mcp`, this server
+**No login, no CEM_API call** (CEMENGAL/CEM_Workspace#11, root decision [0051](../../../../docs/decisions/0051-every-mcp-user-logs-in.md)). Unlike CEM_API's `/mcp`, this server
 asks for no CEM_API login: the only gate is RevitAuth, before Revit's listener writes its token
 ([0014](../decisions/0014-license-gated-listener.md), [0022](../decisions/0022-local-shared-secret-handshake.md)). The
 package imports no HTTP or MCP client and opens one outbound socket, `connection.py`'s, to `127.0.0.1:8080`; the HTTP

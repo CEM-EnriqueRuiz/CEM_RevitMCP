@@ -1,4 +1,4 @@
-"""Pins the Revit MCP's only gate (decision 0014, root 0050, CEMENGAL/CEM_Workspace#11): RevitAuth, and no login.
+"""Pins the Revit MCP's only gate (decision 0014, root 0051, CEMENGAL/CEM_Workspace#11): RevitAuth, and no login.
 
 A person reaches Revit through this MCP only after the CEM_AIModeler ribbon command passes CEM_RevitAuth's licence
 check; the listener and its token (0022) exist only after it. The Python server has no login of its own and never calls

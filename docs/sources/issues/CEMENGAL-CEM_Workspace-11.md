@@ -10,7 +10,7 @@ tags: [issue, security, license, guard]
 
 **Issue:** https://github.com/CEMENGAL/CEM_Workspace/issues/11 (Major: auth and tokens). CEM_API's `/mcp` gets an
 OAuth 2.1 login and loses its anonymous `CEM_MCP_USER` access; CEM_Frontend gets the consent page; the root writes
-decision 0050. This repo's part is section 3 of the contract.
+decision [0051](../../../../../docs/decisions/0051-every-mcp-user-logs-in.md). This repo's part is section 3 of the contract.
 
 ## What was asked
 
@@ -62,4 +62,4 @@ that this MCP has no login of its own nor that it never calls CEM_API, and nothi
 
 ## Left
 
-- Root decision 0050 is named in text; link it once the root's file exists.
+- Nothing on the decision: root [0051](../../../../../docs/decisions/0051-every-mcp-user-logs-in.md) (renumbered from 0050, which a teammate took for #12) is linked.

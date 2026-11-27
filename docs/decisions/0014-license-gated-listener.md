@@ -31,7 +31,7 @@ with a valid CEM license. This is checked alongside the ribbon button's `Enabled
 - Note: the listener used to bind `IPAddress.Any:8080` (upstream). Since [0021](0021-loopback-only-socket.md) it binds loopback only. Since 2026-11-01 every request must carry the token the listener writes when it starts ([0022](0022-local-shared-secret-handshake.md)).
   The license gate controls *whether* it starts, not who can connect.
 - **RevitAuth is the Revit MCP's only gate; it has no login of its own** (CEMENGAL/CEM_Workspace#11, root decision
-  0050, 2026-11-27). Every other MCP needs a CEM_API login; this one needs only the licence check of the ribbon's
+  [0051](../../../../docs/decisions/0051-every-mcp-user-logs-in.md), 2026-11-27). Every other MCP needs a CEM_API login; this one needs only the licence check of the ribbon's
   CEM_AIModeler command («RevitMCP could only need the RevitAuth token of the menu, to work»). So:
   - the listener and its token ([0022](0022-local-shared-secret-handshake.md)) exist only after
     `AuthenticatedExternalCommand`'s sealed `Execute` has passed `EnsureAuthorized`: `McpAuthToken.Issue` is called
