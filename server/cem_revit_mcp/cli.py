@@ -17,7 +17,7 @@ from .server import RevitMcpServer
 
 
 def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="cem-revit-mcp", description="Cemengal's Revit MCP server (cem-revit-ai).")
+    parser = argparse.ArgumentParser(prog="cem-revit-mcp", description="Cemengal's Revit MCP server (cem-revitmcp).")
     parser.add_argument("--transport", choices=("stdio", "http"), default="stdio", help="stdio (default) or http")
     parser.add_argument("--host", default=LoopbackHttpTransport.HOST, help="http only: 127.0.0.1, the only host allowed")
     parser.add_argument("--port", type=int, default=LoopbackHttpTransport.DEFAULT_PORT, help="http only: the port")

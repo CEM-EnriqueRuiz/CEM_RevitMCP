@@ -33,7 +33,7 @@ class BearerTokenGuard:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "lifespan":
             if not self._authorised(scope):
-                refusal = Response("Unauthorized", status_code=401, headers={"WWW-Authenticate": 'Bearer realm="cem-revit-ai"'})
+                refusal = Response("Unauthorized", status_code=401, headers={"WWW-Authenticate": 'Bearer realm="cem-revitmcp"'})
                 await refusal(scope, receive, send)
                 return
             if "origin" in Headers(scope=scope):

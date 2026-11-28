@@ -1,6 +1,6 @@
 # references/tool-map.md — the MCP tools by prefix
 
-The `cem-revit-ai` MCP server exposes ~126 tools that drive a **live Revit session**. Tools are named
+The `cem-revitmcp-local` MCP server exposes ~126 tools that drive a **live Revit session**. Tools are named
 `verb_noun` (flat core) or `domain_verb_noun`. Match the task to the prefix; only fall to
 `send_code_to_revit` when no tool or composition of tools fits. Cemengal's own add-ins are reached through
 the `cem_*` tools: see `cemengal-tools.md`.

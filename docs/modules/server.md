@@ -1,7 +1,7 @@
 ---
 title: server/ — the Python MCP server (cem_revit_mcp)
 type: module
-updated: 2026-11-27
+updated: 2026-11-28
 sources: [server/pyproject.toml, server/cem_revit_mcp/server.py, server/cem_revit_mcp/connection.py, server/cem_revit_mcp/tools/base.py, server/cem_revit_mcp/tools/__init__.py, server/cem_revit_mcp/http_transport.py, server/cem_revit_mcp/http_token.py, server/cem_revit_mcp/cli.py, server/README.md, .mcp.json, server/tests/guards/test_revitauth_gate_pins.py]
 related: [../decisions/0028-python-mcp-server.md, ../decisions/0022-local-shared-secret-handshake.md, ../decisions/0021-loopback-only-socket.md, ../concepts/four-part-tool-pattern.md, ../workflows/build-and-deploy.md, ../sources/issues/CEMENGAL-CEM_Workspace-10.md]
 tags: [server, python]
@@ -12,7 +12,7 @@ tags: [server, python]
 **Cemengal**, since [CEM_Workspace#10](../sources/issues/CEMENGAL-CEM_Workspace-10.md)
 ([0028](../decisions/0028-python-mcp-server.md)). It replaced upstream's TypeScript server with the same 125 tools:
 names, descriptions and input schemas unchanged, proven against fixtures captured from the TS server. This is what
-the LLM sees: an MCP server (`cem-revit-ai`) whose tools forward to Revit over TCP.
+the LLM sees: an MCP server (`cem-revitmcp-local`) whose tools forward to Revit over TCP.
 
 **No login, no CEM_API call** (CEMENGAL/CEM_Workspace#11, root decision [0051](../../../../docs/decisions/0051-every-mcp-user-logs-in.md)). Unlike CEM_API's `/mcp`, this server
 asks for no CEM_API login: the only gate is RevitAuth, before Revit's listener writes its token
@@ -26,7 +26,7 @@ transport's bearer token is its own loopback secret, not a CEM_API login. Pinned
 | Path | Role |
 |---|---|
 | `pyproject.toml` | `cem-revit-mcp` 2.0.0, Python ≥ 3.12; `mcp>=1.26,<2`, pydantic, jsonschema, uvicorn, pywin32 (Windows); `dev` extra: pytest |
-| `cem_revit_mcp/server.py` | `RevitMcpServer(FastMCP)`, name `cem-revit-ai`: lists each tool with its own draft-07 JSON Schema, prepares the input, calls it; bad input and unknown tools are tool errors |
+| `cem_revit_mcp/server.py` | `RevitMcpServer(FastMCP)`, name `cem-revitmcp` (its `serverInfo.name` and the HTTP Bearer realm; the `.mcp.json` entry is `cem-revitmcp-local`, CEMENGAL/CEM_Workspace#12): lists each tool with its own draft-07 JSON Schema, prepares the input, calls it; bad input and unknown tools are tool errors |
 | `cem_revit_mcp/connection.py` | `RevitConnection.call(command, params)`: `127.0.0.1:8080` ([0021](../decisions/0021-loopback-only-socket.md)), 5 s connect timeout, 120 s per attempt, a global lock (calls serialized), a new socket per call; adds the token from `%LOCALAPPDATA%\Cemengal\RevitMCP\token` (`RevitTokenFile`, read sharing delete) as `params.auth`, and on -33200 reads it again and retries once ([0022](../decisions/0022-local-shared-secret-handshake.md)) |
 | `cem_revit_mcp/tools/base.py` | `RevitTool` (name, description, schema, failure text, `Params`); `InputSchema` does what zod did: unknown keys stripped, defaults filled, then validation |
 | `cem_revit_mcp/tools/<domain>.py` | `core`, `arch`, `mep`, `struct`, `family`, `viz`, `coord`, `parent`, `cem`; each exports `TOOLS` |

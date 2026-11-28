@@ -1,7 +1,7 @@
 ---
 title: CEM_RevitMCP wiki index
 type: index
-updated: 2026-11-27
+updated: 2026-11-28
 sources: [command.json, CEM_RevitMCP.md, .claude/skills/cem-revitmcp-dev/SKILL.md, .claude/skills/cem-aimodeler/SKILL.md]
 related: [overview.md, log.md]
 tags: [index]
@@ -139,6 +139,7 @@ Issues:
 - [CEMENGAL/CEM_AutocadAPI#4](sources/issues/CEMENGAL-CEM_AutocadAPI-4.md): the log escaper moves to CEM_CSharpExtended; the plugin's `LogText` gives way to `EscapeForLog`, with `EscapeArgs` as the Logger's own policy ([0022](decisions/0022-local-shared-secret-handshake.md)).
 - [CEMENGAL/CEM_Workspace#10](sources/issues/CEMENGAL-CEM_Workspace-10.md): the Python MCP server replaces the TS one, localhost first: parity fixtures, the socket client, loopback HTTP, the live acceptance ([0028](decisions/0028-python-mcp-server.md)).
 - [CEMENGAL/CEM_Workspace#11](sources/issues/CEMENGAL-CEM_Workspace-11.md): a login for every MCP; here no login, RevitAuth stays the only gate, pinned by `test_revitauth_gate_pins.py` ([0014](decisions/0014-license-gated-listener.md)).
+- [CEMENGAL/CEM_Workspace#12](sources/issues/CEMENGAL-CEM_Workspace-12.md): the MCP named after its repo: the entry `cem-revitmcp-local`, the server `cem-revitmcp` (root 0050 point 8), pinned by `test_mcp_names.py`.
 
 Commits without an issue:
 

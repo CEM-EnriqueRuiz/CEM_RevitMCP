@@ -72,11 +72,11 @@ python -m venv .venv
 .venv\Scripts\python.exe -m pip install -e ".[dev]"
 ```
 
-**Claude Code** in this repo needs nothing more: `.mcp.json` declares `cem-revit-ai`. Elsewhere, run this in a
+**Claude Code** in this repo needs nothing more: `.mcp.json` declares `cem-revitmcp-local`. Elsewhere, run this in a
 **terminal** (not inside Claude Code):
 
 ```powershell
-claude mcp add cem-revit-ai -- "<checkout>\server\.venv\Scripts\python.exe" -m cem_revit_mcp
+claude mcp add cem-revitmcp-local -- "<checkout>\server\.venv\Scripts\python.exe" -m cem_revit_mcp
 ```
 
 **Claude Desktop**
@@ -86,7 +86,7 @@ Claude Desktop → Settings → Developer → Edit Config → `claude_desktop_co
 ```json
 {
     "mcpServers": {
-        "cem-revit-ai": {
+        "cem-revitmcp-local": {
             "command": "<checkout>\server\.venv\Scripts\python.exe",
             "args": ["-m", "cem_revit_mcp"]
         }

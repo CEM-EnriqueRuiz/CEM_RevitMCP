@@ -1,6 +1,6 @@
 # cem-revit-mcp
 
-Cemengal's Revit MCP server (`cem-revit-ai`): a Python package on the official MCP Python SDK that exposes Revit
+Cemengal's Revit MCP server (`cem-revitmcp`; its `.mcp.json` entry is `cem-revitmcp-local`): a Python package on the official MCP Python SDK that exposes Revit
 operations as MCP tools. It drives Revit through the CEM_IAModeler plugin's socket on `127.0.0.1:8080`, every request
 authenticated with the token the plugin writes at each start (`%LOCALAPPDATA%\Cemengal\RevitMCP\token`, decision 0022).
 It replaced the TypeScript server of the upstream fork (`mcp-servers-for-revit`) with the same 125 tools: names,
@@ -31,7 +31,7 @@ server\.venv\Scripts\python.exe -m cem_revit_mcp      # or server\.venv\Scripts\
 In this repo's `.mcp.json`:
 
 ```json
-"cem-revit-ai": { "type": "stdio", "command": "${CEM_REVITMCP_PYTHON:-server\\.venv\\Scripts\\python.exe}", "args": ["-m", "cem_revit_mcp"] }
+"cem-revitmcp-local": { "type": "stdio", "command": "${CEM_REVITMCP_PYTHON:-server\\.venv\\Scripts\\python.exe}", "args": ["-m", "cem_revit_mcp"] }
 ```
 
 `CEM_REVITMCP_PYTHON` overrides the Python to run: the `python.exe` of any venv where `cem_revit_mcp` is installed. The

@@ -259,11 +259,11 @@ warrants it (LLM tool-selection degrades with very large undifferentiated lists)
 
 **Point the MCP client at the local server** (this repo's `.mcp.json` already does):
 ```json
-{ "mcpServers": { "cem-revit-ai": {
+{ "mcpServers": { "cem-revitmcp-local": {
   "command": "<checkout>\\server\\.venv\\Scripts\\python.exe",
   "args": ["-m", "cem_revit_mcp"] } } }
 ```
-(Claude Code CLI: `claude mcp add cem-revit-ai -- "<checkout>\server\.venv\Scripts\python.exe" -m cem_revit_mcp`.)
+(Claude Code CLI: `claude mcp add cem-revitmcp-local -- "<checkout>\server\.venv\Scripts\python.exe" -m cem_revit_mcp`.)
 
 **Start Revit side:** open a project → Cemengal ribbon → **CEM_AIModeler** (says "Open Server" → listens on :8080
 and loads the background commands). Leave the project active.

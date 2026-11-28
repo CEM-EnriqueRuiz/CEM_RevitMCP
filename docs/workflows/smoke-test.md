@@ -1,7 +1,7 @@
 ---
 title: Smoke test (full chain, live Revit)
 type: workflow
-updated: 2026-11-27
+updated: 2026-11-28
 sources: [CEM_RevitMCP.md, b04b41e, https://github.com/CEM-EnriqueRuiz/CEM_API/issues/82, .mcp.json]
 related: [build-and-deploy.md, test.md, ../modules/family-editing.md, ../concepts/audit-trails.md]
 tags: [verify, smoke-test]
@@ -23,15 +23,16 @@ Revit 2024 with a scratch **project** (and optionally an **.rfa**). `server\.ven
 The published npm package of upstream lacks the Cemengal tools; the server is this repo's Python package
 ([0028](../decisions/0028-python-mcp-server.md)).
 
-**Claude Code in this repo needs no registration.** `.mcp.json` declares `cem-revit-ai` as
+**Claude Code in this repo needs no registration.** `.mcp.json` declares `cem-revitmcp-local` as
 `${CEM_REVITMCP_PYTHON:-server\.venv\Scripts\python.exe} -m cem_revit_mcp`, relative to the repo root, with
-backslashes (Claude Code runs it through `cmd`). An old user-scope `cem-revit-ai` running `node …\build\index.js` fails
-(the build is deleted): remove it with `claude mcp remove cem-revit-ai -s user`.
+backslashes (Claude Code runs it through `cmd`). An old user-scope `cem-revit-ai` (the entry's name before
+CEMENGAL/CEM_Workspace#12, or one running the deleted `node …\build\index.js`) is stale: remove it with
+`claude mcp remove cem-revit-ai -s user`.
 
 **Any other client, or a session started outside this repo,** registers the server itself:
 
 ```json
-{ "mcpServers": { "cem-revit-ai": {
+{ "mcpServers": { "cem-revitmcp-local": {
   "command": "<Cemengal checkout>\\CEM_IA\\CEM_RevitMCP\\server\\.venv\\Scripts\\python.exe",
   "args": ["-m", "cem_revit_mcp"] } } }
 ```

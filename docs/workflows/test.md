@@ -1,7 +1,7 @@
 ---
 title: Run the tests
 type: workflow
-updated: 2026-11-27
+updated: 2026-11-28
 sources: [server/pyproject.toml, server/tests/TESTS.md, server/tests/guards/test_no_acc_writes.py, server/tests/plugin/test_runtime.py, tests/commandset/CEM_IAModeler_Test.csproj]
 related: [../modules/tests.md, ../decisions/0028-python-mcp-server.md, smoke-test.md]
 tags: [testing, tdd]
@@ -42,7 +42,7 @@ Revit available. It is not part of the fast loop or `run-tests.ps1`.
 
 ## Not a test
 
-Driving Revit through the `cem-revit-ai` MCP server while developing is useful, but it is not
+Driving Revit through the `cem-revitmcp-local` MCP server while developing is useful, but it is not
 coverage. Report "what I drove" and "what is asserted" as separate claims. Never put MCP calls in a
 test project. The [smoke test](smoke-test.md) is a manual end-to-end check.
 

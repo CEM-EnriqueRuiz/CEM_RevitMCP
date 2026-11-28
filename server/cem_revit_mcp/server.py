@@ -20,7 +20,7 @@ from .tools.base import Connection, RevitTool
 
 
 class RevitMcpServer(FastMCP):
-    NAME = "cem-revit-ai"
+    NAME = "cem-revitmcp"
 
     def __init__(self, tools: list[RevitTool] | None = None, connection: Connection | None = None, **settings: Any):
         super().__init__(name=self.NAME, **settings)

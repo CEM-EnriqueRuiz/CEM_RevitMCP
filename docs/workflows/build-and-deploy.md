@@ -1,7 +1,7 @@
 ---
 title: Build and deploy
 type: workflow
-updated: 2026-11-27
+updated: 2026-11-28
 sources: [commandset/CEM_IAModeler_CommandSet.csproj, plugin/CEM_IAModeler.csproj, server/package.json, CEM_RevitMCP.sln, .mcp.json]
 related: [../decisions/0011-cem-ribbonui-hosts-deployment.md, ../modules/server.md, ../modules/commandset.md, smoke-test.md]
 tags: [build, deploy]
@@ -79,6 +79,6 @@ involved; it registers an add-in with **no UI**, so nothing can start the server
 
 In Revit: Cemengal ribbon → **CEM_AIModeler** button (calls `MCPServiceConnection`, license-gated).
 A dialog shows "Open Server": it is listening on 8080 and has loaded the commands. A Claude Code session in
-this repo reaches it through the `cem-revit-ai` entry in `.mcp.json`, once `server\.venv` is installed. Point any
+this repo reaches it through the `cem-revitmcp-local` entry in `.mcp.json`, once `server\.venv` is installed. Point any
 other MCP client at `<checkout>\CEM_IA\CEM_RevitMCP\server\.venv\Scripts\python.exe -m cem_revit_mcp` (stdio), or
 start it with `--transport http` for a loopback HTTP client ([smoke test](smoke-test.md)).

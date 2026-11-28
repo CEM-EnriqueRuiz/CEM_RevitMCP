@@ -359,3 +359,13 @@ A teammate took root 0050 for #12 at the same moment, so the login rule was renu
 [0051](../../../docs/decisions/0051-every-mcp-user-logs-in.md). Every mention here moved and links it: [0014](decisions/0014-license-gated-listener.md),
 [server](modules/server.md), the [source page](sources/issues/CEMENGAL-CEM_Workspace-11.md), `server/tests/TESTS.md`
 and the guard's docstring.
+
+## [2026-11-28] ingest | CEMENGAL/CEM_Workspace#12 the Revit MCP's entry follows its repo: cem-revitmcp-local
+
+Root [0050](../../../docs/decisions/0050-skills-and-wikis-live-on-the-platform.md) point 8: the `.mcp.json` entry
+`cem-revit-ai` is now `cem-revitmcp-local`, and the server names itself `cem-revitmcp` (`serverInfo.name`, the HTTP
+Bearer realm). The `cem-aimodeler` skill, the READMEs, `CEM_RevitMCP.md` and the wiki follow; history, skill names,
+the console script and port stay → [source page](sources/issues/CEMENGAL-CEM_Workspace-12.md). New
+`guards/test_mcp_names.py` (3, red first); 638 passed, 8 skipped. Updated: [server](modules/server.md),
+[tests](modules/tests.md), [build and deploy](workflows/build-and-deploy.md), [smoke test](workflows/smoke-test.md),
+[test](workflows/test.md), `server/tests/TESTS.md`.
