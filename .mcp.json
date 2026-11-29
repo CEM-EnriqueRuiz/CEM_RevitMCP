@@ -1,6 +1,35 @@
 {
   "mcpServers": {
-    "qmd": { "type": "http", "url": "http://127.0.0.1:8181/mcp" },
-    "cem-revitmcp-local": { "type": "stdio", "command": "${CEM_REVITMCP_PYTHON:-server\\.venv\\Scripts\\python.exe}", "args": ["-m", "cem_revit_mcp"] }
+    "cem-api": {
+      "type": "http",
+      "url": "https://nes.tail774a7a.ts.net:7443/mcp",
+      "headers": {
+        "X-Cem-Agent": "CEM_RevitMCP",
+        "X-Cem-Machine": "${COMPUTERNAME}.${CEM_SESSION:-1}"
+      }
+    },
+    "cem-api-local": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://localhost/mcp",
+        "--header",
+        "X-Cem-Agent:CEM_RevitMCP",
+        "--header",
+        "X-Cem-Machine:${COMPUTERNAME}.${CEM_SESSION:-1}"
+      ],
+      "env": {
+        "NODE_EXTRA_CA_CERTS": "${CEM_API_CERT:-..\\..\\CEM_API\\certs\\localhost-cert.pem}"
+      }
+    },
+    "cem-revitmcp-local": {
+      "type": "stdio",
+      "command": "${CEM_REVITMCP_PYTHON:-server\\.venv\\Scripts\\python.exe}",
+      "args": [
+        "-m",
+        "cem_revit_mcp"
+      ]
+    }
   }
 }

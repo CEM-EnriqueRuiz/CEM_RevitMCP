@@ -38,11 +38,15 @@ def test_tool_names_are_unique():
     assert len(names) == len(set(names))
 
 
-def test_both_skills_give_the_tool_count_and_the_registrys_command_count():
-    # Moved from the TS guards/modeller-pins.test.ts (the review fix batch, 2026-11-01): the counts the skills state.
-    tools = len(ALL_TOOLS)
-    commands = len(command_names())
-    for skill in (".claude/skills/cem-aimodeler/SKILL.md", ".claude/skills/cem-revitmcp-dev/SKILL.md"):
-        text = (REPO / skill).read_text(encoding="utf-8")
-        assert f"{tools} MCP tools" in text, skill
-        assert f"{commands} commands" in text, skill
+# The counts the box's skills state (cem-aimodeler and cem-revitmcp-dev, in the CEM_RevitMCP box since
+# CEMENGAL/CEM_Workspace#19, so no test reads them). A tool or command added or removed fails here: update both skills
+# in the box first, then these pins.
+SKILL_TOOL_COUNT = 125
+SKILL_COMMAND_COUNT = 127
+
+
+def test_the_tool_and_command_counts_are_the_ones_the_box_skills_state():
+    # Moved from the TS guards/modeller-pins.test.ts (the review fix batch, 2026-11-01), then off the skill files.
+    update = "update the counts in the box's cem-aimodeler and cem-revitmcp-dev skills, then this pin"
+    assert len(ALL_TOOLS) == SKILL_TOOL_COUNT, update
+    assert len(command_names()) == SKILL_COMMAND_COUNT, update

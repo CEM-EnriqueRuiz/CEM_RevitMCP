@@ -381,3 +381,5 @@ FodyWeavers.xsd
 .puppeteer-mcp/
 playwright-report/
 test-results/
+.claude/settings.local.json
+.codex/
