@@ -266,7 +266,7 @@ mcp-servers-for-revit/
 ## Releasing
 
 This fork has no tag release: Cemengal builds and deploys the plugin and command set through CEM_RibbonUI (sibling
-`CEM_RevitAPI` repo; see [docs/workflows/build-and-deploy.md](docs/workflows/build-and-deploy.md)), and the MCP server
+`CEM_RevitAPI` repo; see `CEM_RevitMCP box: workflows/build-and-deploy.md` on the CEM platform), and the MCP server
 runs from `server/` (see [server/README.md](server/README.md)).
 
 ## Acknowledgements

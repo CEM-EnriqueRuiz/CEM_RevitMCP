@@ -1,8 +1,9 @@
-"""The Node server is gone (CEMENGAL/CEM_Workspace#10, decision 0028): nothing tracked outside docs/ may still tell
-anyone to build or run it.
+"""The Node server is gone (CEMENGAL/CEM_Workspace#10, decision 0028): nothing tracked may still tell anyone to build
+or run it.
 
-docs/ keeps the history (the TS server's decisions and sources), so it is out of scope. Every other tracked file is
-read: an `npm`/`npx` command, or the deleted `server/build/index.js`, fails the test with the file and line.
+Every tracked file is read: an `npm`/`npx` command, or the deleted `server/build/index.js`, fails the test with the file
+and line. The history (the TS server's decisions and sources) is in the agent's box on the CEM platform, not in git, so
+no folder is exempt (CEMENGAL/CEM_Workspace#22: the `docs/` wiki left the repo).
 
 `.mcp.json` is read as JSON instead (CEMENGAL/CEM_Workspace#19): its `cem-api-local` entry runs `npx mcp-remote`, the
 generic client of the platform's local CEM_API, which is not this server. So every npm/npx entry there must be an
@@ -32,10 +33,10 @@ NODE_COMMANDS = {"npm", "npx", "node"}
 
 def tracked_files() -> list[str]:
     listed = subprocess.run(["git", "ls-files"], cwd=REPO, capture_output=True, text=True, check=True).stdout
-    return [path for path in listed.splitlines() if not path.startswith("docs/") and path not in ALLOWED]
+    return [path for path in listed.splitlines() if path not in ALLOWED]
 
 
-def test_no_tracked_file_outside_docs_runs_npm_for_the_server_or_names_its_build():
+def test_no_tracked_file_runs_npm_for_the_server_or_names_its_build():
     hits = []
     for path in tracked_files():
         try:

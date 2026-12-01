@@ -58,7 +58,7 @@ cd server
 .venv\Scripts\python.exe -m pytest -q
 ```
 
-Build plugin Debug R24 first, or `tests/plugin/test_runtime.py` skips (see `docs/workflows/test.md`).
+Build plugin Debug R24 first, or `tests/plugin/test_runtime.py` skips (see `CEM_RevitMCP box: workflows/test.md`).
 
 ## Layout
 
