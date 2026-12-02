@@ -1,6 +1,6 @@
 ﻿using Newtonsoft.Json;
-using CEM_IAModeler.Configuration;
-using CEM_IAModeler.Utils;
+using CEM_RevitMCP.Configuration;
+using CEM_RevitMCP.Utils;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -9,7 +9,7 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-namespace CEM_IAModeler.UI
+namespace CEM_RevitMCP.UI
 {
     /// <summary>
     /// Interaction logic for CommandSetSettingsPage.xaml

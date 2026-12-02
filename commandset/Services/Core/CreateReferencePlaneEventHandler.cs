@@ -1,10 +1,10 @@
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
-using CEM_IAModeler_CommandSet.Models.Common;
-using CEM_IAModeler_CommandSet.Utils;
+using CEM_RevitMCP_CommandSet.Models.Common;
+using CEM_RevitMCP_CommandSet.Utils;
 using RevitMCPSDK.API.Interfaces;
 
-namespace CEM_IAModeler_CommandSet.Services.Core
+namespace CEM_RevitMCP_CommandSet.Services.Core
 {
     /// <summary>
     /// Event handler for creating reference planes (ByLine / ByPoints / ByNormal)

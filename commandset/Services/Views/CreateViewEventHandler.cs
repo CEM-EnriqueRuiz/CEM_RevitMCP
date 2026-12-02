@@ -1,11 +1,11 @@
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
-using CEM_IAModeler_CommandSet.Models.Common;
-using CEM_IAModeler_CommandSet.Models.Views;
-using CEM_IAModeler_CommandSet.Utils;
+using CEM_RevitMCP_CommandSet.Models.Common;
+using CEM_RevitMCP_CommandSet.Models.Views;
+using CEM_RevitMCP_CommandSet.Utils;
 using RevitMCPSDK.API.Interfaces;
 
-namespace CEM_IAModeler_CommandSet.Services.Views
+namespace CEM_RevitMCP_CommandSet.Services.Views
 {
     /// <summary>
     ///     Creates views of several kinds via the modern ViewX.Create factories,

@@ -4,11 +4,11 @@ using System.Runtime.InteropServices;
 // ?????????????
 // ?????????????
 // ??????????
-[assembly: AssemblyTitle("CEM_IAModeler")]
+[assembly: AssemblyTitle("CEM_RevitMCP")]
 [assembly: AssemblyDescription("")]
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("P R C")]
-[assembly: AssemblyProduct("CEM_IAModeler")]
+[assembly: AssemblyProduct("CEM_RevitMCP")]
 [assembly: AssemblyCopyright("Copyright � P R C 2025")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]

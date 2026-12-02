@@ -1,6 +1,6 @@
 """Runtime checks of plugin code that never touches Revit (decision 0022).
 
-The built net48 CEM_IAModeler.dll is loaded into Windows PowerShell by fixtures/plugin-runtime.ps1, unlike the
+The built net48 CEM_RevitMCP.dll is loaded into Windows PowerShell by fixtures/plugin-runtime.ps1, unlike the
 Revit-bound C# that is only pinned in its source (0016). It checks:
 1. the Logger escapes what a caller controls (CR, LF, the other C0 and C1 controls, U+2028/U+2029) before mcp-*.log,
    with CEM_CSharpExtended's EscapeForLog under its own EscapeArgs policy (CEMENGAL/CEM_AutocadAPI#4);
@@ -21,8 +21,8 @@ import pytest
 
 from ..paths import FIXTURES, REPO, SERVER
 
-DLL = REPO / "plugin" / "bin" / "Debug" / "2024" / "CEM_IAModeler.dll"
-SOURCES = ["plugin/Security/McpAuthToken.cs", "plugin/Utils/Logger.cs", "plugin/Utils/McpLocalFiles.cs"]
+DLL = REPO / "plugin" / "bin" / "Debug" / "2024" / "CEM_RevitMCP.dll"
+SOURCES = ["plugin/Security/McpAuthToken.cs", "plugin/Security/ProtectedTokenFile.cs", "plugin/Security/McpSessionToken.cs", "plugin/Utils/Logger.cs", "plugin/Utils/McpLocalFiles.cs", "plugin/Security/LoopbackListenerOwner.cs", "plugin/UI/ConnectedAccount.cs"]
 
 pytestmark = pytest.mark.skipif(not (sys.platform == "win32" and DLL.exists()), reason="the plugin DLL is not built")
 

@@ -72,11 +72,21 @@ python -m venv .venv
 .venv\Scripts\python.exe -m pip install -e ".[dev]"
 ```
 
-**Claude Code** in this repo needs nothing more: `.mcp.json` declares `cem-revitmcp-local`. Elsewhere, run this in a
-**terminal** (not inside Claude Code):
+**Claude Code** and **Codex** in this repo need nothing more: `.mcp.json` declares three entries (CEMENGAL/CEM_Workspace#21):
+
+| Entry | What it is | Tools |
+| ---- | ---- | ---- |
+| `cem-revitmcp-default` | `python -m cem_revit_mcp` over stdio, straight to the add-in's socket on `127.0.0.1:8080` with the token the RevitAuth-gated **CEM_RevitMCP** button writes | the 26 read-only tools only |
+| `cem-revitmcp-local` | the stdio bridge (`--transport bridge`) to the RevitMCP service on this machine, `http://localhost:7445/revit/mcp`, with the CEM session the add-in's login wrote; that service asks a local CEM_API who you are | your CEM role's tools |
+| `cem-revitmcp` | the same bridge to the NES service, `https://cemengal.app/revit/mcp` | your CEM role's tools |
+
+In every mode, press **CEM_RevitMCP** in Revit's Cemengal tab first. `cem-revitmcp-local` also needs a local CEM_API and
+the service (`python -m cem_revit_mcp --transport service`) running, and you signed in through the add-in's login
+dialog; on plain http the bridge sends your session only to a service your own Windows user runs. Elsewhere, run this
+in a **terminal** (not inside Claude Code) for the read-only default:
 
 ```powershell
-claude mcp add cem-revitmcp-local -- "<checkout>\server\.venv\Scripts\python.exe" -m cem_revit_mcp
+claude mcp add cem-revitmcp-default -- "<checkout>\server\.venv\Scripts\python.exe" -m cem_revit_mcp
 ```
 
 **Claude Desktop**
@@ -86,7 +96,7 @@ Claude Desktop → Settings → Developer → Edit Config → `claude_desktop_co
 ```json
 {
     "mcpServers": {
-        "cem-revitmcp-local": {
+        "cem-revitmcp-default": {
             "command": "<checkout>\server\.venv\Scripts\python.exe",
             "args": ["-m", "cem_revit_mcp"]
         }

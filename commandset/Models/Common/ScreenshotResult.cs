@@ -1,6 +1,6 @@
 using Newtonsoft.Json;
 
-namespace CEM_IAModeler_CommandSet.Models.Common
+namespace CEM_RevitMCP_CommandSet.Models.Common
 {
     /// <summary>
     /// 截图命令的返回结果：把Revit主窗口的实时截图以base64编码的PNG返回，

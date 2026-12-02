@@ -3,11 +3,11 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.14.35906.104
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CEM_IAModeler", "plugin\CEM_IAModeler.csproj", "{43CD0FD7-DF41-4F64-92BE-A0F78666D86F}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CEM_RevitMCP", "plugin\CEM_RevitMCP.csproj", "{43CD0FD7-DF41-4F64-92BE-A0F78666D86F}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CEM_IAModeler_CommandSet", "commandset\CEM_IAModeler_CommandSet.csproj", "{A23E71AF-675B-41EE-9BD4-D4F3C8BA080D}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CEM_RevitMCP_CommandSet", "commandset\CEM_RevitMCP_CommandSet.csproj", "{A23E71AF-675B-41EE-9BD4-D4F3C8BA080D}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CEM_IAModeler_Test", "tests\commandset\CEM_IAModeler_Test.csproj", "{E1F2D3C4-A5B6-7890-ABCD-EF1234567890}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CEM_RevitMCP_Test", "tests\commandset\CEM_RevitMCP_Test.csproj", "{E1F2D3C4-A5B6-7890-ABCD-EF1234567890}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

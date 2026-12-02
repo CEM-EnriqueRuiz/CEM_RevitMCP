@@ -1,6 +1,6 @@
 using Newtonsoft.Json;
 
-namespace CEM_IAModeler_CommandSet.Models.Common;
+namespace CEM_RevitMCP_CommandSet.Models.Common;
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  edit_curtain_grid  (CurtainGrid.AddGridLine)

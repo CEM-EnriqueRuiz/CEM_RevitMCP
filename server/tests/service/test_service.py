@@ -1,0 +1,394 @@
+"""service.py: the Revit MCP service on NES (#21), run for real on an ephemeral loopback port.
+
+A person signs in with CEM_API's own login (from the Revit add-in); their Claude Code calls `/revit/mcp` with that
+session token, and their Revit holds a WebSocket to `/revit/connect` with the same one. The service serves plain HTTP on
+loopback: TLS ends at the tunnel's edge. The service asks CEM_API who each token is (a fake identity here), shows and runs only
+the tools that role reaches, and sends a call only to the Revit of the same user id. Headers a proxy could set
+(`cf-*`, `X-Forwarded-*`) never decide who anyone is.
+"""
+
+import json
+import logging
+import threading
+import time
+
+import httpx
+import pytest
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
+from websockets.sync.client import connect as ws_connect
+
+from cem_revit_mcp.cem_api_identity import CemApiIdentity, CemUser, IdentityRefused
+from cem_revit_mcp.service import CallLog, RevitMcpService
+
+pytestmark = pytest.mark.anyio
+
+USERS = {
+    "tok-lector": CemUser(1, "lector@cemengal.com", "Lector", "lector"),
+    "tok-editor": CemUser(2, "editor@cemengal.com", "Editor", "editor"),
+    "tok-admin": CemUser(3, "admin@cemengal.com", "Admin", "admin"),
+    "tok-editor-b": CemUser(4, "otro@cemengal.com", "Otro", "editor"),
+}
+
+
+class FakeIdentity:
+    def __init__(self):
+        self.users = dict(USERS)
+        self.down = False
+        self.down_for: set[str] = set()  # CEM_API failing only when asked about these tokens
+
+    async def whoami(self, token: str):
+        if self.down or token in self.down_for:
+            raise IdentityRefused(503, IdentityRefused.UNAVAILABLE)
+        return self.users.get(token)
+
+
+class Service:
+    def __init__(self, identity=None):
+        self.identity = identity or FakeIdentity()
+        self.service = RevitMcpService(self.identity)
+        listener = RevitMcpService.bind(0)
+        self.port = listener.getsockname()[1]
+        self.server = self.service.uvicorn_server(port=self.port)
+        self.thread = threading.Thread(target=self.server.run, kwargs={"sockets": [listener]}, daemon=True)
+        self.thread.start()
+        for _ in range(200):
+            if self.server.started:
+                break
+            time.sleep(0.02)
+        self.base = f"http://127.0.0.1:{self.port}"
+
+    def stop(self):
+        self.server.should_exit = True
+        self.thread.join(5)
+
+
+class Revit:
+    """A user's add-in: attaches with a token and answers every command with who it is."""
+
+    def __init__(self, service: Service, token: str, label: str, headers: dict | None = None):
+        self.label = label
+        self.commands: list[dict] = []
+        self.socket = ws_connect(
+            f"ws://127.0.0.1:{service.port}{RevitMcpService.CONNECT_PATH}",
+            additional_headers={"Authorization": f"Bearer {token}", **(headers or {})},
+            open_timeout=5,
+        )
+        self.thread = threading.Thread(target=self._answer, daemon=True)
+        self.thread.start()
+        time.sleep(0.1)
+
+    def _answer(self):
+        try:
+            for message in self.socket:
+                request = json.loads(message)
+                self.commands.append(request)
+                self.socket.send(json.dumps({"jsonrpc": "2.0", "id": request["id"], "result": {"revit": self.label}}))
+        except Exception:
+            pass
+
+    def close(self):
+        self.socket.close()
+        self.thread.join(2)
+
+
+@pytest.fixture
+def service():
+    running = Service()
+    yield running
+    running.stop()
+
+
+async def mcp_call(service: Service, token: str | None, action, headers: dict | None = None):
+    sent = {**({"Authorization": f"Bearer {token}"} if token else {}), **(headers or {})}
+    async with httpx.AsyncClient(headers=sent, timeout=10) as http:
+        async with streamable_http_client(f"{service.base}{RevitMcpService.MCP_PATH}", http_client=http) as (read, write, _):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                return await action(session)
+
+
+async def tool_names(service: Service, token: str) -> set[str]:
+    return {t.name for t in (await mcp_call(service, token, lambda s: s.list_tools())).tools}
+
+
+async def call(service: Service, token: str, name: str, arguments: dict | None = None, headers: dict | None = None):
+    return await mcp_call(service, token, lambda s: s.call_tool(name, arguments or {}), headers)
+
+
+def text(result) -> str:
+    return "\n".join(block.text for block in result.content if block.type == "text")
+
+
+# The service binds loopback only
+
+
+@pytest.mark.parametrize("host", ["0.0.0.0", "localhost", "::1", "192.168.1.10"])
+def test_the_service_refuses_to_bind_anything_but_127_0_0_1(host):
+    with pytest.raises(ValueError, match="127.0.0.1"):
+        RevitMcpService(FakeIdentity(), host=host)
+
+
+def test_its_default_port_is_7445():
+    assert RevitMcpService.DEFAULT_PORT == 7445
+
+
+def test_any_origin_header_is_refused(service):
+    for origin in ("https://evil.example", "https://cemengal.app", ""):
+        response = httpx.post(f"{service.base}{RevitMcpService.MCP_PATH}", json={}, headers={"Authorization": "Bearer tok-admin", "Origin": origin})
+        assert response.status_code == 403
+
+
+def test_there_is_no_login_route_people_sign_in_with_cem_apis_own(service):
+    for path in ("/revit/login", "/auth/token"):
+        assert httpx.post(f"{service.base}{path}", json={"email": "a", "password": "b"}).status_code == 404
+
+
+# /revit/mcp: who you are decides what you see and run
+
+
+async def test_no_or_an_unknown_token_is_401(service):
+    for headers in ({}, {"Authorization": "Bearer nope"}, {"Authorization": "Basic tok-admin"}):
+        response = httpx.post(f"{service.base}{RevitMcpService.MCP_PATH}", json={}, headers=headers)
+        assert response.status_code == 401
+        assert response.headers["WWW-Authenticate"].startswith("Bearer")
+
+
+async def test_cem_api_down_is_503_not_401(service):
+    service.identity.down = True
+    response = httpx.post(f"{service.base}{RevitMcpService.MCP_PATH}", json={}, headers={"Authorization": "Bearer tok-admin"})
+    assert response.status_code == 503
+
+
+@pytest.mark.parametrize("failure", ["500", "unreachable"])
+def test_a_cem_api_failure_is_a_generic_503_that_never_names_cem_apis_address(failure):
+    # QA-2 and SEC-2: CEM_API failing is not "sign in again" (401), and the caller, unauthenticated, never learns where
+    # CEM_API is; the address and the error go to the service's log.
+    def answer(request):
+        if failure == "unreachable":
+            raise httpx.ConnectError("refused", request=request)
+        return httpx.Response(500, text="Internal Server Error")
+
+    running = Service(CemApiIdentity("https://localhost:7443", transport=httpx.MockTransport(answer)))
+    try:
+        response = httpx.post(f"{running.base}{RevitMcpService.MCP_PATH}", json={}, headers={"Authorization": "Bearer x"})
+    finally:
+        running.stop()
+    assert response.status_code == 503
+    assert response.json() == {"detail": "sign-in service unavailable"}
+    assert "localhost" not in response.text and "7443" not in response.text and "CEM_API" not in response.text
+
+
+async def test_each_role_lists_only_the_tools_it_reaches(service):
+    lector, editor, admin = [await tool_names(service, t) for t in ("tok-lector", "tok-editor", "tok-admin")]
+    assert "get_warnings" in lector and "set_element_parameters" not in lector and "send_code_to_revit" not in lector
+    assert lector < editor and "set_element_parameters" in editor and "send_code_to_revit" not in editor
+    assert editor < admin and "send_code_to_revit" in admin and len(admin) == 125
+
+
+async def test_a_call_beyond_the_role_is_refused_before_revit(service):
+    revit = Revit(service, "tok-editor", "editor's")
+    try:
+        refused = await call(service, "tok-editor", "send_code_to_revit", {"code": "return 1;"})
+        assert refused.isError and "admin" in text(refused)
+        assert revit.commands == []
+    finally:
+        revit.close()
+
+
+async def test_a_call_goes_to_the_callers_own_revit_only(service):
+    mine, theirs = Revit(service, "tok-editor", "editor's"), Revit(service, "tok-editor-b", "otro's")
+    try:
+        result = await call(service, "tok-editor", "get_warnings")
+        assert '"revit": "editor\'s"' in text(result)
+        assert [c["method"] for c in mine.commands] == ["get_warnings"] and theirs.commands == []
+        assert "auth" not in mine.commands[0]["params"]
+    finally:
+        mine.close()
+        theirs.close()
+
+
+async def test_with_no_revit_attached_the_call_says_so(service):
+    other = Revit(service, "tok-editor-b", "otro's")
+    try:
+        result = await call(service, "tok-lector", "get_warnings")
+        assert result.isError and "No Revit is connected" in text(result)
+        assert other.commands == []
+    finally:
+        other.close()
+
+
+async def test_proxy_headers_never_decide_identity(service):
+    mine, theirs = Revit(service, "tok-lector", "lector's"), Revit(service, "tok-admin", "admin's")
+    forged = {
+        "cf-access-authenticated-user-email": "admin@cemengal.com",
+        "cf-connecting-ip": "10.0.0.3",
+        "X-Forwarded-For": "10.0.0.3",
+        "X-Forwarded-User": "admin@cemengal.com",
+    }
+    try:
+        assert await mcp_call(service, "tok-lector", lambda s: s.list_tools(), forged)
+        assert "send_code_to_revit" not in {t.name for t in (await mcp_call(service, "tok-lector", lambda s: s.list_tools(), forged)).tools}
+        result = await call(service, "tok-lector", "get_warnings", headers=forged)
+        assert "lector's" in text(result) and theirs.commands == []
+    finally:
+        mine.close()
+        theirs.close()
+
+
+async def test_a_second_revit_of_the_same_user_replaces_the_first(service):
+    old = Revit(service, "tok-editor", "old")
+    new = Revit(service, "tok-editor", "new")
+    try:
+        assert "new" in text(await call(service, "tok-editor", "get_warnings"))
+        assert old.commands == []
+    finally:
+        old.close()
+        new.close()
+
+
+async def test_a_revit_whose_session_expired_is_detached_and_the_call_says_sign_in_again(service):
+    revit = Revit(service, "tok-editor", "editor's")
+    try:
+        service.identity.users["tok-editor-mcp"] = USERS["tok-editor"]
+        del service.identity.users["tok-editor"]  # the add-in's token expired; the caller's is a fresh one
+        result = await call(service, "tok-editor-mcp", "get_warnings")
+        assert result.isError and "sign in again" in text(result)
+        assert revit.commands == []
+    finally:
+        revit.close()
+
+
+async def test_cem_api_failing_on_the_revits_recheck_keeps_the_revit_attached(service):
+    # QA-2/QA-3: a CEM_API outage while a call re-checks the add-in's session is "unavailable", never an expired session:
+    # the Revit stays attached (no 4401), and the next call, once CEM_API is back, reaches it.
+    service.identity.users["tok-editor-mcp"] = USERS["tok-editor"]
+    revit = Revit(service, "tok-editor", "editor's")
+    try:
+        service.identity.down_for.add("tok-editor")
+        result = await call(service, "tok-editor-mcp", "get_warnings")
+        assert result.isError and "unavailable" in text(result) and "sign in" not in text(result).lower()
+        assert revit.socket.close_code is None
+        service.identity.down_for.clear()
+        assert "editor's" in text(await call(service, "tok-editor-mcp", "get_warnings"))
+    finally:
+        revit.close()
+
+
+# /revit/connect
+
+
+def test_an_add_in_attaching_while_cem_api_is_down_gets_a_retryable_close_not_4401(service):
+    # QA-2/QA-3: 4503 (unavailable, in the application range: .NET Framework's ClientWebSocket refuses 1013 as a protocol error, seen live) keeps the add-in's session and it retries; only 4401 means sign in again.
+    service.identity.down = True
+    with ws_connect(f"ws://127.0.0.1:{service.port}{RevitMcpService.CONNECT_PATH}", additional_headers={"Authorization": "Bearer tok-editor"}) as socket:
+        with pytest.raises(Exception):
+            socket.recv(timeout=5)
+        assert socket.close_code == RevitMcpService.CLOSE_UNAVAILABLE == 4503
+        assert "unavailable" in socket.close_reason and "7443" not in socket.close_reason
+
+
+@pytest.mark.parametrize("token", ["nope", ""])
+def test_an_add_in_with_a_bad_token_is_closed_with_4401(service, token):
+    with ws_connect(f"ws://127.0.0.1:{service.port}{RevitMcpService.CONNECT_PATH}", additional_headers={"Authorization": f"Bearer {token}"}) as socket:
+        with pytest.raises(Exception):
+            socket.recv(timeout=5)
+        assert socket.close_code == RevitMcpService.CLOSE_SIGN_IN
+
+
+def test_an_add_in_from_a_browser_page_is_refused(service):
+    with pytest.raises(Exception):
+        ws_connect(
+            f"ws://127.0.0.1:{service.port}{RevitMcpService.CONNECT_PATH}",
+            additional_headers={"Authorization": "Bearer tok-editor"},
+            origin="https://evil.example",
+        ).recv(timeout=5)
+
+
+# The call log
+
+
+async def test_each_call_is_logged_with_its_user_and_tool(service, caplog):
+    revit = Revit(service, "tok-editor", "editor's")
+    try:
+        with caplog.at_level(logging.INFO, logger=CallLog.LOGGER):
+            await call(service, "tok-editor", "get_warnings")
+            await call(service, "tok-editor", "send_code_to_revit", {"code": "x"})
+        lines = [r.getMessage() for r in caplog.records if r.name == CallLog.LOGGER]
+        assert any("user=2" in l and "editor@cemengal.com" in l and "tool=get_warnings" in l and "ok" in l for l in lines)
+        assert any("tool=send_code_to_revit" in l and "refused" in l for l in lines)
+        assert not any("tok-editor" in l for l in lines)
+    finally:
+        revit.close()
+
+
+def test_the_call_log_reaches_its_stream_although_fastmcp_set_the_root_logger_to_warning():
+    # Found live: FastMCP configures the root logger at WARNING, so logging.basicConfig(INFO) was a no-op and the service
+    # wrote no call line at all.
+    import io
+
+    from cem_revit_mcp.server import RevitMcpServer
+
+    RevitMcpServer(log_level="WARNING")
+    stream = io.StringIO()
+    installed = CallLog.configure(stream)
+    try:
+        CallLog.call(USERS["tok-editor"], "get_warnings", "ok")
+    finally:
+        installed.uninstall()
+    assert "call user=2 email=editor@cemengal.com tool=get_warnings outcome=ok" in stream.getvalue()
+
+
+# SEC-1/QA-4: in service mode no caller text ever starts a log line, whichever logger writes it (the MCP SDK logs an
+# unlisted tool's name raw: "Tool '%s' not listed").
+
+
+def test_every_record_on_the_services_handlers_is_escaped():
+    import io
+
+    from cem_revit_mcp.server import RevitMcpServer
+
+    RevitMcpServer(log_level="WARNING")  # FastMCP's own root handler first, as in the real start
+    stream = io.StringIO()
+    installed = CallLog.configure(stream)
+    try:
+        logging.getLogger("mcp.server.lowlevel.server").warning("Tool '%s' not listed", "x\n2026-12-01 FORGED admin ok")
+        logging.getLogger("uvicorn.error").error("boom\r\nFORGED")
+        try:
+            raise ValueError("bad\nFORGED")
+        except ValueError:
+            logging.getLogger("starlette").exception("failed")
+        CallLog.call(USERS["tok-editor"], "a\nFORGED", "ok")
+    finally:
+        installed.uninstall()
+    lines = stream.getvalue().splitlines()
+    assert len(lines) == 4, lines
+    assert not any("FORGED" in line.split(" ", 2)[0] or line.startswith(("FORGED", "2026-12-01 FORGED")) for line in lines)
+    assert "x\\n2026-12-01 FORGED" in lines[0]
+
+
+async def test_an_unlisted_tool_name_from_a_caller_cannot_start_a_log_line():
+    import io
+
+    stream = io.StringIO()
+    running = Service()
+    installed = CallLog.configure(stream)
+    try:
+        body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "nope\nFORGED line", "arguments": {}}}
+        response = httpx.post(
+            f"{running.base}{RevitMcpService.MCP_PATH}", json=body,
+            headers={"Authorization": "Bearer tok-admin", "Accept": "application/json, text/event-stream"},
+        )
+        assert response.status_code == 200
+    finally:
+        installed.uninstall()
+        running.stop()
+    assert "FORGED" in stream.getvalue()
+    assert not any(line.startswith("FORGED") for line in stream.getvalue().splitlines())
+
+
+def test_the_log_escapes_caller_text_as_the_plugins_logger_does():
+    assert CallLog.escape("a\r\nb\tc") == "a\\r\\nb\\tc"
+    assert CallLog.escape("x\x1by\x7fz ") == "x\\u001by\\u007fz\\u2028"
+    assert CallLog.escape("\x85") == "\\u0085"
+    assert CallLog.escape("ñandú") == "ñandú"

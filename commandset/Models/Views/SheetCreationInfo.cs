@@ -23,7 +23,7 @@
 
 using Newtonsoft.Json;
 
-namespace CEM_IAModeler_CommandSet.Models.Views;
+namespace CEM_RevitMCP_CommandSet.Models.Views;
 
 /// <summary>
 ///     Information for sheet creation

@@ -1,10 +1,10 @@
 using Autodesk.Revit.UI;
 using Newtonsoft.Json.Linq;
 using RevitMCPSDK.API.Base;
-using CEM_IAModeler_CommandSet.Models.Architecture;
-using CEM_IAModeler_CommandSet.Services.Architecture;
+using CEM_RevitMCP_CommandSet.Models.Architecture;
+using CEM_RevitMCP_CommandSet.Services.Architecture;
 
-namespace CEM_IAModeler_CommandSet.Commands.Architecture
+namespace CEM_RevitMCP_CommandSet.Commands.Architecture
 {
     public class CreateRoomCommand : ExternalEventCommandBase
     {

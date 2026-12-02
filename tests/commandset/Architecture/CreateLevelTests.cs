@@ -4,7 +4,7 @@ using Nice3point.TUnit.Revit.Executors;
 using TUnit.Core;
 using TUnit.Core.Executors;
 
-namespace CEM_IAModeler_Test.Architecture;
+namespace CEM_RevitMCP_Test.Architecture;
 
 public class CreateLevelTests : RevitApiTest
 {

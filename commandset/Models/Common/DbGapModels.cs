@@ -1,6 +1,6 @@
 using Newtonsoft.Json;
 
-namespace CEM_IAModeler_CommandSet.Models.Common;
+namespace CEM_RevitMCP_CommandSet.Models.Common;
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  create_model_lines  (Document.Create.NewModelCurve + SketchPlane)

@@ -22,12 +22,12 @@
 //
 
 using Autodesk.Revit.UI;
-using CEM_IAModeler_CommandSet.Models.AnnotationComponents;
-using CEM_IAModeler_CommandSet.Models.Common;
-using CEM_IAModeler_CommandSet.Utils;
+using CEM_RevitMCP_CommandSet.Models.AnnotationComponents;
+using CEM_RevitMCP_CommandSet.Models.Common;
+using CEM_RevitMCP_CommandSet.Utils;
 using RevitMCPSDK.API.Interfaces;
 
-namespace CEM_IAModeler_CommandSet.Services.AnnotationComponents;
+namespace CEM_RevitMCP_CommandSet.Services.AnnotationComponents;
 
 /// <summary>
 ///     Handles creation of dimension elements in Revit

@@ -22,9 +22,9 @@
 //
 
 using Newtonsoft.Json;
-using CEM_IAModeler_CommandSet.Models.Common;
+using CEM_RevitMCP_CommandSet.Models.Common;
 
-namespace CEM_IAModeler_CommandSet.Models.AnnotationComponents;
+namespace CEM_RevitMCP_CommandSet.Models.AnnotationComponents;
 
 /// <summary>
 ///     Information about tag creation parameters

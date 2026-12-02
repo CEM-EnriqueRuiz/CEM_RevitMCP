@@ -37,11 +37,12 @@ WRITERS = {
     "commandset/Services/Views/ExportViewImageEventHandler.cs": "export_view_image's PNG, images kind (Revit's export renamed to the new artefact name)",
 }
 
-# The one C# writer outside CemTempFolder: the socket's token (decision 0022) is a secret, not a temporary artefact. It
-# goes to %LOCALAPPDATA%\Cemengal\RevitMCP, local and per user like %TEMP%, but never pruned while Revit runs, and
-# ACL'd to the user and SYSTEM (pinned in test_socket_auth_pins.py).
+# The one C# writer outside CemTempFolder: the secrets' parent class. The socket's token (decision 0022) and the service
+# session (McpSessionToken, CEMENGAL/CEM_Workspace#21) are secrets, not temporary artefacts. They go to
+# %LOCALAPPDATA%\Cemengal\RevitMCP, local and per user like %TEMP%, but never pruned while Revit runs, and ACL'd to the
+# user and SYSTEM (pinned in test_socket_auth_pins.py).
 SECRET_WRITERS = {
-    "plugin/Security/McpAuthToken.cs": "the socket's token file, %LOCALAPPDATA%\\Cemengal\\RevitMCP\\token (0022)",
+    "plugin/Security/ProtectedTokenFile.cs": "the token and session-token files in %LOCALAPPDATA%\\Cemengal\\RevitMCP (0022, #21)",
 }
 
 # A file write in Python: open for writing, pathlib's writers, os/shutil/tempfile file operations, a log file handler.
@@ -181,7 +182,7 @@ def test_family_save_session_never_saves_in_place_under_acc():
 
 
 def test_the_plugin_and_the_command_set_reference_cem_csharp_extended():
-    for project in ("plugin/CEM_IAModeler.csproj", "commandset/CEM_IAModeler_CommandSet.csproj"):
+    for project in ("plugin/CEM_RevitMCP.csproj", "commandset/CEM_RevitMCP_CommandSet.csproj"):
         match = re.search(r"<ProjectReference Include=\"([^\"]*\\CEM_CSharpExtended\\CEM_CSharpExtended\.csproj)\"", S.read(project))
         assert match, project
         assert (REPO / project).parent.joinpath(match.group(1).replace("\\", "/")).resolve().exists(), project

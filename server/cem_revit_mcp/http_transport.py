@@ -47,26 +47,13 @@ class BearerTokenGuard:
         return scheme.lower() == "bearer" and hmac.compare_digest(presented.strip().encode("utf-8"), self._expected)
 
 
-class LoopbackHttpTransport:
-    HOST = "127.0.0.1"
-    DEFAULT_PORT = 8765  # not Revit's 8080
-    PATH = "/mcp"
+class LoopbackListener:
+    """What every HTTP service of this package shares: it listens on 127.0.0.1 only, on a port bound exclusively.
 
-    def __init__(self, server: RevitMcpServer, token: str, host: str = HOST, port: int = DEFAULT_PORT):
-        self.check_host(host)
-        if len(token) < 32:
-            raise ValueError("The MCP HTTP bearer token must be at least 32 characters")
-        self.server = server
-        self.port = port
-        self._token = token
-        server.settings.host = self.HOST
-        server.settings.port = port
-        server.settings.streamable_http_path = self.PATH
-        server.settings.transport_security = TransportSecuritySettings(
-            enable_dns_rebinding_protection=True,
-            allowed_hosts=[f"127.0.0.1:{port}", f"localhost:{port}"],
-            allowed_origins=[],  # any Origin header is refused: no browser page may call this endpoint
-        )
+    The loopback transport below and the service (service.py) are its two services; anything reaching them from outside this
+    machine comes through a local process (the Cloudflare tunnel, for the service), never a bind on another address."""
+
+    HOST = "127.0.0.1"
 
     @classmethod
     def bind(cls, port: int) -> socket.socket:
@@ -86,6 +73,27 @@ class LoopbackHttpTransport:
     def check_host(cls, host: str) -> None:
         if host != cls.HOST:
             raise ValueError(f"The HTTP transport binds 127.0.0.1 only; refusing to start on {host!r}")
+
+
+class LoopbackHttpTransport(LoopbackListener):
+    DEFAULT_PORT = 8765  # not Revit's 8080
+    PATH = "/mcp"
+
+    def __init__(self, server: RevitMcpServer, token: str, host: str = LoopbackListener.HOST, port: int = DEFAULT_PORT):
+        self.check_host(host)
+        if len(token) < 32:
+            raise ValueError("The MCP HTTP bearer token must be at least 32 characters")
+        self.server = server
+        self.port = port
+        self._token = token
+        server.settings.host = self.HOST
+        server.settings.port = port
+        server.settings.streamable_http_path = self.PATH
+        server.settings.transport_security = TransportSecuritySettings(
+            enable_dns_rebinding_protection=True,
+            allowed_hosts=[f"127.0.0.1:{port}", f"localhost:{port}"],
+            allowed_origins=[],  # any Origin header is refused: no browser page may call this endpoint
+        )
 
     def app(self) -> ASGIApp:
         return BearerTokenGuard(self.server.streamable_http_app(), self._token)

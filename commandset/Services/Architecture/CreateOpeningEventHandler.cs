@@ -1,11 +1,11 @@
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
-using CEM_IAModeler_CommandSet.Models.Architecture;
-using CEM_IAModeler_CommandSet.Models.Common;
-using CEM_IAModeler_CommandSet.Utils;
+using CEM_RevitMCP_CommandSet.Models.Architecture;
+using CEM_RevitMCP_CommandSet.Models.Common;
+using CEM_RevitMCP_CommandSet.Utils;
 using RevitMCPSDK.API.Interfaces;
 
-namespace CEM_IAModeler_CommandSet.Services.Architecture
+namespace CEM_RevitMCP_CommandSet.Services.Architecture
 {
     /// <summary>
     ///     Creates an opening in a host. For a wall host: rectangular opening between the two

@@ -1,7 +1,7 @@
 ﻿using Newtonsoft.Json;
 using RevitMCPSDK.API.Interfaces;
 
-namespace CEM_IAModeler.Configuration
+namespace CEM_RevitMCP.Configuration
 {
     /// <summary>
     /// <para>命令配置类</para>

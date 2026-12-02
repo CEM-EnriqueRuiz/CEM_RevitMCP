@@ -7,7 +7,9 @@ no folder is exempt (CEMENGAL/CEM_Workspace#22: the `docs/` wiki left the repo).
 
 `.mcp.json` is read as JSON instead (CEMENGAL/CEM_Workspace#19): its `cem-api-local` entry runs `npx mcp-remote`, the
 generic client of the platform's local CEM_API, which is not this server. So every npm/npx entry there must be an
-`mcp-remote` client of a URL, and this server's own entry must run the Python package.
+`mcp-remote` client of a URL, and this server's own entries (`cem-revitmcp` and `cem-revitmcp-local`, the service in
+production and on this computer, CEMENGAL/CEM_Workspace#21) must take their bearer from the Python package, and
+`cem-revitmcp-default` (the read-only default mode) must run it.
 """
 
 import json
@@ -27,7 +29,11 @@ ALLOWED = {
     ".mcp.json": "read as JSON by the tests below: its npx entry is the cem-api-local client, not this server",
 }
 
-OWN_SERVER = "cem-revitmcp-local"
+SERVICE_ENTRIES = ("cem-revitmcp", "cem-revitmcp-local")
+DEFAULT_ENTRY = "cem-revitmcp-default"
+OWN_SERVERS = (*SERVICE_ENTRIES, DEFAULT_ENTRY)
+OWN_SERVER = SERVICE_ENTRIES[1]
+BRIDGE = ["-m", "cem_revit_mcp", "--transport", "bridge"]
 NODE_COMMANDS = {"npm", "npx", "node"}
 
 
@@ -62,15 +68,21 @@ def mcp_json_violations(servers: dict) -> list[str]:
         line = " ".join([entry.get("command", ""), *args])
         if _command_name(entry) in NODE_COMMANDS:
             remote = args[args.index("mcp-remote") + 1] if "mcp-remote" in args[:-1] else ""
-            if name == OWN_SERVER or not remote.startswith(("https://", "http://")):
+            if name in OWN_SERVERS or not remote.startswith(("https://", "http://")):
                 found.append(f"{name}: {line}")
         elif NODE_SERVER.search(line):
             found.append(f"{name}: {line}")
-    own = servers.get(OWN_SERVER)
-    if own is None:
-        found.append(f"{OWN_SERVER}: missing")
-    elif "python" not in _command_name(own) or own.get("args") != ["-m", "cem_revit_mcp"]:
-        found.append(f"{OWN_SERVER}: does not run python -m cem_revit_mcp")
+    for own_name in SERVICE_ENTRIES:
+        own = servers.get(own_name)
+        if own is None:
+            found.append(f"{own_name}: missing")
+        elif own.get("type") != "stdio" or "python" not in _command_name(own) or own.get("args") != BRIDGE:
+            found.append(f"{own_name}: not python {' '.join(BRIDGE)}")
+    default = servers.get(DEFAULT_ENTRY)
+    if default is None:
+        found.append(f"{DEFAULT_ENTRY}: missing")
+    elif "python" not in _command_name(default) or default.get("args") != ["-m", "cem_revit_mcp"]:
+        found.append(f"{DEFAULT_ENTRY}: does not run python -m cem_revit_mcp")
     return found
 
 
@@ -80,15 +92,24 @@ def test_mcp_json_runs_npx_only_as_an_mcp_remote_client_and_this_server_in_pytho
 
 
 def test_the_mcp_json_check_catches_the_node_server_back_in_any_form():
-    python = {"command": r"server\.venv\Scripts\python.exe", "args": ["-m", "cem_revit_mcp"]}
+    python = {"type": "stdio", "command": r"server\.venv\Scripts\python.exe", "args": ["-m", "cem_revit_mcp"]}
+    service = {**python, "args": BRIDGE}
+    own = {**{name: service for name in SERVICE_ENTRIES}, DEFAULT_ENTRY: python}
     client = {"command": "npx", "args": ["-y", "mcp-remote", "https://localhost/mcp"]}
-    assert mcp_json_violations({OWN_SERVER: python, "cem-api-local": client}) == []
+    assert mcp_json_violations({**own, "cem-api-local": client}) == []
     synthetic = [
-        {OWN_SERVER: {"command": "npx", "args": ["-y", "mcp-remote", "https://localhost/mcp"]}},
-        {OWN_SERVER: {"command": "node", "args": ["server/build/index.js"]}},
-        {OWN_SERVER: python, "other": {"command": "npx", "args": ["-y", "cem-revit-mcp"]}},
-        {OWN_SERVER: python, "other": {"command": "npx.cmd", "args": ["mcp-remote"]}},
-        {OWN_SERVER: python, "other": {"command": "cmd", "args": ["/c", "npm run start"]}},
+        {**own, OWN_SERVER: {"command": "npx", "args": ["-y", "mcp-remote", "https://localhost/mcp"]}},
+        {**own, OWN_SERVER: {"command": "node", "args": ["server/build/index.js"]}},
+        {**own, OWN_SERVER: {**service, "command": "node"}},
+        {**own, "cem-revitmcp": {"type": "http", "url": "https://cemengal.app/revit/mcp"}},
+        {**own, "cem-revitmcp": {**service, "args": ["-m", "cem_revit_mcp"]}},
+        {**own, "other": {"command": "npx", "args": ["-y", "cem-revit-mcp"]}},
+        {**own, "other": {"command": "npx.cmd", "args": ["mcp-remote"]}},
+        {**own, "other": {"command": "cmd", "args": ["/c", "npm run start"]}},
+        {"cem-revitmcp": service, "cem-api-local": client},
+        {**own, DEFAULT_ENTRY: {"command": "npx", "args": ["-y", "mcp-remote", "http://localhost:7445/revit/mcp"]}},
+        {**own, DEFAULT_ENTRY: {**python, "args": ["-m", "cem_revit_mcp", "--transport", "service"]}},
+        {k: v for k, v in own.items() if k != DEFAULT_ENTRY},
         {"cem-api-local": client},
     ]
     for servers in synthetic:

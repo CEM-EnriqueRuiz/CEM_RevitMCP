@@ -1,6 +1,6 @@
 using Autodesk.Revit.DB;
 
-namespace CEM_IAModeler_CommandSet.Utils;
+namespace CEM_RevitMCP_CommandSet.Utils;
 
 /// <summary>
 ///     Helpers shared by the generic parameter/filter commands:

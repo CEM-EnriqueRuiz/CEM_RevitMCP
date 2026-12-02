@@ -2,7 +2,7 @@ using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
 using RevitMCPSDK.API.Interfaces;
 
-namespace CEM_IAModeler_CommandSet.Services.Delete
+namespace CEM_RevitMCP_CommandSet.Services.Delete
 {
     public class DeleteElementEventHandler : IExternalEventHandler, IWaitableExternalEventHandler
     {

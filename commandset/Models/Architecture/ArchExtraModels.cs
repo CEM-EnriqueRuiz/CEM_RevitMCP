@@ -1,7 +1,7 @@
 using Newtonsoft.Json;
-using CEM_IAModeler_CommandSet.Models.Common;
+using CEM_RevitMCP_CommandSet.Models.Common;
 
-namespace CEM_IAModeler_CommandSet.Models.Architecture;
+namespace CEM_RevitMCP_CommandSet.Models.Architecture;
 
 /// <summary>Footprint roof from a closed boundary (mm).</summary>
 public class CreateRoofRequest

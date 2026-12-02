@@ -1,6 +1,6 @@
 ﻿using Newtonsoft.Json;
 
-namespace CEM_IAModeler.Configuration
+namespace CEM_RevitMCP.Configuration
 {
     /// <summary>
     /// <para>服务设置类</para>

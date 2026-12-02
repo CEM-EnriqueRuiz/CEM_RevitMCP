@@ -129,10 +129,40 @@ class Params:
         return {key: value for key, value in params.items() if value is not MISSING}
 
 
-class RevitTool:
-    """One MCP tool: one Revit command, sent with the TS handler's params and reported with its words."""
+class Role:
+    """CEM_API's user roles, in order (CEMENGAL/CEM_Workspace#21): a lector reads, an editor also changes the model, an
+    admin also runs any C# (send_code_to_revit). A role reaches its own tools and every lower role's; a role CEM_API
+    does not define reaches nothing."""
 
-    def __init__(self, name: str, description: str, input_schema: dict, failure: str, params: Params | None = None):
+    NAMES = ("lector", "editor", "admin")
+
+    @classmethod
+    def reaches(cls, user_role: str | None, tool_role: str) -> bool:
+        if user_role not in cls.NAMES or tool_role not in cls.NAMES:
+            return False
+        return cls.NAMES.index(user_role) >= cls.NAMES.index(tool_role)
+
+
+class RevitTool:
+    """One MCP tool: one Revit command, sent with the TS handler's params and reported with its words.
+
+    `role` is the lowest CEM_API role that may see and call it through the service (service.py). Left out, it is admin: a tool
+    nobody classified is closed. The local transports (stdio, loopback HTTP) are the default mode, a lector's tools only
+    (server.ReadOnlyMcpServer).
+    """
+
+    def __init__(
+        self,
+        name: str,
+        description: str,
+        input_schema: dict,
+        failure: str,
+        params: Params | None = None,
+        role: str = "admin",
+    ):
+        if role not in Role.NAMES:
+            raise ValueError(f"Tool {name}: unknown role {role!r}; one of {', '.join(Role.NAMES)}")
+        self.role = role
         self.name = name
         self.description = description
         self.input_schema = input_schema

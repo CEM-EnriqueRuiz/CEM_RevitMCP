@@ -21,7 +21,7 @@
 // SOFTWARE.
 //
 
-namespace CEM_IAModeler_CommandSet.Utils;
+namespace CEM_RevitMCP_CommandSet.Utils;
 
 public class HandleDuplicateTypeUtils : IDuplicateTypeNamesHandler
 {

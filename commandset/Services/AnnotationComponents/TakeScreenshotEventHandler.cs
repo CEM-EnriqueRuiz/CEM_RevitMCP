@@ -6,8 +6,8 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using Autodesk.Revit.UI;
 using CEM_CSharpExtended.IO;
-using CEM_IAModeler_CommandSet.Models.Common;
-using CEM_IAModeler_CommandSet.Utils;
+using CEM_RevitMCP_CommandSet.Models.Common;
+using CEM_RevitMCP_CommandSet.Utils;
 using RevitMCPSDK.API.Interfaces;
 // System.Drawing 与 Autodesk.Revit.DB 都有 Rectangle/Color 等同名类型，
 // 这里用别名明确指向 GDI 类型，避免歧义。
@@ -17,7 +17,7 @@ using Rectangle = System.Drawing.Rectangle;
 using PixelFormat = System.Drawing.Imaging.PixelFormat;
 using CopyPixelOperation = System.Drawing.CopyPixelOperation;
 
-namespace CEM_IAModeler_CommandSet.Services.AnnotationComponents
+namespace CEM_RevitMCP_CommandSet.Services.AnnotationComponents
 {
     /// <summary>
     /// 截图外部事件处理器：在Revit的UI线程上对Revit主窗口做一次实时屏幕抓取(GDI)，

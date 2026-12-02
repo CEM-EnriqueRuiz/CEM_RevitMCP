@@ -1,6 +1,6 @@
 ﻿using System.IO;
 
-namespace CEM_IAModeler.Utils
+namespace CEM_RevitMCP.Utils
 {
     /// <summary>
     /// The add-in's own paths, read only (root decision 0031): on colleagues' machines this DLL loads from the ACC menu,

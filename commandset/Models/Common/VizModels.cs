@@ -1,6 +1,6 @@
 using Newtonsoft.Json;
 
-namespace CEM_IAModeler_CommandSet.Models.Common;
+namespace CEM_RevitMCP_CommandSet.Models.Common;
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  viz_create_material  (Material.Create + shading graphics)

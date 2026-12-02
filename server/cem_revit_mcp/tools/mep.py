@@ -10,6 +10,7 @@ from .base import Arg, ArgOr, Params, RevitTool
 TOOLS = [
     RevitTool(
         name='mep_create_cable_tray',
+        role='editor',
         description='Create straight cable trays between points (mm). Cable tray type and level are resolved by name (or defaulted). Optional width/height per segment (mm).',
         failure='mep_create_cable_tray failed',
         params=Params(spread=False, segments=Arg(), typeName=ArgOr(''), level=ArgOr('')),
@@ -86,6 +87,7 @@ TOOLS = [
     ),
     RevitTool(
         name='mep_create_conduit',
+        role='editor',
         description='Create straight conduits between points (mm). Conduit type and level are resolved by name (or defaulted). Optional diameter per segment (mm).',
         failure='mep_create_conduit failed',
         params=Params(spread=False, segments=Arg(), typeName=ArgOr(''), level=ArgOr('')),
@@ -158,6 +160,7 @@ TOOLS = [
     ),
     RevitTool(
         name='mep_create_duct',
+        role='editor',
         description='Create straight ducts between points (mm). System type, duct type and level are resolved by name (or defaulted). Per segment, set either a round diameter or rectangular width/height (mm).',
         failure='mep_create_duct failed',
         params=Params(spread=False, segments=Arg(), typeName=ArgOr(''), systemTypeName=ArgOr(''), level=ArgOr('')),
@@ -242,6 +245,7 @@ TOOLS = [
     ),
     RevitTool(
         name='mep_create_pipe',
+        role='editor',
         description='Create straight pipes between points (mm). Piping system type, pipe type and level are resolved by name (or defaulted). Optional diameter per segment (mm).',
         failure='mep_create_pipe failed',
         params=Params(spread=False, segments=Arg(), typeName=ArgOr(''), systemTypeName=ArgOr(''), level=ArgOr('')),
@@ -318,6 +322,7 @@ TOOLS = [
     ),
     RevitTool(
         name='mep_create_space',
+        role='editor',
         description='Create MEP spaces. Provide points (mm) to place a space at each, or omit points to auto-place spaces in all enclosed regions on the level. Optionally tag each created space.',
         failure='mep_create_space failed',
         params=Params(spread=False, points=ArgOr([]), level=ArgOr(''), tag=Arg()),
@@ -361,6 +366,7 @@ TOOLS = [
     ),
     RevitTool(
         name='mep_get_system_info',
+        role='lector',
         description='Read the MEP system that an element belongs to (or that the id itself is): system name, type, member element ids, and flow. Read-only — use it to review duct/pipe/electrical system topology before editing.',
         failure='mep_get_system_info failed',
         input_schema={
@@ -378,6 +384,7 @@ TOOLS = [
     ),
     RevitTool(
         name='mep_place_equipment',
+        role='editor',
         description='Place a loadable family (MEP equipment, fixture, terminal or device — resolved by type name) at one or more points (mm) on a level, with an optional Z-axis rotation in degrees. Works for any family type, not just MEP.',
         failure='mep_place_equipment failed',
         params=Params(spread=False, typeName=Arg(), points=Arg(), level=ArgOr(''), rotation=Arg()),

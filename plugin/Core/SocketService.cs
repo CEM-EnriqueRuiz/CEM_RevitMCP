@@ -11,13 +11,13 @@ using Newtonsoft.Json.Linq;
 using RevitMCPSDK.API.Models.JsonRPC;
 using RevitMCPSDK.API.Interfaces;
 using CEM_CSharpExtended;
-using CEM_IAModeler.Configuration;
-using CEM_IAModeler.Security;
-using CEM_IAModeler.Utils;
+using CEM_RevitMCP.Configuration;
+using CEM_RevitMCP.Security;
+using CEM_RevitMCP.Utils;
 
-namespace CEM_IAModeler.Core
+namespace CEM_RevitMCP.Core
 {
-    public class SocketService
+    public class SocketService : JsonRpcEndpoint
     {
         /// <summary>
         /// Interface the listener binds to. CEM divergence from upstream (which binds IPAddress.Any):
@@ -35,11 +35,7 @@ namespace CEM_IAModeler.Core
         private bool _isRunning;
         private int _port = 8080;
         private UIApplication _uiApp;
-        // The UIApplication whose ApplicationClosing calls Stop (decision 0022); null when not subscribed.
-        private UIApplication _closingSource;
         private ICommandRegistry _commandRegistry;
-        private ILogger _logger;
-        private CommandExecutor _commandExecutor;
 
         public static SocketService Instance
         {
@@ -64,6 +60,9 @@ namespace CEM_IAModeler.Core
         }
 
         public bool IsRunning => _isRunning;
+
+        /// <summary>The command dispatch Initialize built: the service link (<see cref="ServiceLink"/>) runs its requests through it too.</summary>
+        public CommandExecutor Executor => _commandExecutor;
 
         public int Port
         {
@@ -160,7 +159,7 @@ namespace CEM_IAModeler.Core
             _listenerThread.Start();
         }
 
-        public void Stop()
+        public override void Stop()
         {
             UnhookShutdown();
             if (!_isRunning) return;
@@ -185,31 +184,6 @@ namespace CEM_IAModeler.Core
                 // log error
             }
         }
-
-        // CEM (decision 0022): the host may never call the plugin's OnShutdown (CEM_RibbonUI has none), which left the
-        // token file behind after Revit closed. Revit's own closing event stops the listener and revokes the token
-        // whatever the host does; the OnShutdown path then finds it stopped. One subscription at a time, removed on Stop.
-        private void HookShutdown(UIApplication uiApp)
-        {
-            if (_closingSource != null) return;
-            uiApp.ApplicationClosing += OnApplicationClosing;
-            _closingSource = uiApp;
-        }
-
-        private void UnhookShutdown()
-        {
-            var source = _closingSource;
-            if (source == null) return;
-            _closingSource = null;
-            try { source.ApplicationClosing -= OnApplicationClosing; }
-            catch (Exception ex)
-            {
-                // Outside an API context Revit refuses the change; the handler's Stop is a no-op once stopped.
-                _logger.Warning("The Revit closing handler could not be removed: {0}", ex.Message);
-            }
-        }
-
-        private void OnApplicationClosing(object sender, ApplicationClosingEventArgs e) => Stop();
 
         private void ListenForClients()
         {
@@ -291,64 +265,26 @@ namespace CEM_IAModeler.Core
             }
         }
 
-        private string ProcessJsonRPCRequest(string requestJson)
+        // CEM divergence (decision 0022, SEC-5): only a request with this listener's token runs. A missing or wrong one
+        // gets Unauthorized with no detail, and is logged by method only. The token is then removed, so no command, log
+        // or audit line ever holds it. The parent runs it before CommandExecutor.
+        protected override string Authorize(JsonRPCRequest request)
         {
-            JsonRPCRequest request;
-
-            try
+            var parameters = request.Params as JObject;
+            var presented = parameters?[McpAuthToken.Param] as JValue;
+            if (!McpAuthToken.Matches(presented?.Value as string))
             {
-                // 解析JSON-RPC请求
-                // Parse JSON-RPC requests.
-                request = JsonConvert.DeserializeObject<JsonRPCRequest>(requestJson);
-
-                // 验证请求格式是否有效
-                // Verify that the request format is valid.
-                if (request == null || !request.IsValid())
-                {
-                    return CreateErrorResponse(
-                        null,
-                        JsonRPCErrorCodes.InvalidRequest,
-                        "Invalid JSON-RPC request"
-                    );
-                }
-
-                // CEM divergence (decision 0022, SEC-5): only a request with this listener's token runs. A missing
-                // or wrong one gets Unauthorized with no detail, and is logged by method only. The token is then
-                // removed, so no command, log or audit line ever holds it.
-                var parameters = request.Params as JObject;
-                var presented = parameters?[McpAuthToken.Param] as JValue;
-                if (!McpAuthToken.Matches(presented?.Value as string))
-                {
-                    _logger.Warning("Unauthorized request refused (missing or wrong token): {0}", Shorten(request.Method));
-                    return CreateErrorResponse(request.Id, JsonRPCErrorCodes.Unauthorized, "Unauthorized");
-                }
-                parameters.Remove(McpAuthToken.Param);
-
-                // CEM divergence: dispatch through CommandExecutor (the single chokepoint) so every
-                // call, including send_code_to_revit, reaches the ActionLogger audit log. Upstream
-                // executed the command directly here, which bypassed the log.
-                return _commandExecutor.ExecuteCommand(request);
+                _logger.Warning("Unauthorized request refused (missing or wrong token): {0}", Shorten(request.Method));
+                return CreateErrorResponse(request.Id, JsonRPCErrorCodes.Unauthorized, "Unauthorized");
             }
-            catch (JsonException)
+            parameters.Remove(McpAuthToken.Param);
+            // The default mode (CEMENGAL/CEM_Workspace#21): this socket runs only the read-only commands.
+            if (!ReadOnlyCommands.Allows(request.Method))
             {
-                // JSON解析错误
-                // JSON parsing error.
-                return CreateErrorResponse(
-                    null,
-                    JsonRPCErrorCodes.ParseError,
-                    "Invalid JSON"
-                );
+                _logger.Warning("A command that is not read-only refused on the local socket: {0}", Shorten(request.Method));
+                return CreateErrorResponse(request.Id, ReadOnlyCommands.ErrorCode, ReadOnlyCommands.Refusal);
             }
-            catch (Exception ex)
-            {
-                // 处理请求时的其他错误
-                // Catch other errors produced when processing requests.
-                return CreateErrorResponse(
-                    null,
-                    JsonRPCErrorCodes.InternalError,
-                    $"Internal error: {ex.Message}"
-                );
-            }
+            return null;
         }
 
         // A refused caller's method name: escaped first (caller text, CWE-117; the Logger escapes it too), then kept
@@ -358,33 +294,6 @@ namespace CEM_IAModeler.Core
             if (method == null) return "(none)";
             string escaped = method.EscapeForLog();
             return escaped.Length <= 80 ? escaped : escaped.Substring(0, 80) + "…";
-        }
-
-        private string CreateSuccessResponse(string id, object result)
-        {
-            var response = new JsonRPCSuccessResponse
-            {
-                Id = id,
-                Result = result is JToken jToken ? jToken : JToken.FromObject(result)
-            };
-
-            return response.ToJson();
-        }
-
-        private string CreateErrorResponse(string id, int code, string message, object data = null)
-        {
-            var response = new JsonRPCErrorResponse
-            {
-                Id = id,
-                Error = new JsonRPCError
-                {
-                    Code = code,
-                    Message = message,
-                    Data = data != null ? JToken.FromObject(data) : null
-                }
-            };
-
-            return response.ToJson();
         }
     }
 }

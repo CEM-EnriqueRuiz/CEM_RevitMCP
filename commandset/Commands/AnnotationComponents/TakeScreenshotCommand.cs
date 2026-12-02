@@ -1,10 +1,10 @@
 using System;
 using Autodesk.Revit.UI;
 using Newtonsoft.Json.Linq;
-using CEM_IAModeler_CommandSet.Services.AnnotationComponents;
+using CEM_RevitMCP_CommandSet.Services.AnnotationComponents;
 using RevitMCPSDK.API.Base;
 
-namespace CEM_IAModeler_CommandSet.Commands.AnnotationComponents
+namespace CEM_RevitMCP_CommandSet.Commands.AnnotationComponents
 {
     /// <summary>
     /// 截图命令：抓取Revit主窗口的实时画面，以base64 PNG返回，供AI模型评估当前结果。

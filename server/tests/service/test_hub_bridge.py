@@ -1,0 +1,241 @@
+"""hub_bridge.py: the stdio bridge every MCP client runs for the RevitMCP service (#21, QA-1).
+
+Claude Code could send the add-in's session as a bearer through a headersHelper; Codex cannot (it reads a bearer only
+from an environment variable), so both run one local stdio server, `python -m cem_revit_mcp --transport bridge`, that
+reads %LOCALAPPDATA%\\Cemengal\\RevitMCP\\session-token on each request and forwards tools/list and tools/call to the
+service with the MCP SDK's own client. Run here against the real service on an ephemeral loopback port.
+"""
+
+import socket
+
+import pytest
+from mcp.shared.memory import create_connected_server_and_client_session
+
+from cem_revit_mcp.hub_bridge import HubBridge
+from cem_revit_mcp.loopback_owner import ListenerNotOwned, LoopbackListenerOwner
+from cem_revit_mcp.service import RevitMcpService
+
+from .test_service import Revit, Service, text
+
+pytestmark = pytest.mark.anyio
+
+
+@pytest.fixture
+def service():
+    running = Service()
+    yield running
+    running.stop()
+
+
+@pytest.fixture
+def session_file(tmp_path):
+    return tmp_path / "Cemengal" / "RevitMCP" / "session-token"
+
+
+def bridge_to(service: Service, session_file) -> HubBridge:
+    return HubBridge(f"{service.base}{RevitMcpService.MCP_PATH}", session_file)
+
+
+def sign_in(session_file, token: str) -> None:
+    session_file.parent.mkdir(parents=True, exist_ok=True)
+    session_file.write_text(token + "\r\n", encoding="ascii")
+
+
+async def through(bridge: HubBridge, action):
+    async with create_connected_server_and_client_session(bridge.server) as client:
+        await client.initialize()
+        return await action(client)
+
+
+async def list_error(bridge: HubBridge) -> str:
+    """tools/list's error as the client reads it (the in-memory session wraps it in an exception group)."""
+    try:
+        await through(bridge, lambda c: c.list_tools())
+    except Exception as error:
+        return " | ".join(str(leaf) for leaf in HubBridge._leaves(error))
+    raise AssertionError("tools/list did not fail")
+
+
+# Where the bridge goes: the service only
+
+
+def test_the_default_is_the_production_service():
+    assert HubBridge.hub_url({}) == "https://cemengal.app/revit/mcp" == HubBridge.DEFAULT_URL
+    assert HubBridge.hub_url({"CEM_REVITMCP_HUB_URL": ""}) == HubBridge.DEFAULT_URL
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["http://localhost:7445/revit/mcp", "http://127.0.0.1:7445/revit/mcp", "https://cemengal.app/revit/mcp", "https://staging.cemengal.app/revit/mcp"],
+)
+def test_https_anywhere_or_plain_http_on_this_machine_is_accepted(url):
+    assert HubBridge.hub_url({"CEM_REVITMCP_HUB_URL": url}) == url
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["http://cemengal.app/revit/mcp", "http://nes:7445/revit/mcp", "http://10.0.0.5:7445/revit/mcp", "ftp://localhost/x",
+     "https://user:pw@cemengal.app/revit/mcp", "localhost:7445", "http://localhost.evil.com/revit/mcp"],
+)
+def test_plain_http_off_this_machine_or_anything_else_is_refused(url):
+    with pytest.raises(ValueError, match="CEM_REVITMCP_HUB_URL"):
+        HubBridge.hub_url({"CEM_REVITMCP_HUB_URL": url})
+
+
+# What a client sees through it
+
+
+async def test_tools_list_is_the_callers_roles_through_the_bridge(service, session_file):
+    sign_in(session_file, "tok-lector")
+    names = {t.name for t in (await through(bridge_to(service, session_file), lambda c: c.list_tools())).tools}
+    assert "get_warnings" in names and "set_element_parameters" not in names and "send_code_to_revit" not in names
+
+
+async def test_a_call_reaches_the_signed_in_users_own_revit(service, session_file):
+    sign_in(session_file, "tok-editor")
+    revit = Revit(service, "tok-editor", "editor's")
+    try:
+        result = await through(bridge_to(service, session_file), lambda c: c.call_tool("get_warnings", {}))
+        assert not result.isError and "editor's" in text(result)
+        assert [c["method"] for c in revit.commands] == ["get_warnings"]
+    finally:
+        revit.close()
+
+
+async def test_the_session_is_read_again_on_each_request(service, session_file):
+    # A new sign-in in Revit takes effect at the next request, with no client restart.
+    bridge = bridge_to(service, session_file)
+
+    async def both(client):
+        sign_in(session_file, "tok-lector")
+        lector = {t.name for t in (await client.list_tools()).tools}
+        sign_in(session_file, "tok-admin")
+        admin = {t.name for t in (await client.list_tools()).tools}
+        return lector, admin
+
+    lector, admin = await through(bridge, both)
+    assert "send_code_to_revit" not in lector and "send_code_to_revit" in admin
+
+
+async def test_a_role_refusal_comes_back_as_the_services_tool_error(service, session_file):
+    sign_in(session_file, "tok-editor")
+    result = await through(bridge_to(service, session_file), lambda c: c.call_tool("send_code_to_revit", {"code": "x"}))
+    assert result.isError and "admin" in text(result)
+
+
+# Failures: clear, and never the token
+
+
+@pytest.mark.parametrize("content", [None, "", "  \n"], ids=["missing", "empty", "blank"])
+async def test_without_a_session_it_says_to_sign_in_with_cem_revitmcp_in_revit(service, session_file, content):
+    if content is not None:
+        session_file.parent.mkdir(parents=True)
+        session_file.write_text(content, encoding="ascii")
+    bridge = bridge_to(service, session_file)
+    result = await through(bridge, lambda c: c.call_tool("get_warnings", {}))
+    assert result.isError and "CEM_RevitMCP" in text(result) and "sign in" in text(result)
+    assert "CEM_RevitMCP" in await list_error(bridge)
+
+
+async def test_a_token_the_service_refuses_says_sign_in_again_without_the_token(service, session_file):
+    sign_in(session_file, "tok-expired-secret")
+    bridge = bridge_to(service, session_file)
+    result = await through(bridge, lambda c: c.call_tool("get_warnings", {}))
+    assert result.isError and "sign in again" in text(result) and "CEM_RevitMCP" in text(result)
+    assert "tok-expired-secret" not in text(result)
+    listed = await list_error(bridge)
+    assert "sign in again" in listed and "tok-expired-secret" not in listed
+
+
+async def test_cem_api_down_is_unavailable_not_sign_in_again(service, session_file):
+    sign_in(session_file, "tok-editor")
+    service.identity.down = True
+    result = await through(bridge_to(service, session_file), lambda c: c.call_tool("get_warnings", {}))
+    assert result.isError and "unavailable" in text(result) and "sign in" not in text(result)
+
+
+async def test_a_service_that_is_not_running_is_named_without_the_token(session_file):
+    sign_in(session_file, "tok-editor")
+    service = Service()
+    service.stop()  # nothing listens on its port any more
+    result = await through(bridge_to(service, session_file), lambda c: c.call_tool("get_warnings", {}))
+    # On plain http the owner check finds no listener, so the session is not even offered (SEC-4).
+    assert result.isError and "nothing listens on this machine's port" in text(result) and service.base in text(result)
+    assert "tok-editor" not in text(result)
+
+
+async def test_an_https_service_that_is_not_running_is_named_without_the_token(session_file):
+    sign_in(session_file, "tok-editor")
+    bridge = HubBridge(f"https://127.0.0.1:{_free_port()}/revit/mcp", session_file, owner=Refusing())
+    result = await through(bridge, lambda c: c.call_tool("get_warnings", {}))
+    assert result.isError and "not reachable" in text(result) and bridge.url in text(result)
+    assert "tok-editor" not in text(result)
+
+
+# SEC-4: on plain http, the session goes only to this Windows user's listener
+
+
+class Refusing:
+    """An owner check that refuses every port, and records which ones it was asked about."""
+
+    def __init__(self):
+        self.ports = []
+
+    def require_current_user(self, port: int) -> None:
+        self.ports.append(port)
+        raise ListenerNotOwned(f"the listener on port {port} (process 4242) belongs to another Windows user (S-1-5-18)")
+
+
+def _free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+async def test_a_plain_http_listener_of_another_user_never_receives_the_session(session_file):
+    sign_in(session_file, "tok-editor-secret")
+    with socket.socket() as squatter:  # what another user's process would be, listening on the service's port
+        squatter.bind(("127.0.0.1", 0))
+        squatter.listen()
+        squatter.setblocking(False)
+        port = squatter.getsockname()[1]
+        owner = Refusing()
+        bridge = HubBridge(f"http://localhost:{port}/revit/mcp", session_file, owner=owner)
+        result = await through(bridge, lambda c: c.call_tool("get_warnings", {}))
+        listed = await list_error(bridge)
+        with pytest.raises(BlockingIOError):
+            squatter.accept()  # nobody connected: nothing left this process
+    assert owner.ports == [port, port]
+    for said in (text(result), listed):
+        assert "belongs to another Windows user" in said and "not sent" in said and bridge.url in said
+        assert "tok-editor-secret" not in said
+
+
+async def test_the_owner_check_runs_on_the_urls_port_or_80(session_file):
+    sign_in(session_file, "tok-editor")
+    owner = Refusing()
+    await through(HubBridge("http://127.0.0.1/revit/mcp", session_file, owner=owner), lambda c: c.call_tool("x", {}))
+    assert owner.ports == [80]
+
+
+async def test_https_needs_no_owner_check(session_file):
+    sign_in(session_file, "tok-editor")
+    owner = Refusing()
+    bridge = HubBridge(f"https://localhost:{_free_port()}/revit/mcp", session_file, owner=owner)
+    await through(bridge, lambda c: c.call_tool("get_warnings", {}))
+    assert owner.ports == []
+
+
+async def test_without_a_session_nothing_is_checked_or_sent(session_file):
+    owner = Refusing()
+    result = await through(HubBridge("http://localhost:7445/revit/mcp", session_file, owner=owner), lambda c: c.call_tool("x", {}))
+    assert "CEM_RevitMCP" in text(result) and owner.ports == []
+
+
+def test_the_bridge_checks_with_the_loopback_owner_by_default():
+    assert HubBridge("http://localhost:7445/revit/mcp").owner is LoopbackListenerOwner
+
+
+async def test_the_bridge_calls_itself_cem_revitmcp(service, session_file):
+    async with create_connected_server_and_client_session(bridge_to(service, session_file).server) as client:
+        assert (await client.initialize()).serverInfo.name == "cem-revitmcp"

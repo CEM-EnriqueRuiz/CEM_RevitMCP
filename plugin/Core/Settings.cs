@@ -1,9 +1,9 @@
 ﻿using Autodesk.Revit.Attributes;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
-using CEM_IAModeler.UI;
+using CEM_RevitMCP.UI;
 
-namespace CEM_IAModeler.Core
+namespace CEM_RevitMCP.Core
 {
     [Transaction(TransactionMode.Manual)]
     public class Settings : IExternalCommand

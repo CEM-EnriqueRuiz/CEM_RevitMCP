@@ -1,10 +1,10 @@
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
-using CEM_IAModeler_CommandSet.Models.Architecture;
-using CEM_IAModeler_CommandSet.Models.Common;
+using CEM_RevitMCP_CommandSet.Models.Architecture;
+using CEM_RevitMCP_CommandSet.Models.Common;
 using RevitMCPSDK.API.Interfaces;
 
-namespace CEM_IAModeler_CommandSet.Services.Core
+namespace CEM_RevitMCP_CommandSet.Services.Core
 {
     public class CreateGridEventHandler : IExternalEventHandler, IWaitableExternalEventHandler
     {

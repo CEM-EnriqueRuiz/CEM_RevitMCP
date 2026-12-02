@@ -983,7 +983,7 @@
     },
     {
       "name": "cem_open_tool",
-      "description": "CEMENGAL TOOL — press a button of the Cemengal ribbon tab for the user, exactly as if they clicked it: Filter Manager, Nested Manager, CopyValueTo, Convert Inventor, Numerate, Renamer (materials), Place Pipes, Review Fabrication, Sections Visibility, Export SAT files, CEM Rules, CEM Swap… Call it without 'tool' to list the buttons (label, add-in, enabled). The tool opens when this call returns; most Cemengal windows are modal, so further MCP calls time out until the user closes it (CEM Swap is modeless). Select the elements first when the tool works on the selection. It never presses CEM_AIModeler (that would cut this connection).",
+      "description": "CEMENGAL TOOL — press a button of the Cemengal ribbon tab for the user, exactly as if they clicked it: Filter Manager, Nested Manager, CopyValueTo, Convert Inventor, Numerate, Renamer (materials), Place Pipes, Review Fabrication, Sections Visibility, Export SAT files, CEM Rules, CEM Swap… Call it without 'tool' to list the buttons (label, add-in, enabled). The tool opens when this call returns; most Cemengal windows are modal, so further MCP calls time out until the user closes it (CEM Swap is modeless). Select the elements first when the tool works on the selection. It never presses CEM_RevitMCP (that would cut this connection).",
       "inputSchema": {
         "type": "object",
         "properties": {

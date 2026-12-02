@@ -1,10 +1,10 @@
 using Autodesk.Revit.UI;
 using Newtonsoft.Json.Linq;
 using RevitMCPSDK.API.Base;
-using CEM_IAModeler_CommandSet.Models.Architecture;
-using CEM_IAModeler_CommandSet.Services.Core;
+using CEM_RevitMCP_CommandSet.Models.Architecture;
+using CEM_RevitMCP_CommandSet.Services.Core;
 
-namespace CEM_IAModeler_CommandSet.Commands.Core
+namespace CEM_RevitMCP_CommandSet.Commands.Core
 {
     /// <summary>
     /// Command to create and place rooms in Revit

@@ -2,7 +2,7 @@
 
 The single source of truth for this repository: how the Revit MCP tool set is structured, how to add
 tools, what exists today, and what is deliberately deferred. (User-facing install lives in `README.md`;
-the AI-behaviour guide is the `cem-aimodeler` skill, `CEM_RevitMCP box: skills/cem-aimodeler/SKILL.md` on the CEM platform.)
+the AI-behaviour guide is the `cem-revitmcp` skill, `CEM_RevitMCP box: skills/cem-revitmcp/SKILL.md` on the CEM platform.)
 
 Goal: grow this command set into a tool surface broad and generic enough that Claude can act as a
 **senior Revit modeler** — strong on Architecture, MEP, Families, Structure, Coordination and Parameters,
@@ -165,7 +165,7 @@ them); a `RevitTool` in the domain module's `TOOLS`.
 1. `dotnet build commandset\RevitMCPCommandSet.csproj -c "Debug R24" -p:Platform=x64` (`-p:DeployRevitAddin=false` to compile without deploying).
 2. Add `command.json` entries; add a `RevitTool` in `server/cem_revit_mcp/tools/<domain>.py`; run the tests (`cd server; .venv\Scripts\python.exe -m pytest -q`).
 3. Rebuild CEM_RibbonUI **with Revit closed** (it stages `Commands\` + `commandRegistry.json` next to the plugin and deploys). A locked-DLL `MSB3231` here = the deploy step, not a code error.
-4. In Revit click **CEM_AIModeler** to start the server; point the MCP client at `server\.venv\Scripts\python.exe -m cem_revit_mcp`.
+4. In Revit click **CEM_RevitMCP** to start the server; point the MCP client at `server\.venv\Scripts\python.exe -m cem_revit_mcp`.
 5. Smoke-test from Claude; read the `AIResult.Message`.
 
 ---
@@ -257,15 +257,17 @@ warrants it (LLM tool-selection degrades with very large undifferentiated lists)
 **Prereqs:** Revit 2024 + a scratch **project** (and optionally an **.rfa**); the server's venv installed
 (`cd server; python -m venv .venv; .venv\Scripts\python.exe -m pip install -e ".[dev]"`).
 
-**Point the MCP client at the local server** (this repo's `.mcp.json` already does):
-```json
-{ "mcpServers": { "cem-revitmcp-local": {
-  "command": "<checkout>\\server\\.venv\\Scripts\\python.exe",
-  "args": ["-m", "cem_revit_mcp"] } } }
-```
-(Claude Code CLI: `claude mcp add cem-revitmcp-local -- "<checkout>\server\.venv\Scripts\python.exe" -m cem_revit_mcp`.)
+**Point the MCP client at the server** (this repo's `.mcp.json` already does, CEMENGAL/CEM_Workspace#21):
+- `cem-revitmcp-default`: `python -m cem_revit_mcp` over stdio with the token the RevitAuth-gated button writes; the
+  26 read-only tools only, so step A.
+- `cem-revitmcp-local`: the stdio bridge to the service on this machine (`http://localhost:7445/revit/mcp`), with the
+  session of the add-in's login checked by a local CEM_API; your role's tools, so steps B and C need an Editor or Admin.
+  Start a local CEM_API and `python -m cem_revit_mcp --transport service` first.
+- `cem-revitmcp`: the same bridge to NES (`https://cemengal.app/revit/mcp`).
 
-**Start Revit side:** open a project → Cemengal ribbon → **CEM_AIModeler** (says "Open Server" → listens on :8080
+(Claude Code CLI, read-only default: `claude mcp add cem-revitmcp-default -- "<checkout>\server\.venv\Scripts\python.exe" -m cem_revit_mcp`.)
+
+**Start Revit side:** open a project → Cemengal ribbon → **CEM_RevitMCP** (says "Open Server" → listens on :8080
 and loads the background commands). Leave the project active.
 
 **Run, in order** (read-only first):

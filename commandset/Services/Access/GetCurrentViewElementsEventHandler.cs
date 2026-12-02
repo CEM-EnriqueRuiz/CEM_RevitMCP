@@ -1,8 +1,8 @@
 using Autodesk.Revit.UI;
-using CEM_IAModeler_CommandSet.Models.Common;
+using CEM_RevitMCP_CommandSet.Models.Common;
 using RevitMCPSDK.API.Interfaces;
 
-namespace CEM_IAModeler_CommandSet.Services.Access
+namespace CEM_RevitMCP_CommandSet.Services.Access
 {
     public class GetCurrentViewElementsEventHandler : IExternalEventHandler, IWaitableExternalEventHandler
     {

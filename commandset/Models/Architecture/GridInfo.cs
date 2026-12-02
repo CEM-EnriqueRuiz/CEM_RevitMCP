@@ -1,6 +1,6 @@
 using Newtonsoft.Json;
 
-namespace CEM_IAModeler_CommandSet.Models.Architecture;
+namespace CEM_RevitMCP_CommandSet.Models.Architecture;
 
 public class GridInfo
 {

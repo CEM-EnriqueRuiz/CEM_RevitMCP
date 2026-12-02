@@ -1,6 +1,6 @@
 using Autodesk.Revit.DB;
 
-namespace CEM_IAModeler_CommandSet.Utils
+namespace CEM_RevitMCP_CommandSet.Utils
 {
     /// <summary>
     /// Extension methods for ElementId to handle API differences between Revit versions.

@@ -1,7 +1,7 @@
 using Newtonsoft.Json;
-using CEM_IAModeler_CommandSet.Models.Common;
+using CEM_RevitMCP_CommandSet.Models.Common;
 
-namespace CEM_IAModeler_CommandSet.Models.Views;
+namespace CEM_RevitMCP_CommandSet.Models.Views;
 
 /// <summary>
 ///     Generic view creation request. One tool, many view kinds.

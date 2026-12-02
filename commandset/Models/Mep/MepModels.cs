@@ -1,7 +1,7 @@
 using Newtonsoft.Json;
-using CEM_IAModeler_CommandSet.Models.Common;
+using CEM_RevitMCP_CommandSet.Models.Common;
 
-namespace CEM_IAModeler_CommandSet.Models.Mep;
+namespace CEM_RevitMCP_CommandSet.Models.Mep;
 
 /// <summary>
 ///     One straight MEP run (duct / pipe / conduit / cable tray). Endpoints in mm.

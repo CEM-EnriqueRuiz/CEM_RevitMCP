@@ -1,11 +1,11 @@
 ﻿using Newtonsoft.Json.Linq;
-using CEM_IAModeler.Utils;
+using CEM_RevitMCP.Utils;
 using RevitMCPSDK.API.Interfaces;
 using RevitMCPSDK.API.Models.JsonRPC;
 using RevitMCPSDK.Exceptions;
 using System;
 
-namespace CEM_IAModeler.Core
+namespace CEM_RevitMCP.Core
 {
     public class CommandExecutor
     {

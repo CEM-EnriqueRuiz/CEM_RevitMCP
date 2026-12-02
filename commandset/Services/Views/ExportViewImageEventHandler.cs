@@ -2,12 +2,12 @@ using System.IO;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
 using CEM_CSharpExtended.IO;
-using CEM_IAModeler_CommandSet.Models.Common;
-using CEM_IAModeler_CommandSet.Models.Views;
-using CEM_IAModeler_CommandSet.Utils;
+using CEM_RevitMCP_CommandSet.Models.Common;
+using CEM_RevitMCP_CommandSet.Models.Views;
+using CEM_RevitMCP_CommandSet.Utils;
 using RevitMCPSDK.API.Interfaces;
 
-namespace CEM_IAModeler_CommandSet.Services.Views
+namespace CEM_RevitMCP_CommandSet.Services.Views
 {
     // ─────────────────────────────────────────────────────────────────────────
     //  export_view_image — one view of the active document (family or project) to a PNG. Read-only: the detail level

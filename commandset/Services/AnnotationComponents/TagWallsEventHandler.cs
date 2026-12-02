@@ -1,7 +1,7 @@
 using Autodesk.Revit.UI;
 using RevitMCPSDK.API.Interfaces;
 
-namespace CEM_IAModeler_CommandSet.Services.AnnotationComponents
+namespace CEM_RevitMCP_CommandSet.Services.AnnotationComponents
 {
     public class TagWallsEventHandler : IExternalEventHandler, IWaitableExternalEventHandler
     {

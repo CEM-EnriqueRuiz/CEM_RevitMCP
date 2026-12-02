@@ -10,6 +10,7 @@ from .base import Arg, ArgOr, Params, RevitTool
 TOOLS = [
     RevitTool(
         name='family_add_parameter',
+        role='editor',
         description='Add a parameter to the family currently open in the Family Editor (an .rfa). Fails clearly if the active document is a project, not a family. Optional formula. Works across Revit versions.',
         failure='family_add_parameter failed',
         params=Params(spread=False, name=Arg(), dataType=Arg(), group=Arg(), isInstance=Arg(), formula=ArgOr('')),
@@ -49,6 +50,7 @@ TOOLS = [
     ),
     RevitTool(
         name='family_add_reference_plane',
+        role='editor',
         description='FAMILY EDITOR ONLY (fails clearly in a project): add a named reference plane defined by bubbleEnd, freeEnd and a cutVectorPoint (all mm). Reference planes are the dimensioning/constraint backbone for parametric families.',
         failure='family_add_reference_plane failed',
         params=Params(name=ArgOr('')),
@@ -119,6 +121,7 @@ TOOLS = [
     ),
     RevitTool(
         name='family_add_type',
+        role='editor',
         description='Add a new type to the family currently open in the Family Editor (an .rfa). Fails clearly if the active document is a project, not a family.',
         failure='family_add_type failed',
         input_schema={
@@ -136,6 +139,7 @@ TOOLS = [
     ),
     RevitTool(
         name='family_associate_parameter',
+        role='editor',
         description="FAMILY EDITOR ONLY (fails clearly in a project): make a family parametric by associating an element's instance parameter to a family parameter. Create the family parameter first with family_add_parameter. This is what lets a family type drive its geometry/dimensions.",
         failure='family_associate_parameter failed',
         input_schema={
@@ -161,6 +165,7 @@ TOOLS = [
     ),
     RevitTool(
         name='family_create_extrusion',
+        role='editor',
         description='FAMILY EDITOR ONLY (open one with family_open_session first): create a solid or void extrusion in the active family, extruded by height (mm). Profile may have multiple loops (first = outer boundary, the rest = holes) built from straight lines and/or arcs; the sketch plane can be XY/XZ/YZ or an arbitrary {normal,origin} (use planeDef for sloped panels); an optional material (name or id) is assigned to the form. The backbone of modeling loadable family geometry.',
         failure='family_create_extrusion failed',
         params=Params(spread=False, loops=ArgOr([]), profile=ArgOr([]), height=Arg(), plane=ArgOr('XY'), planeDef=ArgOr(None), isSolid=Arg(), material=ArgOr('')),
@@ -319,6 +324,7 @@ TOOLS = [
     ),
     RevitTool(
         name='family_create_revolution',
+        role='editor',
         description='FAMILY EDITOR ONLY (fails clearly in a project): create a solid or void revolution from a closed profile (mm) revolved about an axis (axisStart→axisEnd, mm, on the sketch plane) through start/end angles (degrees, default 0..360).',
         failure='family_create_revolution failed',
         input_schema={
@@ -409,6 +415,7 @@ TOOLS = [
     ),
     RevitTool(
         name='family_create_type',
+        role='editor',
         description='Duplicate a loaded family type to a new named type and apply parameter overrides. Project context (works on loaded families, not the family editor). Length/angle values are mm/deg.',
         failure='family_create_type failed',
         params=Params(spread=False, sourceTypeName=Arg(), newTypeName=Arg(), parameters=ArgOr([])),
@@ -450,6 +457,7 @@ TOOLS = [
     ),
     RevitTool(
         name='family_get_types',
+        role='lector',
         description="List loaded family types (FamilySymbols) with their family name, type name, category and id. Optionally filter by BuiltInCategory and/or family-name substring, and include each type's parameter names. Read-only — use it to discover what to place.",
         failure='family_get_types failed',
         params=Params(spread=False, category=ArgOr(''), familyName=ArgOr(''), includeParameters=Arg()),
@@ -476,6 +484,7 @@ TOOLS = [
     ),
     RevitTool(
         name='family_load',
+        role='editor',
         description='Load a family (.rfa) from an absolute file path into the current project, overwriting an existing family (and its parameter values) by default. Returns the family id followed by its type ids.',
         failure='family_load failed',
         input_schema={
@@ -498,6 +507,7 @@ TOOLS = [
     ),
     RevitTool(
         name='family_open_session',
+        role='editor',
         description="Open a family for editing — the entry point for authoring family geometry. Give familyName to EditFamily a family loaded in a project (the host defaults to the active document if it is a project, else the open project, else the active document; the result's hostTitle names it) (or, with hostDocument, in another open document such as a container family, for a nested family), or familyPath to open a standalone .rfa from disk; omit both to use the already-active family document. The family becomes Revit's active document, which family_create_extrusion and the other family editor tools act on. Revit can only activate a document that has a file, so a family opened by familyName (it has none) is first saved to a local temp copy, in a new folder, %TEMP%\\Cemengal\\RevitMCP\\Families\\<name>_<stamp>\\<name>.rfa (never overwritten), and activated there; the result's warnings name the copy. Finish with family_save_session.",
         failure='family_open_session failed',
         params=Params(spread=False, familyName=ArgOr(''), familyPath=ArgOr(''), hostDocument=ArgOr('')),
@@ -523,6 +533,7 @@ TOOLS = [
     ),
     RevitTool(
         name='family_place_instance',
+        role='editor',
         description='Place instances of a loaded family type (resolved by name) at one or more points (mm). Level-based by default, or hosted when hostId is given. Optional Z rotation (degrees) and structural type.',
         failure='family_place_instance failed',
         params=Params(spread=False, typeName=Arg(), points=Arg(), level=ArgOr(''), hostId=Arg(), rotation=Arg(), structuralType=Arg()),
@@ -583,6 +594,7 @@ TOOLS = [
     ),
     RevitTool(
         name='family_save_session',
+        role='editor',
         description="Finish a family-edit session: save the open family (Save in place on the user's own path; SaveAs to a local temp .rfa, %TEMP%\\Cemengal\\RevitMCP\\Families, if it has no path or its file is on ACC, which is never written from here), optionally load it back into the project overwriting the existing one, and optionally close it. Pair with family_open_session.",
         failure='family_save_session failed',
         params=Params(spread=False, familyTitle=ArgOr(''), save=ArgOr(True), loadIntoProject=ArgOr(False), close=ArgOr(False)),
@@ -612,6 +624,7 @@ TOOLS = [
     ),
     RevitTool(
         name='family_set_formula',
+        role='editor',
         description='Set or clear a formula on a parameter of the family open in the Family Editor (an .rfa). Pass an empty formula to clear it. Fails clearly if the active document is a project, not a family.',
         failure='family_set_formula failed',
         params=Params(spread=False, parameterName=Arg(), formula=ArgOr('')),

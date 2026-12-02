@@ -1,6 +1,6 @@
 using Newtonsoft.Json;
 
-namespace CEM_IAModeler_CommandSet.Models.Views;
+namespace CEM_RevitMCP_CommandSet.Models.Views;
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  export_view_image  (Document.ExportImage of one view; read-only: the detail level is rolled back)

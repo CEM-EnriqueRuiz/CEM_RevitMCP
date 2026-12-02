@@ -1,13 +1,13 @@
 # cem-revit-mcp
 
-Cemengal's Revit MCP server (`cem-revitmcp`; its `.mcp.json` entry is `cem-revitmcp-local`): a Python package on the official MCP Python SDK that exposes Revit
-operations as MCP tools. It drives Revit through the CEM_IAModeler plugin's socket on `127.0.0.1:8080`, every request
+Cemengal's Revit MCP server (`cem-revitmcp`; its `.mcp.json` entries are below): a Python package on the official MCP Python SDK that exposes Revit
+operations as MCP tools. It drives Revit through the CEM_RevitMCP plugin's socket on `127.0.0.1:8080`, every request
 authenticated with the token the plugin writes at each start (`%LOCALAPPDATA%\Cemengal\RevitMCP\token`, decision 0022).
 It replaced the TypeScript server of the upstream fork (`mcp-servers-for-revit`) with the same 125 tools: names,
 descriptions and input schemas unchanged.
 
 > [!NOTE]
-> Revit must be open with a model, and **CEM_RevitAI** pressed in the Cemengal ribbon, which starts the plugin's
+> Revit must be open with a model, and **CEM_RevitMCP** pressed in the Cemengal ribbon, which starts the plugin's
 > listener. Run the server as the same Windows user as Revit: under another account the token is unreadable by design.
 
 ## Install
@@ -22,16 +22,33 @@ python -m venv .venv
 
 ## Run
 
-stdio, the default, which every `.mcp.json` uses:
+stdio, the default (read-only since CEMENGAL/CEM_Workspace#21: the 26 lector tools):
 
 ```powershell
 server\.venv\Scripts\python.exe -m cem_revit_mcp      # or server\.venv\Scripts\cem-revit-mcp.exe
 ```
 
-In this repo's `.mcp.json`:
+In this repo's `.mcp.json`, three entries:
+
+| Entry | What it is | Tools |
+| ---- | ---- | ---- |
+| `cem-revitmcp-default` | `python -m cem_revit_mcp` over stdio, straight to the add-in's socket on `127.0.0.1:8080` with the token the RevitAuth-gated **CEM_RevitMCP** button writes | the 26 read-only tools only |
+| `cem-revitmcp-local` | the stdio bridge (`--transport bridge`) to the RevitMCP service on this machine, `http://localhost:7445/revit/mcp`, with the CEM session the add-in's login wrote; that service asks a local CEM_API who you are | your CEM role's tools |
+| `cem-revitmcp` | the same bridge to the NES service, `https://cemengal.app/revit/mcp` | your CEM role's tools |
 
 ```json
-"cem-revitmcp-local": { "type": "stdio", "command": "${CEM_REVITMCP_PYTHON:-server\\.venv\\Scripts\\python.exe}", "args": ["-m", "cem_revit_mcp"] }
+"cem-revitmcp-default": { "type": "stdio", "command": "${CEM_REVITMCP_PYTHON:-server\\.venv\\Scripts\\python.exe}", "args": ["-m", "cem_revit_mcp"] },
+"cem-revitmcp-local": { "type": "stdio", "command": "${CEM_REVITMCP_PYTHON:-server\\.venv\\Scripts\\python.exe}", "args": ["-m", "cem_revit_mcp", "--transport", "bridge"], "env": { "CEM_REVITMCP_HUB_URL": "http://localhost:7445/revit/mcp" } },
+"cem-revitmcp": { "type": "stdio", "command": "${CEM_REVITMCP_PYTHON:-server\\.venv\\Scripts\\python.exe}", "args": ["-m", "cem_revit_mcp", "--transport", "bridge"] }
+```
+
+The bridge reads the session the add-in's login wrote (`%LOCALAPPDATA%\Cemengal\RevitMCP\session-token`) on each
+request. `CEM_REVITMCP_HUB_URL` may be https for any host, or plain http on localhost or 127.0.0.1 only; on plain http
+the session goes only when every listener on that port belongs to your Windows user (`loopback_owner.py`), and
+otherwise nothing is sent and the client reads why. The service on this machine:
+
+```powershell
+server\.venv\Scripts\python.exe -m cem_revit_mcp --transport service    # 127.0.0.1:7445, asks the local CEM_API who each caller is
 ```
 
 `CEM_REVITMCP_PYTHON` overrides the Python to run: the `python.exe` of any venv where `cem_revit_mcp` is installed. The
@@ -69,6 +86,10 @@ Build plugin Debug R24 first, or `tests/plugin/test_runtime.py` skips (see `CEM_
 | `cem_revit_mcp/tools/` | one module per domain (`core`, `arch`, `mep`, `struct`, `family`, `viz`, `coord`, `parent`, `cem`), `base.py` the shared `RevitTool` |
 | `cem_revit_mcp/http_transport.py` | the loopback Streamable HTTP transport and its bearer guard |
 | `cem_revit_mcp/http_token.py` | the HTTP bearer token file, the server's only file write |
+| `cem_revit_mcp/service.py` | the RevitMCP service (`--transport service`): each caller's CEM role decides its tools, each call goes to the caller's own Revit |
+| `cem_revit_mcp/cem_api_identity.py` | who a CEM session is, from CEM_API's `/auth/me` on loopback: the service's only CEM_API caller |
+| `cem_revit_mcp/hub_bridge.py` | the stdio bridge (`--transport bridge`) every client runs for the service |
+| `cem_revit_mcp/loopback_owner.py` | whether every listener on a port belongs to this Windows user (SEC-4) |
 | `cem_revit_mcp/cli.py` | the command line (`python -m cem_revit_mcp`, `cem-revit-mcp`) |
 | `tests/` | pytest; `fixtures/ts-tools-list.json` and `ts-tool-calls.json` are the TS server's captured behaviour |
 

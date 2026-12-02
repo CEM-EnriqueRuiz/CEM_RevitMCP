@@ -1,6 +1,6 @@
 using Newtonsoft.Json;
 
-namespace CEM_IAModeler_CommandSet.Models.Common;
+namespace CEM_RevitMCP_CommandSet.Models.Common;
 
 /// <summary>
 ///     Generic information for creating a global parameter, setting its value

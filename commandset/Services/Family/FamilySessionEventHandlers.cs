@@ -2,13 +2,13 @@ using Autodesk.Revit.ApplicationServices;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
 using CEM_CSharpExtended.IO;
-using CEM_IAModeler_CommandSet.Models.Common;
-using CEM_IAModeler_CommandSet.Models.Family;
-using CEM_IAModeler_CommandSet.Utils;
+using CEM_RevitMCP_CommandSet.Models.Common;
+using CEM_RevitMCP_CommandSet.Models.Family;
+using CEM_RevitMCP_CommandSet.Utils;
 using RevitMCPSDK.API.Interfaces;
 using DBFamily = Autodesk.Revit.DB.Family;
 
-namespace CEM_IAModeler_CommandSet.Services.Family
+namespace CEM_RevitMCP_CommandSet.Services.Family
 {
     internal static class FamilySessionHelpers
     {

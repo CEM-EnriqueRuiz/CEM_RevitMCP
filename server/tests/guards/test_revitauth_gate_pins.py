@@ -1,15 +1,20 @@
-"""Pins the Revit MCP's only gate (decision 0014, root 0051, CEMENGAL/CEM_Workspace#11): RevitAuth, and no login.
+"""Pins the Revit MCP's gates (decision 0014, root 0051 and 0052, CEMENGAL/CEM_Workspace#11 and #21).
 
-A person reaches Revit through this MCP only after the CEM_AIModeler ribbon command passes CEM_RevitAuth's licence
-check; the listener and its token (0022) exist only after it. The Python server has no login of its own and never calls
-CEM_API. The C# runs only inside Revit (exempt, 0016), and the C# test project needs a live, licensed Revit, so these
-pins read the source:
+A person reaches Revit through this MCP only after the CEM_RevitMCP ribbon command passes CEM_RevitAuth's licence
+check; the listener and its token (0022) exist only after it. Since #21 the NES service also asks CEM_API who each caller
+is, so the Python side is pinned to one way of doing that. The C# runs only inside Revit (exempt, 0016), and the C# test
+project needs a live, licensed Revit, so these pins read the source:
 1. MCPServiceConnection derives from AuthenticatedExternalCommand, whose sealed Execute runs EnsureAuthorized first,
-   and it starts the listener only from ExecuteAuthorized;
+   and it starts the listener (and the service link) only from ExecuteAuthorized;
 2. the token is issued once, in SocketService.Start after the bind, and nothing else starts the service: not the
    add-in's start-up, not the command set, not CEM_RibbonUI;
-3. the Python server imports no HTTP or MCP client, names no CEM_API host, route or token, and opens one kind of
-   socket: connection.py's, to 127.0.0.1.
+3. the Python server's HTTP clients and every CEM_API name (its routes, hosts and tokens) are in cem_api_identity.py
+   only, which reaches CEM_API over https on loopback only; its one other outbound socket is connection.py's, to
+   127.0.0.1; no proxy header (cf-*, X-Forwarded-*) is named anywhere. The one exception is the stdio bridge
+   (hub_bridge.py, QA-1), which reaches the RevitMCP service only: its one URL is the service's, its client is the MCP
+   SDK's streamable HTTP one, and it sends no request of its own;
+4. a tool's role defaults to admin; the service routes a call by the caller's CEM_API user id only; it binds 127.0.0.1
+   only, with uvicorn's proxy headers off.
 Each check is a function over text; the tests at the end prove each one catches a violation on a synthetic snippet.
 """
 
@@ -30,6 +35,12 @@ REVITAPI = REPO.parents[1] / "CEM_RevitAPI"
 BASE = REVITAPI / "CEM_RevitAuth" / "AuthenticatedExternalCommand.cs"
 PACKAGE = REPO / "server" / "cem_revit_mcp"
 CONNECTION = "connection.py"
+IDENTITY = "cem_api_identity.py"
+SERVICE = "service.py"
+BASE_PY = "tools/base.py"
+HTTP = "http_transport.py"
+BRIDGE = "hub_bridge.py"
+BRIDGE_URL = "https://cemengal.app/revit/mcp"
 
 
 class Gate:
@@ -86,7 +97,7 @@ class Gate:
             return wrong
         code = S.code(sources[SOCKET])
         start = re.search(r"public\s+void\s+Start\s*\(\s*\)\s*\{", code)
-        stop = re.search(r"public\s+void\s+Stop\s*\(\s*\)", code)
+        stop = re.search(r"public\s+(?:override\s+)?void\s+Stop\s*\(\s*\)", code)
         issue = sites[0][1]
         if not start or not stop or not start.end() < issue < stop.start():
             wrong.append("McpAuthToken.Issue is not inside SocketService.Start")
@@ -118,24 +129,32 @@ class Gate:
         return sorted(p for p, t in sources.items() if re.search(r"\b(?:SocketService|McpAuthToken)\b", S.code(t)))
 
     CLIENTS = ("httpx", "requests", "urllib.request", "urllib3", "http.client", "aiohttp", "websockets", "mcp.client")
-    CEM_API = re.compile(r"CEM_API|cmglot\.com|cemmcp_|cemat_|X-Cem-Machine|/oauth|/api/", re.I)
-    URL_HOSTS = {"json-schema.org", "127.0.0.1", ""}
+    CEM_API = re.compile(r"CEM_API|cemengal\.app|cmglot\.com|tail774a7a|cemmcp_|cemat_|X-Cem-Machine|/oauth|/api/|/auth/", re.I)
+    PROXY = re.compile(r"^(?:cf-|x-forwarded|forwarded$|x-real-ip)", re.I)
+    URL_HOSTS = {"json-schema.org", "127.0.0.1", "localhost", ""}
     CONNECTS = {"open_connection", "create_connection", "connect", "connect_ex", "urlopen"}
+    BRIDGE_CLIENTS = {"httpx", "mcp.client.streamable_http", "mcp.client.streamable_http.streamable_http_client"}
+    REQUESTS = {"get", "post", "put", "patch", "delete", "request", "stream", "send", "head", "options"}
+
+    @staticmethod
+    def _docstrings(tree: ast.AST) -> set[int]:
+        return {
+            id(node.body[0].value)
+            for node in ast.walk(tree)
+            if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.body
+            and isinstance(node.body[0], ast.Expr)
+            and isinstance(node.body[0].value, ast.Constant)
+        }
 
     @classmethod
     def python(cls, sources: dict[str, str]) -> list[str]:
-        """sources: file name -> Python text of server/cem_revit_mcp. No CEM_API call, one socket client."""
+        """sources: file name -> Python text of server/cem_revit_mcp. CEM_API only through cem_api_identity.py, on
+        loopback; one socket client; no proxy header."""
         wrong = []
         for name, text in sources.items():
             tree = ast.parse(text)
-            docstrings = {
-                id(node.body[0].value)
-                for node in ast.walk(tree)
-                if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
-                and node.body
-                and isinstance(node.body[0], ast.Expr)
-                and isinstance(node.body[0].value, ast.Constant)
-            }
+            docstrings = cls._docstrings(tree)
             for node in ast.walk(tree):
                 modules = []
                 if isinstance(node, ast.Import):
@@ -143,12 +162,19 @@ class Gate:
                 elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
                     modules = [node.module] + [f"{node.module}.{a.name}" for a in node.names]
                 for module in modules:
-                    if any(module == c or module.startswith(c + ".") for c in cls.CLIENTS):
+                    allowed = name == IDENTITY or name == BRIDGE and module in cls.BRIDGE_CLIENTS
+                    if any(module == c or module.startswith(c + ".") for c in cls.CLIENTS) and not allowed:
                         wrong.append(f"{name} imports the client {module}")
                 if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings:
-                    if cls.CEM_API.search(node.value):
+                    if name == BRIDGE and node.value == BRIDGE_URL:
+                        continue  # the service's own address, the bridge's only one
+                    if name == BRIDGE and "://" in node.value:
+                        wrong.append(f"{name} holds a URL other than the service's: {node.value[:60]!r}")
+                    if cls.CEM_API.search(node.value) and name != IDENTITY:
                         wrong.append(f"{name} names CEM_API: {node.value[:60]!r}")
-                    for host in re.findall(r"https?://([^/:'\"{}\s]*)", node.value):
+                    if cls.PROXY.search(node.value.strip()):
+                        wrong.append(f"{name} reads a proxy header: {node.value[:60]!r}")
+                    for host in re.findall(r"(?:https?|wss?)://([^/:'\"{}\s]*)", node.value):
                         if host not in cls.URL_HOSTS:
                             wrong.append(f"{name} holds a URL to {host}")
                 if isinstance(node, ast.Call):
@@ -156,9 +182,81 @@ class Gate:
                     called = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
                     if called in cls.CONNECTS and name != CONNECTION:
                         wrong.append(f"{name} opens an outbound connection ({called})")
+                    on_env = isinstance(func, ast.Attribute) and getattr(func.value, "id", "") == "env"
+                    if name == BRIDGE and called in cls.REQUESTS and not on_env:
+                        wrong.append(f"{name} sends a request of its own ({called})")
         connection = sources.get(CONNECTION, "")
         if not re.search(r'^REVIT_HOST\s*=\s*"127\.0\.0\.1"\s*$', connection, re.M):
             wrong.append("connection.py does not pin 127.0.0.1")
+        bridge = sources.get(BRIDGE)
+        if bridge is not None and not re.search(r"streamable_http_client\(self\.url, http_client=http\)", bridge):
+            wrong.append("hub_bridge.py reaches something other than its service address")
+        identity = sources.get(IDENTITY, "")
+        if not re.search(r'^\s*LOOPBACK\s*=\s*\("localhost",\s*"127\.0\.0\.1"\)\s*$', identity, re.M):
+            wrong.append("cem_api_identity.py does not pin loopback")
+        if not re.search(r"self\.base_url\s*=\s*self\.require_loopback\(", identity):
+            wrong.append("cem_api_identity.py does not check that its address is loopback")
+        if not re.search(r'parts\.scheme\s*!=\s*"https"\s+or\s+parts\.hostname\s+not\s+in\s+cls\.LOOPBACK', identity):
+            wrong.append("cem_api_identity.py accepts an address that is not https on loopback")
+        return wrong
+
+    @staticmethod
+    def role_default(text: str) -> list[str]:
+        """tools/base.py: RevitTool's role defaults to admin, and an unknown role is refused."""
+        tree = ast.parse(text)
+        init = next(
+            (
+                f
+                for c in ast.walk(tree)
+                if isinstance(c, ast.ClassDef) and c.name == "RevitTool"
+                for f in c.body
+                if isinstance(f, ast.FunctionDef) and f.name == "__init__"
+            ),
+            None,
+        )
+        if init is None:
+            return ["RevitTool.__init__ is gone"]
+        names = [a.arg for a in init.args.args]
+        defaults = dict(zip(names[len(names) - len(init.args.defaults):], init.args.defaults))
+        role = defaults.get("role")
+        wrong = []
+        if not (isinstance(role, ast.Constant) and role.value == "admin"):
+            wrong.append("RevitTool's role does not default to admin")
+        if not re.search(r"if\s+role\s+not\s+in\s+Role\.NAMES:\s*\n\s*raise\s+ValueError", text):
+            wrong.append("RevitTool accepts an unknown role")
+        return wrong
+
+    @staticmethod
+    def same_user(text: str) -> list[str]:
+        """service.py: a call goes to the registry entry of the caller's CEM_API user id, and nothing else picks a Revit."""
+        code = S.python_code(text)
+        wrong = []
+        if re.findall(r"registry\.get\(([^)]*)\)", code) != ["user.id"]:
+            wrong.append("the service picks a Revit by something other than the caller's user id")
+        if not re.search(r"self\._revits\[relay\.user_id\]\s*=\s*relay", code):
+            wrong.append("a Revit is not registered under its own user id")
+        if not re.search(r"still\s+is\s+None\s+or\s+still\.id\s*!=\s*user\.id", code):
+            wrong.append("the attached Revit's session is not checked against the caller before a call")
+        if re.search(r"request\.client|scope\[.client.\]|\.headers\.get\((?!\"authorization\")", code):
+            wrong.append("the service reads the client address or a header other than Authorization")
+        return wrong
+
+    @staticmethod
+    def service_loopback(service: str, http: str) -> list[str]:
+        """The service is a LoopbackListener (127.0.0.1, exclusive bind), checks its host and runs with proxy headers off."""
+        code = S.python_code(service)
+        wrong = []
+        if not re.search(r"class\s+RevitMcpService\(LoopbackListener\)", code):
+            wrong.append("RevitMcpService is not a LoopbackListener")
+        if not re.search(r'^\s*HOST\s*=\s*"127\.0\.0\.1"\s*$', S.python_code(http), re.M):
+            wrong.append("LoopbackListener.HOST is not 127.0.0.1")
+        if not re.search(r"class RevitMcpService[\s\S]*?def __init__\([^)]*\):\s*\n\s*self\.check_host\(host\)", code):
+            wrong.append("RevitMcpService does not check its host first")
+        server = code.split("def uvicorn_server", 1)[-1]
+        if not re.search(r"host=self\.HOST", server) or re.search(r"\bhost=(?!self\.HOST)", server):
+            wrong.append("the service's uvicorn binds a host other than 127.0.0.1")
+        if not re.search(r"proxy_headers=False", server):
+            wrong.append("uvicorn trusts proxy headers")
         return wrong
 
 
@@ -193,7 +291,7 @@ def test_the_base_command_seals_execute_and_returns_before_executeauthorized_wit
 
 
 def test_the_plugin_references_cem_revitauth():
-    assert re.search(r'<ProjectReference Include="[^"]*CEM_RevitAuth\\CEM_RevitAuth\.csproj"', S.read("plugin/CEM_IAModeler.csproj"))
+    assert re.search(r'<ProjectReference Include="[^"]*CEM_RevitAuth\\CEM_RevitAuth\.csproj"', S.read("plugin/CEM_RevitMCP.csproj"))
 
 
 # 2. the token exists only on that path
@@ -217,13 +315,29 @@ def test_cem_revitapi_reaches_the_service_only_through_the_gated_command():
     assert any(re.search(r"AddPushButton<MCPServiceConnection>", S.code(t)) for t in sources.values())
 
 
-# 3. the Python server never calls CEM_API
+# 3. CEM_API only through cem_api_identity.py, on loopback
 
 
-def test_the_python_server_never_calls_cem_api_and_connects_only_to_revit_on_loopback():
+def test_the_python_server_calls_cem_api_only_through_cem_api_identity_on_loopback():
     sources = python_sources()
-    assert CONNECTION in sources
+    assert {CONNECTION, IDENTITY, SERVICE, BRIDGE} <= sources.keys()
     assert Gate.python(sources) == []
+
+
+# 4. roles closed by default, same-user routing, loopback only
+
+
+def test_a_tools_role_defaults_to_admin():
+    assert Gate.role_default(python_sources()[BASE_PY]) == []
+
+
+def test_the_service_sends_a_call_only_to_the_callers_own_revit():
+    assert Gate.same_user(python_sources()[SERVICE]) == []
+
+
+def test_the_service_binds_loopback_only():
+    sources = python_sources()
+    assert Gate.service_loopback(sources[SERVICE], sources[HTTP]) == []
 
 
 # Each check catches a violation (no repo file is changed: the snippets are synthetic)
@@ -272,11 +386,71 @@ GOOD_APPLICATION = "public Result OnShutdown(UIControlledApplication a) { Socket
 
 GOOD_PLUGIN = {SOCKET: GOOD_SOCKET, COMMAND: GOOD_COMMAND, APPLICATION: GOOD_APPLICATION, TOKEN: ""}
 
+GOOD_IDENTITY = (
+    "import httpx\n"
+    "class CemApiIdentity:\n"
+    '    LOOPBACK = ("localhost", "127.0.0.1")\n'
+    "    DEFAULT_URL = 'https://localhost:7443'\n"
+    "    def __init__(self, base_url):\n"
+    "        self.base_url = self.require_loopback(base_url)\n"
+    "    @classmethod\n"
+    "    def require_loopback(cls, base_url):\n"
+    '        if parts.scheme != "https" or parts.hostname not in cls.LOOPBACK:\n'
+    "            raise ValueError\n"
+    "    async def login(self):\n"
+    '        await self._client.request("POST", "/auth/token")\n'
+)
+
+GOOD_BRIDGE = (
+    "import httpx\n"
+    "from mcp.client.streamable_http import streamable_http_client\n"
+    "class HubBridge:\n"
+    "    DEFAULT_URL = 'https://cemengal.app/revit/mcp'\n"
+    "    def hub_url(cls, env):\n"
+    "        return env.get('CEM_REVITMCP_HUB_URL') or cls.DEFAULT_URL\n"
+    "    async def _forward(self):\n"
+    "        async with httpx.AsyncClient() as http:\n"
+    "            async with streamable_http_client(self.url, http_client=http) as s:\n"
+    "                pass\n"
+)
+
 GOOD_PYTHON = {
     CONNECTION: 'REVIT_HOST = "127.0.0.1"\nasync def call():\n    await asyncio.open_connection(REVIT_HOST, 8080)\n',
+    IDENTITY: GOOD_IDENTITY,
     "tools/core.py": "SCHEMA = {'$schema': 'http://json-schema.org/draft-07/schema#'}\n",
     "http_transport.py": 'def banner(self):\n    return f"on http://{self.HOST}:{self.port}"\n',
+    BRIDGE: GOOD_BRIDGE,
 }
+
+GOOD_BASE_PY = """
+class RevitTool:
+    def __init__(self, name, description, input_schema, failure, params=None, role="admin"):
+        if role not in Role.NAMES:
+            raise ValueError(role)
+"""
+
+GOOD_SERVICE = """
+class RevitRegistry:
+    def attach(self, relay):
+        self._revits[relay.user_id] = relay
+class ServiceMcpServer:
+    async def connection_for_call(self, tool):
+        user = self.caller()
+        relay = self.service.registry.get(user.id)
+        still = await self.service.identity.whoami(relay.token)
+        if still is None or still.id != user.id:
+            raise ToolError("expired")
+class RevitMcpService(LoopbackListener):
+    def __init__(self, identity, host=LoopbackListener.HOST, port=7445):
+        self.check_host(host)
+    @staticmethod
+    def bearer(headers):
+        return headers.get("authorization", "")
+    def uvicorn_server(self):
+        return uvicorn.Config(self.app(), host=self.HOST, proxy_headers=False)
+"""
+
+GOOD_HTTP = 'class LoopbackListener:\n    HOST = "127.0.0.1"\n'
 
 
 def test_the_synthetic_good_sources_pass():
@@ -285,6 +459,9 @@ def test_the_synthetic_good_sources_pass():
     assert Gate.issue_sites(GOOD_PLUGIN) == []
     assert Gate.starters(GOOD_PLUGIN) == []
     assert Gate.python(GOOD_PYTHON) == []
+    assert Gate.role_default(GOOD_BASE_PY) == []
+    assert Gate.same_user(GOOD_SERVICE) == []
+    assert Gate.service_loopback(GOOD_SERVICE, GOOD_HTTP) == []
 
 
 @pytest.mark.parametrize(
@@ -354,22 +531,87 @@ def test_the_foreign_check_catches_the_service_reached_from_outside():
     "bad",
     [
         {**GOOD_PYTHON, "server.py": "import httpx\n"},
+        {**GOOD_PYTHON, "service.py": "import httpx\n"},
         {**GOOD_PYTHON, "server.py": "from urllib.request import urlopen\n"},
         {**GOOD_PYTHON, "server.py": "from mcp.client.streamable_http import streamablehttp_client\n"},
         {**GOOD_PYTHON, "server.py": "from mcp import client\n"},
+        {**GOOD_PYTHON, "service.py": "from websockets.sync.client import connect\n"},
         {**GOOD_PYTHON, "server.py": 'URL = "https://cmglot.com/mcp"\n'},
+        {**GOOD_PYTHON, "service.py": 'ROUTE = "/auth/me"\n'},
+        {**GOOD_PYTHON, "cli.py": 'API = "https://nes.tail774a7a.ts.net:7443"\n'},
+        {**GOOD_PYTHON, "service.py": 'WHERE = "CEM_API"\n'},
         {**GOOD_PYTHON, "server.py": 'TOKEN_PREFIX = "cemmcp_"\n'},
         {**GOOD_PYTHON, "server.py": 'LOGIN = f"http://{host}/oauth/requests/{rid}"\n'},
         {**GOOD_PYTHON, "server.py": 'API = "https://example.org/x"\n'},
+        {**GOOD_PYTHON, IDENTITY: GOOD_IDENTITY + "    OTHER = 'https://cemengal.app'\n"},
+        {**GOOD_PYTHON, BRIDGE: GOOD_BRIDGE + "ME = '/auth/me'\n"},
+        {**GOOD_PYTHON, BRIDGE: GOOD_BRIDGE + "API = 'https://localhost:7443'\n"},
+        {**GOOD_PYTHON, BRIDGE: GOOD_BRIDGE + "OTHER = 'https://cemengal.app/api/x'\n"},
+        {**GOOD_PYTHON, BRIDGE: GOOD_BRIDGE + "async def f(http):\n    await http.post(URL)\n"},
+        {**GOOD_PYTHON, BRIDGE: GOOD_BRIDGE + "import urllib.request\n"},
+        {**GOOD_PYTHON, BRIDGE: GOOD_BRIDGE.replace("self.url, http_client", "OTHER, http_client")},
+        {**GOOD_PYTHON, IDENTITY: GOOD_IDENTITY.replace('("localhost", "127.0.0.1")', '("localhost", "127.0.0.1", "nes")')},
+        {**GOOD_PYTHON, IDENTITY: GOOD_IDENTITY.replace("self.require_loopback(base_url)", "base_url")},
+        {**GOOD_PYTHON, IDENTITY: GOOD_IDENTITY.replace('parts.scheme != "https" or ', "")},
+        {**GOOD_PYTHON, "service.py": 'WHO = "cf-access-authenticated-user-email"\n'},
+        {**GOOD_PYTHON, "service.py": 'WHO = "X-Forwarded-For"\n'},
         {**GOOD_PYTHON, "server.py": "async def f():\n    await asyncio.open_connection('10.0.0.1', 443)\n"},
-        {**GOOD_PYTHON, "server.py": "def f(s):\n    s.connect(('10.0.0.1', 443))\n"},
+        {**GOOD_PYTHON, IDENTITY: GOOD_IDENTITY + "def f(s):\n    s.connect(('10.0.0.1', 443))\n"},
         {**GOOD_PYTHON, CONNECTION: GOOD_PYTHON[CONNECTION].replace("127.0.0.1", "0.0.0.0")},
     ],
-    ids=["httpx", "urllib", "mcp-client", "mcp-client-from", "cem-api-host", "mcp-token", "oauth-route",
-         "foreign-url", "open-connection", "socket-connect", "connection-off-loopback"],
+    ids=["httpx", "httpx-in-service", "urllib", "mcp-client", "mcp-client-from", "ws-client-in-service", "cem-api-host",
+         "auth-route-in-service", "vpn-host", "cem-api-named-in-service", "mcp-token", "oauth-route", "foreign-url",
+         "identity-off-loopback-url", "bridge-auth-route", "bridge-cem-api", "bridge-other-url", "bridge-own-request",
+         "bridge-urllib", "bridge-other-address", "identity-loopback-widened", "identity-unchecked", "identity-http-allowed",
+         "cf-header", "forwarded-header", "open-connection", "socket-connect", "connection-off-loopback"],
 )
-def test_the_python_check_catches_a_cem_api_call(bad):
+def test_the_python_check_catches_cem_api_reached_another_way(bad):
     assert Gate.python(bad) != []
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        GOOD_BASE_PY.replace('role="admin"', 'role="lector"'),
+        GOOD_BASE_PY.replace('role="admin"', 'role="editor"'),
+        GOOD_BASE_PY.replace(', role="admin"', ""),
+        GOOD_BASE_PY.replace("        if role not in Role.NAMES:\n            raise ValueError(role)\n", "        pass\n"),
+    ],
+    ids=["default-lector", "default-editor", "no-role", "unknown-role-accepted"],
+)
+def test_the_role_check_catches_an_open_default(bad):
+    assert Gate.role_default(bad) != []
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        GOOD_SERVICE.replace("registry.get(user.id)", "registry.get(tool.name)"),
+        GOOD_SERVICE.replace("registry.get(user.id)", "registry.get(user.id) or self.service.registry.get(1)"),
+        GOOD_SERVICE.replace("self._revits[relay.user_id] = relay", "self._revits[len(self._revits)] = relay"),
+        GOOD_SERVICE.replace(" or still.id != user.id", ""),
+        GOOD_SERVICE + "\ndef who(request):\n    return request.client.host\n",
+        GOOD_SERVICE + '\ndef who(request):\n    return request.headers.get("x-user")\n',
+    ],
+    ids=["by-tool", "fallback", "registered-by-count", "session-unchecked", "client-address", "other-header"],
+)
+def test_the_routing_check_catches_a_call_to_another_users_revit(bad):
+    assert Gate.same_user(bad) != []
+
+
+@pytest.mark.parametrize(
+    "bad, http",
+    [
+        (GOOD_SERVICE.replace("class RevitMcpService(LoopbackListener)", "class RevitMcpService"), GOOD_HTTP),
+        (GOOD_SERVICE, GOOD_HTTP.replace("127.0.0.1", "0.0.0.0")),
+        (GOOD_SERVICE.replace("        self.check_host(host)\n", "        pass\n"), GOOD_HTTP),
+        (GOOD_SERVICE.replace("host=self.HOST", 'host="0.0.0.0"'), GOOD_HTTP),
+        (GOOD_SERVICE.replace("proxy_headers=False", "proxy_headers=True"), GOOD_HTTP),
+    ],
+    ids=["not-loopback-listener", "host-widened", "host-unchecked", "uvicorn-wildcard", "proxy-headers"],
+)
+def test_the_loopback_check_catches_a_service_off_loopback(bad, http):
+    assert Gate.service_loopback(bad, http) != []
 
 
 def test_a_docstring_may_name_cem_api_only_code_counts():

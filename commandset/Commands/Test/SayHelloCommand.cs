@@ -1,9 +1,9 @@
 using Autodesk.Revit.UI;
 using Newtonsoft.Json.Linq;
 using RevitMCPSDK.API.Base;
-using CEM_IAModeler_CommandSet.Services.Test;
+using CEM_RevitMCP_CommandSet.Services.Test;
 
-namespace CEM_IAModeler_CommandSet.Commands.Test
+namespace CEM_RevitMCP_CommandSet.Commands.Test
 {
     public class SayHelloCommand : ExternalEventCommandBase
     {

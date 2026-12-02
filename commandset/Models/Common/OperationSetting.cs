@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace CEM_IAModeler_CommandSet.Models.Common
+namespace CEM_RevitMCP_CommandSet.Models.Common
 {
     /// <summary>
     /// 定义可对图元执行的操作类型

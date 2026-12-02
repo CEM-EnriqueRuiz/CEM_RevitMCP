@@ -1,7 +1,7 @@
 ﻿using RevitMCPSDK.API.Interfaces;
 using System.Collections.Generic;
 
-namespace CEM_IAModeler.Core
+namespace CEM_RevitMCP.Core
 {
     public class RevitCommandRegistry : ICommandRegistry
     {

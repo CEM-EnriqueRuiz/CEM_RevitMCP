@@ -3,7 +3,7 @@ using CEM_CSharpExtended.IO;
 using RevitMCPSDK.API.Interfaces;
 using System;
 
-namespace CEM_IAModeler.Utils
+namespace CEM_RevitMCP.Utils
 {
     public class Logger : ILogger
     {

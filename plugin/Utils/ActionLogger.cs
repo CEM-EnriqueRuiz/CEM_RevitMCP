@@ -3,7 +3,7 @@ using CEM_CSharpExtended.IO;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
-namespace CEM_IAModeler.Utils
+namespace CEM_RevitMCP.Utils
 {
     /// <summary>
     /// 把每一次MCP工具调用追加到一个JSONL审计日志中，便于事后完整评估AI做了什么：

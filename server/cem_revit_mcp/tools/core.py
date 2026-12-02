@@ -78,6 +78,7 @@ class ExportViewImageTool(RevitTool):
 TOOLS = [
     RevitTool(
         name='ai_element_filter',
+        role='lector',
         description='An intelligent Revit element querying tool designed specifically for AI assistants to retrieve detailed element information from Revit projects. This tool allows the AI to request elements matching specific criteria (such as category, type, visibility, or spatial location) and then perform further analysis on the returned data to answer complex user queries about Revit model elements. Example: When a user asks \'Find all walls taller than 5m in the project\', the AI would: 1) Call this tool with parameters: {"filterCategory": "OST_Walls", "includeInstances": true}, 2) Receive detailed information about all wall instances in the project, 3) Process the returned data to filter walls with height > 5000mm, 4) Present the filtered results to the user with relevant details.',
         failure='Get element information failed',
         input_schema={
@@ -220,6 +221,7 @@ TOOLS = [
     ),
     RevitTool(
         name='analyze_model_statistics',
+        role='lector',
         description='Analyze model complexity with element counts. Returns detailed statistics about the Revit model including total element counts, total types, total families, views, sheets, counts by category (with type/family breakdown), and level-by-level element distribution. Useful for model auditing, performance analysis, and understanding model composition.',
         failure='Analyze model statistics failed',
         params=Params(spread=False, includeDetailedTypes=ArgOr(True)),
@@ -238,6 +240,7 @@ TOOLS = [
     ),
     RevitTool(
         name='apply_filter_to_view',
+        role='editor',
         description='Apply an EXISTING view filter (ParameterFilterElement) to a view: set whether matching elements are visible, plus optional graphic overrides (line/surface color, line weight, surface transparency). Create the filter first with create_view_filter. View resolved by id/name (-1/empty = active).',
         failure='apply_filter_to_view failed',
         input_schema={
@@ -287,6 +290,7 @@ TOOLS = [
     ),
     RevitTool(
         name='bulk_set_by_filter',
+        role='editor',
         description='Set a parameter on every element of the given categories (optionally only in the active view). Use parameterName or builtInParameter; length/angle values are mm/deg.',
         failure='bulk_set_by_filter failed',
         input_schema={
@@ -326,6 +330,7 @@ TOOLS = [
     ),
     ColorSplashTool(
         name='color_splash',
+        role='editor',
         description='Color elements in the current view based on a category and parameter value. Each unique parameter value gets assigned a distinct color.',
         failure='Color operation failed',
         input_schema={
@@ -378,6 +383,7 @@ TOOLS = [
     ),
     RevitTool(
         name='copy_parameter_values',
+        role='editor',
         description='Copy parameter values from a source element to many targets. Specify parameter names or omit to copy all writable matching values.',
         failure='copy_parameter_values failed',
         input_schema={
@@ -410,6 +416,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_assembly',
+        role='editor',
         description="Create an assembly instance from member element ids (>=1). The assembly's naming category is taken from the first member. Optional assembly type name. Returns the assembly id, member count and name.",
         failure='create_assembly failed',
         params=Params(spread=False, elementIds=Arg(), name=ArgOr('')),
@@ -436,6 +443,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_detail_lines',
+        role='editor',
         description='Create view-specific detail lines from a polyline (points in mm) in a view. Each consecutive pair becomes one detail line. Optional line style (GraphicsStyle) by name. View resolved by id/name (-1/empty = active).',
         failure='create_detail_lines failed',
         params=Params(viewId=ArgOr(''), lineStyleName=ArgOr('')),
@@ -485,6 +493,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_dimensions',
+        role='editor',
         description='Create dimension annotations in the current Revit view. Supports dimensioning between elements (walls, doors, windows) by element IDs, or between two points with automatic reference detection. All coordinates are in millimeters (mm).',
         failure='Dimension creation failed',
         params=Params(spread=False, dimensions=Arg()),
@@ -592,6 +601,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_direct_shape',
+        role='editor',
         description='Create a DirectShape (free geometry element) in a category. shape="box" uses min/max corners (mm); shape="extrusion" extrudes a profile polygon (mm, >=3 pts) up by height (mm, +Z). Use for placeholder/imported masses or quick solids when no family fits.',
         failure='create_direct_shape failed',
         params=Params(min=ArgOr(None), max=ArgOr(None), profile=ArgOr([]), name=ArgOr('')),
@@ -654,6 +664,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_filled_region',
+        role='editor',
         description='Create a filled region from a boundary polygon (mm, auto-closed, >=3 points) in a detail-capable view (drafting view, plan, etc.). Optional FilledRegionType by name/id. View resolved by id/name (-1/empty = active). Returns the filled region id.',
         failure='create_filled_region failed',
         input_schema={
@@ -700,6 +711,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_global_parameter',
+        role='editor',
         description='Create global parameters, set their values, and associate them to element parameters so a single project value drives many element parameters. Associations are validated with CanBeAssociatedWithGlobalParameter and per-association errors are reported back. Note: family-parameter association inside the family editor is a different API and would need a separate command.',
         failure='Create global parameter failed',
         params=Params(spread=False, data=Arg()),
@@ -771,6 +783,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_grid',
+        role='editor',
         description='Create a grid system in Revit with smart spacing generation. Supports both X-axis (vertical) and Y-axis (horizontal) grids with customizable naming styles (alphabetic A,B,C or numeric 1,2,3). All units are in millimeters (mm).',
         failure='Create grid failed',
         params=Params(spread=False, xCount=Arg(), xSpacing=Arg(), xStartLabel=Arg(), xNamingStyle=Arg(), yCount=Arg(), ySpacing=Arg(), yStartLabel=Arg(), yNamingStyle=Arg(), xExtentMin=Arg(), xExtentMax=Arg(), yExtentMin=Arg(), yExtentMax=Arg(), elevation=Arg(), xStartPosition=Arg(), yStartPosition=Arg()),
@@ -862,6 +875,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_legend',
+        role='editor',
         description='Create a legend view by duplicating an existing legend (Revit has no API to create a legend from scratch — at least one legend must already exist in the project). Optionally place it on a sheet by id. Returns the new legend view id and any viewport id.',
         failure='create_legend failed',
         params=Params(sheetId=ArgOr(0)),
@@ -888,6 +902,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_level',
+        role='editor',
         description='Create one or more levels in Revit at specified elevations. Levels define horizontal planes in the building and are used to host floor plans, ceilings, and other level-based elements. All elevation units are in millimeters (mm).',
         failure='Create level failed',
         params=Params(spread=False, data=Arg()),
@@ -961,6 +976,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_line_based_element',
+        role='editor',
         description='Create one or more line-based elements in Revit such as walls, beams, or pipes. Supports batch creation with detailed parameters including family type ID, start and end points, thickness, height, and level information. All units are in millimeters (mm).',
         failure='Create line-based element failed',
         input_schema={
@@ -1055,6 +1071,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_model_lines',
+        role='editor',
         description='Create 3D model lines from a polyline (points in mm). Each consecutive pair becomes one model line. A sketch plane through the first point is created with the chosen normal (XY/XZ/YZ). Set closed=true to connect the last point back to the first.',
         failure='create_model_lines failed',
         input_schema={
@@ -1101,6 +1118,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_multi_segment_grid',
+        role='editor',
         description='Create a multi-segment grid from a polyline chain (points in mm, >=2). Unlike create_grid (single straight grid), this makes one grid that follows multiple connected segments. Optional grid type by name/id.',
         failure='create_multi_segment_grid failed',
         params=Params(gridTypeName=ArgOr('')),
@@ -1141,6 +1159,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_parts',
+        role='editor',
         description='Split elements (walls, floors, roofs, etc.) into Parts (PartUtils.CreateParts). Elements not valid for parts are skipped with a warning. Returns the created part ids — use these for further part division or per-layer scheduling.',
         failure='create_parts failed',
         input_schema={
@@ -1162,6 +1181,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_point_based_element',
+        role='editor',
         description='Create one or more point-based elements in Revit such as doors, windows, or furniture. Supports batch creation with detailed parameters including family type ID, position, dimensions, and level information. All units are in millimeters (mm).',
         failure='Create point-based element failed',
         input_schema={
@@ -1247,6 +1267,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_project_parameter',
+        role='editor',
         description='Create a project parameter bound to categories (instance or type) without a shared parameter file.',
         failure='create_project_parameter failed',
         input_schema={
@@ -1285,6 +1306,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_reference_plane',
+        role='editor',
         description='Create one or more reference planes in Revit. Three creation methods adapt to whatever geometric data is available: ByLine (two points), ByNormal (origin + normal + length), or ByPoints (three points). All units in millimeters (mm). Returns the created element IDs.',
         failure='Create reference plane failed',
         params=Params(spread=False, data=Arg()),
@@ -1365,6 +1387,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_revision',
+        role='editor',
         description='Create a project revision (description, issued-to/by, issued flag). Optionally draw a revision cloud in a view by providing cloudViewId + a boundary polygon (mm, >=3 points). Returns the revision id and any cloud id.',
         failure='create_revision failed',
         input_schema={
@@ -1423,6 +1446,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_room',
+        role='editor',
         description='Create and place rooms in Revit at specified locations. Rooms are placed within enclosed wall boundaries and can be named and numbered. The location point should be inside an enclosed area bounded by walls. All coordinates are in millimeters (mm).',
         failure='Create room failed',
         input_schema={
@@ -1499,6 +1523,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_schedule',
+        role='editor',
         description='Create a schedule (planification table) for a category, with chosen columns and optional sort/group. Field names accept BuiltInParameter or display names; only schedulable fields are added (others are skipped with a warning). Returns the schedule id and the fields actually added.',
         failure='create_schedule failed',
         input_schema={
@@ -1542,6 +1567,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_shared_parameter',
+        role='editor',
         description="Create shared parameter definitions in the shared parameter file (auto-creates a local temp file if none is configured; if the configured file is the team's on ACC, which is never written from here, works on a local copy and leaves the ACC file untouched) and bind them to categories as instance or type parameters. Existing definitions and bindings are reused instead of failing. Returns per-parameter results including whether each already existed.",
         failure='Create shared parameter failed',
         params=Params(spread=False, data=Arg()),
@@ -1631,6 +1657,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_sheet',
+        role='editor',
         description='Create a drawing sheet from a title block (resolved by name, or the first available). Optionally auto-place a list of views as viewports arranged in a grid. Returns the sheet id and any placed viewport ids.',
         failure='create_sheet failed',
         params=Params(spread=False, number=ArgOr(''), name=ArgOr(''), titleBlockName=ArgOr(''), viewIds=ArgOr([])),
@@ -1663,6 +1690,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_spot_dimension',
+        role='editor',
         description='Create a spot elevation (kind="elevation", default) or spot coordinate (kind="coordinate") on an element at a point (mm) in a view. A geometric reference is taken from the element. bend/end position the leader/text; omit for sensible offsets. View resolved by id/name (-1/empty = active).',
         failure='create_spot_dimension failed',
         params=Params(viewId=ArgOr(''), bend=ArgOr(None), end=ArgOr(None)),
@@ -1735,6 +1763,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_structural_framing_system',
+        role='editor',
         description="Create a structural beam framing system in Revit. Generates beams within a rectangular boundary at fixed spacing intervals. The system uses Revit's BeamSystem API to create properly connected beam layouts. All units are in millimeters (mm).",
         failure='Create structural framing system failed',
         params=Params(spread=False, levelName=Arg(), xMin=Arg(), xMax=Arg(), yMin=Arg(), yMax=Arg(), spacing=Arg(), directionEdge=Arg(), layoutRule=Arg(), justify=Arg(), beamTypeName=Arg(), elevation=Arg(), is3d=Arg()),
@@ -1806,6 +1835,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_surface_based_element',
+        role='editor',
         description='Create one or more surface-based elements in Revit such as floors, ceilings, or roofs. Supports batch creation with detailed parameters including family type ID, boundary lines, thickness, and level information. All units are in millimeters (mm).',
         failure='Create surface-based element failed',
         input_schema={
@@ -1913,6 +1943,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_view',
+        role='editor',
         description='Create a view of any common kind: FloorPlan, CeilingPlan, AreaPlan, Section, Elevation, 3D, or Drafting. Level and view-family-type are resolved by name (or omitted for sensible defaults). Sections/elevations need start+end points (mm). Optional scale, name and view template.',
         failure='create_view failed',
         input_schema={
@@ -1984,6 +2015,7 @@ TOOLS = [
     ),
     RevitTool(
         name='create_view_filter',
+        role='editor',
         description='Create a ParameterFilterElement with AND-combined rules and apply it to a view with graphic overrides (color, solid fill, transparency, line weight, halftone). An existing filter with the same name is updated. Set applyToView=false to only create the filter in the project.',
         failure='Create view filter failed',
         params=Params(spread=False, data=Arg()),
@@ -2126,6 +2158,7 @@ TOOLS = [
     ),
     RevitTool(
         name='delete_element',
+        role='editor',
         description='Delete one or more elements from the Revit model by their element IDs.',
         failure='delete element failed',
         params=Params(spread=False, elementIds=Arg()),
@@ -2147,6 +2180,7 @@ TOOLS = [
     ),
     RevitTool(
         name='delete_elements',
+        role='editor',
         description='Delete elements by id (and their dependents). Returns the count removed.',
         failure='delete_elements failed',
         input_schema={
@@ -2168,6 +2202,7 @@ TOOLS = [
     ),
     RevitTool(
         name='duplicate_type',
+        role='editor',
         description='Duplicate any element type (resolved by name or id) to a new named type and apply parameter overrides. Length/angle values are mm/deg.',
         failure='duplicate_type failed',
         params=Params(spread=False, sourceTypeName=Arg(), newTypeName=Arg(), parameters=ArgOr([])),
@@ -2207,6 +2242,7 @@ TOOLS = [
     ),
     RevitTool(
         name='duplicate_view',
+        role='editor',
         description='Duplicate a view. Option: Duplicate (geometry only), WithDetailing (keeps annotations), or AsDependent. Source resolved by id or name (-1/empty = active view). Falls back to plain Duplicate with a warning if the chosen option is not allowed.',
         failure='duplicate_view failed',
         input_schema={
@@ -2233,6 +2269,7 @@ TOOLS = [
     ),
     RevitTool(
         name='edit_curtain_grid',
+        role='editor',
         description='Add grid lines to a curtain wall or curtain system. uGridPoints/vGridPoints are points (mm) on the curtain surface where each new U or V grid line passes. Set oneSegmentOnly=true to add a single segment at the point instead of a full line. Per-point failures are reported, not fatal.',
         failure='edit_curtain_grid failed',
         params=Params(uGridPoints=ArgOr([]), vGridPoints=ArgOr([])),
@@ -2284,6 +2321,7 @@ TOOLS = [
     ),
     RevitTool(
         name='export_room_data',
+        role='lector',
         description='Export all room data from the current Revit project. Returns detailed information about each room including name, number, level, area, volume, perimeter, department, and more. Useful for generating room schedules, space analysis, and facility management data.',
         failure='Export room data failed',
         params=Params(spread=False, includeUnplacedRooms=ArgOr(False), includeNotEnclosedRooms=ArgOr(False)),
@@ -2307,6 +2345,7 @@ TOOLS = [
     ),
     ExportViewImageTool(
         name='export_view_image',
+        role='lector',
         description='Export ONE view of the active document (a family in the Family Editor, or a project) to a PNG, to check your work visually one view at a time. Unlike take_screenshot it renders the view itself (no ribbon, no other windows), even a view that is not open. Give viewId or viewName (neither = the active view), the width in pixels, and optionally a detail level (Coarse, Medium or Fine) applied ONLY for the export: it is set in a transaction group that is always rolled back, so the document is left exactly as it was. Read-only. The image is a new file under %TEMP%\\Cemengal\\RevitMCP\\images (never overwritten, pruned after 7 days); the result gives its path, size in bytes and pixels. Read the file to see it.',
         failure='export_view_image failed',
         params=Params(spread=False, viewId=ArgOr(0), viewName=ArgOr(''), pixelSize=Arg(), detailLevel=ArgOr('')),
@@ -2341,6 +2380,7 @@ TOOLS = [
     ),
     RevitTool(
         name='find_elements',
+        role='lector',
         description='Find element ids by category and optional parameter value (equals/contains), optionally active view only.',
         failure='find_elements failed',
         input_schema={
@@ -2385,6 +2425,7 @@ TOOLS = [
     ),
     RevitTool(
         name='get_available_family_types',
+        role='lector',
         description='Get available family types in the current Revit project. You can filter by category and family name, and limit the number of returned types.',
         failure='get available family types failed',
         params=Params(spread=False, categoryList=ArgOrIfFalsy([]), familyNameFilter=ArgOrIfFalsy(''), limit=ArgOrIfFalsy(100)),
@@ -2413,6 +2454,7 @@ TOOLS = [
     ),
     RevitTool(
         name='get_current_view_elements',
+        role='lector',
         description='Get elements from the current active view in Revit. You can filter by model categories (like Walls, Floors) or annotation categories (like Dimensions, Text). Use includeHidden to show/hide invisible elements and limit to control the number of returned elements.',
         failure='get current view elements failed',
         params=Params(spread=False, modelCategoryList=ArgOrIfFalsy([]), annotationCategoryList=ArgOrIfFalsy([]), includeHidden=ArgOrIfFalsy(False), limit=ArgOrIfFalsy(100)),
@@ -2448,6 +2490,7 @@ TOOLS = [
     ),
     RevitTool(
         name='get_current_view_info',
+        role='lector',
         description='获取 Revit 当前活动视图的详细信息，包括视图类型、名称、比例等属性。',
         failure='get current view info failed',
         params=Params(spread=False),
@@ -2459,6 +2502,7 @@ TOOLS = [
     ),
     RevitTool(
         name='get_element_geometry',
+        role='lector',
         description='Geometry summary per element (mm): location point/curve, length, bounding box, area, volume.',
         failure='get_element_geometry failed',
         input_schema={
@@ -2480,6 +2524,7 @@ TOOLS = [
     ),
     RevitTool(
         name='get_element_info',
+        role='lector',
         description='Compact identity/placement info for elements: name, category, family, type, level, host.',
         failure='get_element_info failed',
         input_schema={
@@ -2501,6 +2546,7 @@ TOOLS = [
     ),
     RevitTool(
         name='get_element_parameters',
+        role='lector',
         description='Read instance (and optionally type) parameters from one or more elements: names, values, storage types, read-only flag, and BuiltInParameter where applicable. Read-back companion to set_element_parameters — use it to inspect before writing or to verify after.',
         failure='get_element_parameters failed',
         params=Params(spread=False, elementIds=Arg(), parameterNames=ArgOr([]), includeType=Arg(), includeEmpty=Arg()),
@@ -2540,6 +2586,7 @@ TOOLS = [
     ),
     RevitTool(
         name='get_material_quantities',
+        role='lector',
         description='Calculate material quantities and takeoffs from the current Revit project. Returns detailed information about each material including name, class, area, volume, and element counts. Useful for cost estimation, material ordering, and sustainability analysis.',
         failure='Get material quantities failed',
         params=Params(spread=False, categoryFilters=ArgOr(None), selectedElementsOnly=ArgOr(False)),
@@ -2565,6 +2612,7 @@ TOOLS = [
     ),
     RevitTool(
         name='get_selected_elements',
+        role='lector',
         description='Get elements currently selected in Revit. You can limit the number of returned elements.',
         failure='get selected elements failed',
         params=Params(spread=False, limit=ArgOrIfFalsy(100)),
@@ -2582,6 +2630,7 @@ TOOLS = [
     ),
     RevitTool(
         name='get_warnings',
+        role='lector',
         description="Return the model's warnings (Document.GetWarnings) grouped by description with counts, severity, and a sample of affected element ids. The QA backbone — use it to review model health and decide what to fix.",
         failure='get_warnings failed',
         input_schema={
@@ -2600,6 +2649,7 @@ TOOLS = [
     ),
     RevitTool(
         name='group_elements',
+        role='editor',
         description='Group two or more elements into a model group; optional name.',
         failure='group_elements failed',
         input_schema={
@@ -2625,6 +2675,7 @@ TOOLS = [
     ),
     RevitTool(
         name='list_parameters_for_category',
+        role='lector',
         description='List the parameters available on a category (sampled from a real element): names, storage types, read-only flag, and type-vs-instance. Use it to discover what is writable.',
         failure='list_parameters_for_category failed',
         input_schema={
@@ -2646,6 +2697,7 @@ TOOLS = [
     ),
     RevitTool(
         name='manage_fill_pattern',
+        role='editor',
         description='List fill (hatch) patterns, or create a simple parallel-line pattern. For create, give a name, angle (degrees), line spacing (mm) and target (Drafting or Model). An existing pattern of the same name is reused (idempotent).',
         failure='manage_fill_pattern failed',
         params=Params(name=ArgOr('')),
@@ -2686,6 +2738,7 @@ TOOLS = [
     ),
     RevitTool(
         name='manage_line_pattern',
+        role='editor',
         description='List line patterns, or create a new one. For create, give a name and alternating dash/gap segment lengths in mm (e.g. [5,2,1,2] = 5mm dash, 2mm gap, 1mm dash, 2mm gap). An existing pattern of the same name is reused (idempotent).',
         failure='manage_line_pattern failed',
         params=Params(name=ArgOr(''), segmentsMm=ArgOr([])),
@@ -2717,6 +2770,7 @@ TOOLS = [
     ),
     RevitTool(
         name='operate_element',
+        role='editor',
         description='Operate on Revit elements by performing actions such as select, selectionBox, setColor, setTransparency, delete, hide, etc.',
         failure='Operate elements failed',
         input_schema={
@@ -2763,6 +2817,7 @@ TOOLS = [
     ),
     RevitTool(
         name='pin_elements',
+        role='editor',
         description='Pin or unpin elements (lock their position).',
         failure='pin_elements failed',
         input_schema={
@@ -2789,6 +2844,7 @@ TOOLS = [
     ),
     RevitTool(
         name='place_image',
+        role='editor',
         description='Import an image file (.png/.jpg/.bmp/.tif by absolute path) and place it as an image instance in a view, centered at a point (mm) or at the view center when omitted. View resolved by id/name (-1/empty = active). Returns the image type and instance ids.',
         failure='place_image failed',
         params=Params(viewId=ArgOr(''), center=ArgOr(None)),
@@ -2829,6 +2885,7 @@ TOOLS = [
     ),
     RevitTool(
         name='place_text',
+        role='editor',
         description='Create a text note at a point (mm) in a view. Optional TextNoteType (by name/id) and wrap width in mm (0 = unwrapped). View resolved by id/name (-1/empty = active). Returns the text note id.',
         failure='place_text failed',
         input_schema={
@@ -2881,6 +2938,7 @@ TOOLS = [
     ),
     RevitTool(
         name='place_viewport',
+        role='editor',
         description='Place one or more views as viewports on an existing sheet. With a single view you may pass an explicit center (mm, sheet coordinates); otherwise viewports are auto-arranged in a grid. Skips views that are already placed.',
         failure='place_viewport failed',
         input_schema={
@@ -2926,6 +2984,7 @@ TOOLS = [
     ),
     RevitTool(
         name='rename_element',
+        role='editor',
         description='Rename an element or type by id.',
         failure='rename_element failed',
         input_schema={
@@ -2947,6 +3006,7 @@ TOOLS = [
     ),
     RevitTool(
         name='say_hello',
+        role='lector',
         description='Display a greeting dialog in Revit. Useful for testing the connection between Claude and Revit.',
         failure='Say hello failed',
         input_schema={
@@ -2963,6 +3023,7 @@ TOOLS = [
     ),
     SendCodeToRevitTool(
         name='send_code_to_revit',
+        role='admin',
         description="Send C# code to Revit for execution. The code will be inserted into a template with access to the Revit Document and parameters. Your code should be written to work within the Execute method of the template. `document` is the ACTIVE document (a family in the Family Editor, or a project). The exact code is saved to %TEMP%\\Cemengal\\RevitMCP\\code (the result's codeFile) and audited with the mode, the document, the outcome (ok, error or rolledBack) and the duration. 'auto' rolls the snippet's changes back on an exception; 'none' rolls nothing back. The call waits 60 s: past that it reports a timeout, but code that had started keeps running in Revit and its real outcome is logged when it ends, so check the model before retrying.",
         failure='Code execution failed',
         params=Params(spread=False, code=Arg(), parameters=ArgOrIfFalsy([]), transactionMode=Arg()),
@@ -2994,6 +3055,7 @@ TOOLS = [
     ),
     RevitTool(
         name='set_element_parameters',
+        role='editor',
         description='Universal parameter writer. Set instance or type parameters by display name or BuiltInParameter across many elements at once, with automatic storage-type detection and unit conversion (mm/deg in). Returns a per-element success/error report so you can retry only the failures.',
         failure='Set element parameters failed',
         params=Params(spread=False, data=Arg()),
@@ -3051,6 +3113,7 @@ TOOLS = [
     ),
     RevitTool(
         name='set_object_styles',
+        role='editor',
         description='Set the object-style graphics for a category: projection/cut line weight (1-16), line color [r,g,b], and line pattern (by name/id). Category accepts a BuiltInCategory name or display name. Properties not applicable to the category are skipped with a warning.',
         failure='set_object_styles failed',
         params=Params(linePatternName=ArgOr('')),
@@ -3096,6 +3159,7 @@ TOOLS = [
     ),
     RevitTool(
         name='set_view_properties',
+        role='editor',
         description='Set common view properties: view template, scale, crop box visibility/active, detail level and discipline. View resolved by id or name (-1/empty = active). Any property controlled by an applied template is skipped and reported in warnings. Returns what was applied.',
         failure='set_view_properties failed',
         input_schema={
@@ -3139,6 +3203,7 @@ TOOLS = [
     ),
     RevitTool(
         name='tag_elements',
+        role='editor',
         description='Tag elements in a view — either an explicit list of elementIds, or every element of the given categories visible in the view. A sensible tag type is chosen per element when tagTypeName is omitted. Generalizes tag_walls / tag_rooms to any category.',
         failure='tag_elements failed',
         params=Params(spread=False, elementIds=ArgOr([]), categories=ArgOr([]), viewId=Arg(), tagTypeName=ArgOr(''), addLeader=Arg(), orientation=Arg()),
@@ -3186,6 +3251,7 @@ TOOLS = [
     ),
     TakeScreenshotTool(
         name='take_screenshot',
+        role='lector',
         description='Capture a live screenshot of the current Revit window (ribbon, drawing area, selection highlights and all) and return it as an image. Use this to visually verify the result of a previous operation — to confirm it produced the expected outcome, or to see what to improve. Pairs well with send_code_to_revit: act, then screenshot to evaluate.',
         failure='Screenshot failed',
         params=Params(spread=False, saveToDisk=Arg()),
@@ -3204,6 +3270,7 @@ TOOLS = [
     ),
     RevitTool(
         name='transform_elements',
+        role='editor',
         description="Move, rotate, mirror, copy, or array a batch of elements. All distances in mm, angles in degrees. 'copy' and 'array' return the new element ids; 'array' makes `count` copies each offset by `translation`.",
         failure='transform_elements failed',
         input_schema={
@@ -3281,6 +3348,7 @@ TOOLS = [
     ),
     RevitTool(
         name='ungroup_group',
+        role='editor',
         description='Ungroup one or more model groups into their member elements.',
         failure='ungroup_group failed',
         input_schema={

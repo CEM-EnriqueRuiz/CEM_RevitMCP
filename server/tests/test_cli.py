@@ -1,5 +1,6 @@
 """The command line: stdio by default (what every .mcp.json runs), Streamable HTTP opt-in on 127.0.0.1 only."""
 
+import json
 import os
 import signal
 import socket
@@ -25,6 +26,45 @@ def test_http_is_opt_in_with_its_own_default_port():
     options = parse_arguments(["--transport", "http"])
     assert (options.transport, options.host, options.port) == ("http", "127.0.0.1", LoopbackHttpTransport.DEFAULT_PORT)
     assert parse_arguments(["--transport", "http", "--port", "9001"]).port == 9001
+
+
+def test_service_is_opt_in_on_7445_with_cem_apis_loopback_address():
+    # CEMENGAL/CEM_Workspace#21: the NES service. stdio and http stay as they are.
+    from cem_revit_mcp.service import RevitMcpService
+
+    options = parse_arguments(["--transport", "service"])
+    assert (options.transport, options.host, options.port) == ("service", "127.0.0.1", RevitMcpService.DEFAULT_PORT)
+    assert parse_arguments([]).port == LoopbackHttpTransport.DEFAULT_PORT
+
+
+def test_no_option_names_where_cem_api_is():
+    # Always this machine, at CEM_API's own port (cem_api_identity.CemApiIdentity.local_url): nothing to point elsewhere.
+    with pytest.raises(SystemExit):
+        parse_arguments(["--transport", "service", "--cem-api", "https://localhost:443"])
+
+
+@pytest.mark.parametrize(
+    "extra, env, says",
+    [
+        (["--cem-api-cert", "tests/paths.py"], {"CEM_API_PORT": "abc"}, "CEM_API_PORT"),
+        ([], {}, "certificate"),
+        (["--cem-api-cert", "no-such-cert.pem"], {}, "certificate"),
+        (["--host", "0.0.0.0"], {}, "127.0.0.1"),
+    ],
+    ids=["cem-api-port-not-a-port", "no-certificate", "missing-certificate", "off-loopback"],
+)
+def test_python_m_refuses_a_service_it_cannot_run_safely_before_binding(extra, env, says, tmp_path):
+    port = _free_port()
+    result = subprocess.run(
+        [sys.executable, "-m", "cem_revit_mcp", "--transport", "service", "--port", str(port), *extra],
+        capture_output=True, text=True, cwd=SERVER, timeout=60,
+        env={"LOCALAPPDATA": str(tmp_path), "SYSTEMROOT": os.environ.get("SYSTEMROOT", ""), **env},
+    )
+    assert result.returncode == 2
+    assert says in result.stderr
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", port))  # nothing was left listening
+    assert not (tmp_path / "Cemengal").exists()
 
 
 def test_an_unknown_transport_is_refused():
@@ -151,3 +191,57 @@ def test_http_writes_its_token_at_start_and_deletes_it_on_a_graceful_stop(tmp_pa
         if process.poll() is None:
             process.kill()
     assert not token.exists()
+
+
+def _bridge(tmp_path, env: dict, stdin: str = "") -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [sys.executable, "-m", "cem_revit_mcp", "--transport", "bridge"],
+        input=stdin, capture_output=True, text=True, cwd=SERVER, timeout=60,
+        env={"LOCALAPPDATA": str(tmp_path), "SYSTEMROOT": os.environ.get("SYSTEMROOT", ""), **env},
+    )
+
+
+@pytest.mark.parametrize("url", ["http://cemengal.app/revit/mcp", "http://nes:7445/revit/mcp", "ftp://localhost/x"])
+def test_the_bridge_refuses_a_service_address_in_the_clear_off_this_machine(tmp_path, url):
+    result = _bridge(tmp_path, {"CEM_REVITMCP_HUB_URL": url})
+    assert result.returncode == 2
+    assert "CEM_REVITMCP_HUB_URL" in result.stderr and result.stdout == ""
+
+
+def test_the_bridge_is_a_stdio_server_that_says_to_sign_in_in_revit_without_a_session(tmp_path):
+    # QA-1: what the cem-revitmcp entries run, in Claude Code and in Codex. stdout carries only JSON-RPC.
+    messages = [
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+         "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}},
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "get_warnings", "arguments": {}}},
+    ]
+    env = {"LOCALAPPDATA": str(tmp_path), "SYSTEMROOT": os.environ.get("SYSTEMROOT", ""),
+           "CEM_REVITMCP_HUB_URL": "http://127.0.0.1:9/revit/mcp"}
+    bridge = subprocess.Popen(
+        [sys.executable, "-m", "cem_revit_mcp", "--transport", "bridge"],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=SERVER, env=env,
+    )
+    answers = {}
+    try:
+        # stdin stays open until both answers are in: at EOF the server stops, and a call still running goes with it.
+        for message in messages:
+            bridge.stdin.write(json.dumps(message) + "\n")
+        bridge.stdin.flush()
+        while len(answers) < 2:
+            line = bridge.stdout.readline()
+            assert line, bridge.stderr.read()
+            answer = json.loads(line)
+            answers[answer["id"]] = answer
+    finally:
+        bridge.stdin.close()
+        bridge.wait(timeout=30)
+    assert answers[1]["result"]["serverInfo"]["name"] == "cem-revitmcp"
+    call = answers[2]["result"]
+    assert call["isError"] and "CEM_RevitMCP" in call["content"][0]["text"] and "sign in" in call["content"][0]["text"]
+
+
+def test_no_option_prints_the_session_any_more():
+    # The headersHelper is gone with QA-1: nothing prints the add-in's session token.
+    with pytest.raises(SystemExit):
+        parse_arguments(["--session-header"])

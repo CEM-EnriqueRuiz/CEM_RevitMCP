@@ -1,7 +1,7 @@
 using Newtonsoft.Json;
-using CEM_IAModeler_CommandSet.Models.Common;
+using CEM_RevitMCP_CommandSet.Models.Common;
 
-namespace CEM_IAModeler_CommandSet.Models.Architecture;
+namespace CEM_RevitMCP_CommandSet.Models.Architecture;
 
 /// <summary>One straight wall segment. Endpoints in mm.</summary>
 public class WallSegment

@@ -1,10 +1,10 @@
 using Autodesk.Revit.UI;
 using Newtonsoft.Json.Linq;
 using RevitMCPSDK.API.Base;
-using CEM_IAModeler_CommandSet.Models.Views;
-using CEM_IAModeler_CommandSet.Services.Views;
+using CEM_RevitMCP_CommandSet.Models.Views;
+using CEM_RevitMCP_CommandSet.Services.Views;
 
-namespace CEM_IAModeler_CommandSet.Commands.Views
+namespace CEM_RevitMCP_CommandSet.Commands.Views
 {
     /// <summary>
     ///     Place one or more views as viewports on an existing sheet.

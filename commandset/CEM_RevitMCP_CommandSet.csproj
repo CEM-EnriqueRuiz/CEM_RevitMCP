@@ -1,8 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <AssemblyName>CEM_IAModeler_CommandSet</AssemblyName>
-        <RootNamespace>CEM_IAModeler_CommandSet</RootNamespace>
+        <AssemblyName>CEM_RevitMCP_CommandSet</AssemblyName>
+        <RootNamespace>CEM_RevitMCP_CommandSet</RootNamespace>
         <UseWPF>true</UseWPF>
         <LangVersion>latest</LangVersion>
         <PlatformTarget>x64</PlatformTarget>
@@ -112,9 +112,9 @@
          command set into its own output under Commands\ and publishes it next to the plugin. -->
     <Target Name="DeployCommandSet" AfterTargets="Build" Condition="'$(CemRibbonHostBuild)' != 'true'">
         <PropertyGroup>
-            <PluginAddInRoot>$(ProjectDir)..\plugin\bin\AddIn $(RevitVersion) $(Configuration)\CEM_IAModeler\</PluginAddInRoot>
-            <CommandSetPluginDir>$(PluginAddInRoot)Commands\CEM_IAModeler_CommandSet\</CommandSetPluginDir>
-            <RevitAddinsDir>$(AppData)\Autodesk\Revit\Addins\$(RevitVersion)\CEM_IAModeler\Commands\CEM_IAModeler_CommandSet\</RevitAddinsDir>
+            <PluginAddInRoot>$(ProjectDir)..\plugin\bin\AddIn $(RevitVersion) $(Configuration)\CEM_RevitMCP\</PluginAddInRoot>
+            <CommandSetPluginDir>$(PluginAddInRoot)Commands\CEM_RevitMCP_CommandSet\</CommandSetPluginDir>
+            <RevitAddinsDir>$(AppData)\Autodesk\Revit\Addins\$(RevitVersion)\CEM_RevitMCP\Commands\CEM_RevitMCP_CommandSet\</RevitAddinsDir>
         </PropertyGroup>
 
         <ItemGroup>

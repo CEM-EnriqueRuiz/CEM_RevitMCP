@@ -1,7 +1,7 @@
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
-namespace CEM_IAModeler_CommandSet.Models.Cemengal
+namespace CEM_RevitMCP_CommandSet.Models.Cemengal
 {
     // DTOs of the cem_* tools: the Cemengal add-ins of the sibling CEM_RevitAPI repo, reached through the
     // MCP. They carry plain values only - never a type of the add-ins - so the command set keeps loading

@@ -1,6 +1,6 @@
 using Autodesk.Revit.UI;
-using CEM_IAModeler_CommandSet.Models.Cemengal;
-using CEM_IAModeler_CommandSet.Models.Common;
+using CEM_RevitMCP_CommandSet.Models.Cemengal;
+using CEM_RevitMCP_CommandSet.Models.Common;
 using CEM_RevitAPI_Extended;
 using CEM_Rules.Services;
 using CEM_SwapManager.Models;
@@ -10,7 +10,7 @@ using CEM_SwapManager.ViewModels;
 using RevitMCPSDK.API.Interfaces;
 using AW = Autodesk.Windows;
 
-namespace CEM_IAModeler_CommandSet.Services.Cemengal
+namespace CEM_RevitMCP_CommandSet.Services.Cemengal
 {
     // ─────────────────────────────────────────────────────────────────────────
     //  The cem_* tools: the Cemengal add-ins of the sibling CEM_RevitAPI repo, called through their own

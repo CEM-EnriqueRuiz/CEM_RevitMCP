@@ -1,9 +1,9 @@
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
-using CEM_IAModeler_CommandSet.Models.DataExtraction;
+using CEM_RevitMCP_CommandSet.Models.DataExtraction;
 using RevitMCPSDK.API.Interfaces;
 
-namespace CEM_IAModeler_CommandSet.Services.DataExtraction
+namespace CEM_RevitMCP_CommandSet.Services.DataExtraction
 {
     public class AnalyzeModelStatisticsEventHandler : IExternalEventHandler, IWaitableExternalEventHandler
     {

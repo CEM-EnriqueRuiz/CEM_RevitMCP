@@ -1,10 +1,10 @@
 using Autodesk.Revit.UI;
 using Newtonsoft.Json.Linq;
 using RevitMCPSDK.API.Base;
-using CEM_IAModeler_CommandSet.Models.Mep;
-using CEM_IAModeler_CommandSet.Services.Mep;
+using CEM_RevitMCP_CommandSet.Models.Mep;
+using CEM_RevitMCP_CommandSet.Services.Mep;
 
-namespace CEM_IAModeler_CommandSet.Commands.Mep
+namespace CEM_RevitMCP_CommandSet.Commands.Mep
 {
     public class CreateConduitCommand : ExternalEventCommandBase
     {

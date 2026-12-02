@@ -1,10 +1,10 @@
 using Autodesk.Revit.UI;
 using Newtonsoft.Json.Linq;
 using RevitMCPSDK.API.Base;
-using CEM_IAModeler_CommandSet.Models.Cemengal;
-using CEM_IAModeler_CommandSet.Services.Cemengal;
+using CEM_RevitMCP_CommandSet.Models.Cemengal;
+using CEM_RevitMCP_CommandSet.Services.Cemengal;
 
-namespace CEM_IAModeler_CommandSet.Commands.Cemengal
+namespace CEM_RevitMCP_CommandSet.Commands.Cemengal
 {
     // The Cemengal add-ins (sibling CEM_RevitAPI repo), called through their own code. The MCP client
     // gives up after 2 minutes, so the long runs wait 115 s and say what to do if Revit is still working.

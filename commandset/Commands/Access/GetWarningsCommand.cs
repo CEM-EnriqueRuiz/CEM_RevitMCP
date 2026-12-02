@@ -1,9 +1,9 @@
 using Autodesk.Revit.UI;
 using Newtonsoft.Json.Linq;
 using RevitMCPSDK.API.Base;
-using CEM_IAModeler_CommandSet.Services.Access;
+using CEM_RevitMCP_CommandSet.Services.Access;
 
-namespace CEM_IAModeler_CommandSet.Commands.Access
+namespace CEM_RevitMCP_CommandSet.Commands.Access
 {
     /// <summary>
     ///     Returns the model's warnings (Document.GetWarnings) grouped and summarized.

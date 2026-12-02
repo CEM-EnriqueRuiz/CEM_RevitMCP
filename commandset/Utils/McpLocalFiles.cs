@@ -1,6 +1,6 @@
 using CEM_CSharpExtended.IO;
 
-namespace CEM_IAModeler_CommandSet.Utils
+namespace CEM_RevitMCP_CommandSet.Utils
 {
     /// <summary>
     /// Where the command set writes (root decision 0031, docs/decisions/0026): temporary artefacts (screenshots, shared

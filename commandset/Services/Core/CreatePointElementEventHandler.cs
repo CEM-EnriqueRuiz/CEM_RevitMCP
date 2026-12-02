@@ -1,9 +1,9 @@
 using Autodesk.Revit.UI;
 using RevitMCPSDK.API.Interfaces;
-using CEM_IAModeler_CommandSet.Models.Common;
-using CEM_IAModeler_CommandSet.Utils;
+using CEM_RevitMCP_CommandSet.Models.Common;
+using CEM_RevitMCP_CommandSet.Utils;
 
-namespace CEM_IAModeler_CommandSet.Services.Core
+namespace CEM_RevitMCP_CommandSet.Services.Core
 {
     public class CreatePointElementEventHandler : IExternalEventHandler, IWaitableExternalEventHandler
     {

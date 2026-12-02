@@ -1,6 +1,6 @@
 using Newtonsoft.Json;
 
-namespace CEM_IAModeler_CommandSet.Models.Common;
+namespace CEM_RevitMCP_CommandSet.Models.Common;
 
 // Structural members placed as FamilyInstance with a StructuralType.
 // Domain: Autodesk.Revit.DB.Structure (+ DB NewFamilyInstance overloads). Units mm.

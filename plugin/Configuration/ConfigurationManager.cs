@@ -1,10 +1,10 @@
 ﻿using Newtonsoft.Json;
 using RevitMCPSDK.API.Interfaces;
-using CEM_IAModeler.Utils;
+using CEM_RevitMCP.Utils;
 using System;
 using System.IO;
 
-namespace CEM_IAModeler.Configuration
+namespace CEM_RevitMCP.Configuration
 {
     public class ConfigurationManager
     {

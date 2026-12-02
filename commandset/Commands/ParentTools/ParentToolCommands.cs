@@ -1,10 +1,10 @@
 using Autodesk.Revit.UI;
 using Newtonsoft.Json.Linq;
 using RevitMCPSDK.API.Base;
-using CEM_IAModeler_CommandSet.Models.Common;
-using CEM_IAModeler_CommandSet.Services.ParentTools;
+using CEM_RevitMCP_CommandSet.Models.Common;
+using CEM_RevitMCP_CommandSet.Services.ParentTools;
 
-namespace CEM_IAModeler_CommandSet.Commands.ParentTools
+namespace CEM_RevitMCP_CommandSet.Commands.ParentTools
 {
     // High-level "parent" tools that collapse the IFC/link → native reconstruction
     // pipeline the AI used to hand-write as send_code_to_revit recipes. Units mm.

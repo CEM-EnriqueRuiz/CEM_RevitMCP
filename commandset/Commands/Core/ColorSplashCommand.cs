@@ -1,9 +1,9 @@
 ﻿using Autodesk.Revit.UI;
 using Newtonsoft.Json.Linq;
 using RevitMCPSDK.API.Base;
-using CEM_IAModeler_CommandSet.Services.Core;
+using CEM_RevitMCP_CommandSet.Services.Core;
 
-namespace CEM_IAModeler_CommandSet.Commands.Core
+namespace CEM_RevitMCP_CommandSet.Commands.Core
 {
     public class ColorSplashCommand : ExternalEventCommandBase
     {

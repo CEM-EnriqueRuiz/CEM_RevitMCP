@@ -1,9 +1,9 @@
 using Autodesk.Revit.UI;
 using Newtonsoft.Json.Linq;
-using CEM_IAModeler_CommandSet.Services.Delete;
+using CEM_RevitMCP_CommandSet.Services.Delete;
 using RevitMCPSDK.API.Base;
 
-namespace CEM_IAModeler_CommandSet.Commands.Delete
+namespace CEM_RevitMCP_CommandSet.Commands.Delete
 {
     public class DeleteElementCommand : ExternalEventCommandBase
     {

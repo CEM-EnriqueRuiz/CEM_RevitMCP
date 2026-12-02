@@ -1,10 +1,10 @@
 using Autodesk.Revit.UI;
 using Newtonsoft.Json.Linq;
 using RevitMCPSDK.API.Base;
-using CEM_IAModeler_CommandSet.Models.Family;
-using CEM_IAModeler_CommandSet.Services.Family;
+using CEM_RevitMCP_CommandSet.Models.Family;
+using CEM_RevitMCP_CommandSet.Services.Family;
 
-namespace CEM_IAModeler_CommandSet.Commands.Family
+namespace CEM_RevitMCP_CommandSet.Commands.Family
 {
     public class CreateFamilyTypeCommand : ExternalEventCommandBase
     {

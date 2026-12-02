@@ -4,7 +4,7 @@ using RevitMCPSDK.API.Interfaces;
 using System;
 using System.Collections.Generic;
 
-namespace CEM_IAModeler.Core
+namespace CEM_RevitMCP.Core
 {
     /// <summary>
     /// 管理外部事件的创建和生命周期

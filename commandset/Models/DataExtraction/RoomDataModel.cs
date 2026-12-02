@@ -1,6 +1,6 @@
 using Newtonsoft.Json;
 
-namespace CEM_IAModeler_CommandSet.Models.DataExtraction
+namespace CEM_RevitMCP_CommandSet.Models.DataExtraction
 {
     /// <summary>
     /// Model for room data extraction

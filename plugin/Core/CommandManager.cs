@@ -1,13 +1,13 @@
 ﻿using Autodesk.Revit.UI;
 using RevitMCPSDK.API.Interfaces;
 using RevitMCPSDK.API.Utils;
-using CEM_IAModeler.Configuration;
-using CEM_IAModeler.Utils;
+using CEM_RevitMCP.Configuration;
+using CEM_RevitMCP.Utils;
 using System;
 using System.IO;
 using System.Reflection;
 
-namespace CEM_IAModeler.Core
+namespace CEM_RevitMCP.Core
 {
     /// <summary>
     /// <para>命令管理器，负责加载和管理命令</para>

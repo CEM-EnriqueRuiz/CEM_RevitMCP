@@ -4,8 +4,8 @@ using Autodesk.Revit.DB.Mechanical;
 using Autodesk.Revit.UI;
 using Newtonsoft.Json;
 using RevitMCPSDK.API.Interfaces;
-using CEM_IAModeler_CommandSet.Models.Common;
-using CEM_IAModeler_CommandSet.Utils;
+using CEM_RevitMCP_CommandSet.Models.Common;
+using CEM_RevitMCP_CommandSet.Utils;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -15,7 +15,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Xml;
 
-namespace CEM_IAModeler_CommandSet.Services.Access
+namespace CEM_RevitMCP_CommandSet.Services.Access
 {
     public class AIElementFilterEventHandler : IExternalEventHandler, IWaitableExternalEventHandler
     {

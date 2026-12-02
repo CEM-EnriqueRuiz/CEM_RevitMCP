@@ -1,10 +1,10 @@
 using Autodesk.Revit.UI;
 using Newtonsoft.Json.Linq;
-using CEM_IAModeler_CommandSet.Models.Common;
-using CEM_IAModeler_CommandSet.Services.Core;
+using CEM_RevitMCP_CommandSet.Models.Common;
+using CEM_RevitMCP_CommandSet.Services.Core;
 using RevitMCPSDK.API.Base;
 
-namespace CEM_IAModeler_CommandSet.Commands.Core
+namespace CEM_RevitMCP_CommandSet.Commands.Core
 {
     public class SetElementParametersCommand : ExternalEventCommandBase
     {

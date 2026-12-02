@@ -8,7 +8,7 @@ using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace CEM_IAModeler_CommandSet.Utils
+namespace CEM_RevitMCP_CommandSet.Utils
 {
     public static class JsonSchemaGenerator
     {

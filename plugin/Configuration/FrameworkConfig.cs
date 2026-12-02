@@ -1,7 +1,7 @@
 ﻿using Newtonsoft.Json;
 using System.Collections.Generic;
 
-namespace CEM_IAModeler.Configuration
+namespace CEM_RevitMCP.Configuration
 {
     /// <summary>
     /// <para>框架配置类</para>

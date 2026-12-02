@@ -38,7 +38,7 @@ def test_tool_names_are_unique():
     assert len(names) == len(set(names))
 
 
-# The counts the box's skills state (cem-aimodeler and cem-revitmcp-dev, in the CEM_RevitMCP box since
+# The counts the box's skills state (cem-revitmcp and cem-revitmcp-dev, in the CEM_RevitMCP box since
 # CEMENGAL/CEM_Workspace#19, so no test reads them). A tool or command added or removed fails here: update both skills
 # in the box first, then these pins.
 SKILL_TOOL_COUNT = 125
@@ -47,6 +47,6 @@ SKILL_COMMAND_COUNT = 127
 
 def test_the_tool_and_command_counts_are_the_ones_the_box_skills_state():
     # Moved from the TS guards/modeller-pins.test.ts (the review fix batch, 2026-11-01), then off the skill files.
-    update = "update the counts in the box's cem-aimodeler and cem-revitmcp-dev skills, then this pin"
+    update = "update the counts in the box's cem-revitmcp and cem-revitmcp-dev skills, then this pin"
     assert len(ALL_TOOLS) == SKILL_TOOL_COUNT, update
     assert len(command_names()) == SKILL_COMMAND_COUNT, update

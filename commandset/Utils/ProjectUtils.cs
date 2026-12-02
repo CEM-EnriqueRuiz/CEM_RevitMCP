@@ -1,11 +1,11 @@
 ﻿using Autodesk.Revit.DB.Structure;
 using Autodesk.Revit.UI;
-using CEM_IAModeler_CommandSet.Commands;
-using CEM_IAModeler_CommandSet.Models.Common;
+using CEM_RevitMCP_CommandSet.Commands;
+using CEM_RevitMCP_CommandSet.Models.Common;
 using System.IO;
 using System.Reflection;
 
-namespace CEM_IAModeler_CommandSet.Utils
+namespace CEM_RevitMCP_CommandSet.Utils
 {
     public static class ProjectUtils
     {

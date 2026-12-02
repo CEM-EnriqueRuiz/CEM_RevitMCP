@@ -1,6 +1,6 @@
 using Newtonsoft.Json;
 
-namespace CEM_IAModeler_CommandSet.Models.Struct;
+namespace CEM_RevitMCP_CommandSet.Models.Struct;
 
 /// <summary>
 /// Model for creating structural beam framing systems

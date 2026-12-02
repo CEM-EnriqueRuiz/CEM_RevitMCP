@@ -1,0 +1,52 @@
+using System;
+using System.IO;
+using CEM_RevitMCP.Utils;
+
+namespace CEM_RevitMCP.Security
+{
+    /// <summary>
+    /// The CEM session this Revit signed in to the service with (CEMENGAL/CEM_Workspace#21): the CEM_API session token the
+    /// login dialog obtained, in <c>%LOCALAPPDATA%\Cemengal\RevitMCP\session-token</c>, readable only by the user and
+    /// SYSTEM (<see cref="ProtectedTokenFile"/>). The add-in attaches to the service with it; Claude Code's
+    /// <c>cem-revitmcp</c> entries read it as their bearer at each request (<c>python -m cem_revit_mcp --transport bridge</c>), so the same
+    /// person drives the same Revit. It is deleted when the link closes and replaced at the next sign-in; an expired one
+    /// makes the service close the link with 4401, and the ribbon command asks for the login again.
+    /// </summary>
+    public sealed class McpSessionToken : ProtectedTokenFile
+    {
+        private const string FileName = "session-token";
+
+        private McpSessionToken() { }
+
+        public static string FilePath => Path.Combine(Folder, FileName);
+
+        /// <summary>Writes the session token; throws when the file cannot be written safely.</summary>
+        public static void Save(string token)
+        {
+            if (string.IsNullOrWhiteSpace(token)) throw new ArgumentException("An empty session token", nameof(token));
+            Write(Folder, FileName, token.Trim());
+        }
+
+        /// <summary>The saved session token, or null when there is none (or it cannot be read safely).</summary>
+        public static string Read()
+        {
+            try
+            {
+                string file = FilePath;
+                if (McpLocalFiles.IsReparsePoint(file) || !File.Exists(file)) return null;
+                string token = File.ReadAllText(file).Trim();
+                return token.Length == 0 ? null : token;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary>Deletes the file when it still holds <paramref name="token"/>: a newer sign-in's is left alone.</summary>
+        public static void Delete(string token)
+        {
+            if (token != null) DeleteIfHolds(FilePath, token);
+        }
+    }
+}

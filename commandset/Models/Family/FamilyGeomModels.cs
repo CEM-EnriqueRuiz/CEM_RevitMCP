@@ -1,7 +1,7 @@
 using Newtonsoft.Json;
-using CEM_IAModeler_CommandSet.Models.Common;
+using CEM_RevitMCP_CommandSet.Models.Common;
 
-namespace CEM_IAModeler_CommandSet.Models.Family;
+namespace CEM_RevitMCP_CommandSet.Models.Family;
 
 // All of these are FAMILY-EDITOR-ONLY (doc.IsFamilyDocument). Profiles are mm.
 

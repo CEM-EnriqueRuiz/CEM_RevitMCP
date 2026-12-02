@@ -1,7 +1,7 @@
 using Autodesk.Revit.UI;
 using RevitMCPSDK.API.Interfaces;
 
-namespace CEM_IAModeler_CommandSet.Services.Test
+namespace CEM_RevitMCP_CommandSet.Services.Test
 {
     public class SayHelloEventHandler : IExternalEventHandler, IWaitableExternalEventHandler
     {

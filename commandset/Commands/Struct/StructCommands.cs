@@ -2,10 +2,10 @@ using Autodesk.Revit.DB.Structure;
 using Autodesk.Revit.UI;
 using Newtonsoft.Json.Linq;
 using RevitMCPSDK.API.Base;
-using CEM_IAModeler_CommandSet.Models.Common;
-using CEM_IAModeler_CommandSet.Services.Struct;
+using CEM_RevitMCP_CommandSet.Models.Common;
+using CEM_RevitMCP_CommandSet.Services.Struct;
 
-namespace CEM_IAModeler_CommandSet.Commands.Struct
+namespace CEM_RevitMCP_CommandSet.Commands.Struct
 {
     public class CreateBeamCommand : ExternalEventCommandBase
     {

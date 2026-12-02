@@ -10,6 +10,7 @@ from .base import Arg, ArgOr, Params, RevitTool
 TOOLS = [
     RevitTool(
         name='parent_link_extract_geometry',
+        role='lector',
         description='PARENT TOOL — read-only first step of the linked-model → native pipeline. Inspect a loaded Revit/IFC link: returns element counts by category and (optionally) per-element geometry summaries (bbox min/max and volume in mm, with the link transform applied). Use this instead of hand-writing a send_code_to_revit recipe to read a link.',
         failure='parent_link_extract_geometry failed',
         params=Params(spread=False, linkName=ArgOr(''), categories=ArgOr([]), includeGeometry=ArgOr(False), maxElements=ArgOr(500)),
@@ -42,6 +43,7 @@ TOOLS = [
     ),
     RevitTool(
         name='parent_reconstruct_native',
+        role='editor',
         description="PARENT TOOL — write. Rebuild a linked model's elements of one category as native Revit elements (robust DirectShape copy of the source solids). Idempotent: each rebuild is tagged with a CEMAI app-id and carries a back-pointer to its source element, so re-running with clearPrevious removes the prior pass first. This replaces the hand-written link→native send_code_to_revit recipes. Validate the result with parent_validate_deviation.",
         failure='parent_reconstruct_native failed',
         params=Params(spread=False, linkName=ArgOr(''), category=Arg(), mode=ArgOr('directshape'), clearPrevious=ArgOr(True), roundMm=ArgOr(5), maxElements=ArgOr(2000)),
@@ -81,6 +83,7 @@ TOOLS = [
     ),
     RevitTool(
         name='parent_solid_to_member_params',
+        role='lector',
         description="PARENT TOOL — read-only. Derive linear-member parameters from a linked element's geometry: best-fit centerline start/end, cross-section breadth×height, length and nearest level (all mm). Supply explicit linkElementIds or a category. Feed the result into struct_create_beam / struct_create_column / arch_create_wall to place fully-typed native elements.",
         failure='parent_solid_to_member_params failed',
         params=Params(spread=False, linkName=ArgOr(''), linkElementIds=ArgOr([]), category=ArgOr(''), roundMm=ArgOr(5), maxElements=ArgOr(500)),
@@ -117,6 +120,7 @@ TOOLS = [
     ),
     RevitTool(
         name='parent_validate_deviation',
+        role='lector',
         description="PARENT TOOL — read-only QC for parent_reconstruct_native. For every CEMAI-tagged native rebuild, sample the source link's surfaces and measure the distance to the nearest native face. Returns per-item avg/worst deviation (mm), the count over tolerance, and overall avg/worst. Use after reconstructing to confirm the native model matches the linked source.",
         failure='parent_validate_deviation failed',
         params=Params(spread=False, linkName=ArgOr(''), appId=ArgOr('CEMAI'), toleranceMm=ArgOr(300), maxElements=ArgOr(1000)),

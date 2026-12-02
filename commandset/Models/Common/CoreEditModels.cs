@@ -1,6 +1,6 @@
 using Newtonsoft.Json;
 
-namespace CEM_IAModeler_CommandSet.Models.Common;
+namespace CEM_RevitMCP_CommandSet.Models.Common;
 
 /// <summary>A parameter name/value override, shared by type-duplication tools.</summary>
 public class ParamOverride

@@ -1,9 +1,9 @@
 ﻿using Autodesk.Revit.UI;
 using Newtonsoft.Json.Linq;
-using CEM_IAModeler_CommandSet.Services.AnnotationComponents;
+using CEM_RevitMCP_CommandSet.Services.AnnotationComponents;
 using RevitMCPSDK.API.Base;
 
-namespace CEM_IAModeler_CommandSet.Commands.AnnotationComponents
+namespace CEM_RevitMCP_CommandSet.Commands.AnnotationComponents
 {
     public class TagWallsCommand : ExternalEventCommandBase
     {

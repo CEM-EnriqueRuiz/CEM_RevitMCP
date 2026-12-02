@@ -5,13 +5,15 @@ build-backend = "hatchling.build"
 [project]
 name = "cem-revit-mcp"
 version = "2.0.0"
-description = "Cemengal's Revit MCP server: drives Revit through the CEM_IAModeler plugin's authenticated loopback socket"
+description = "Cemengal's Revit MCP server: drives Revit through the CEM_RevitMCP plugin's authenticated loopback socket"
 requires-python = ">=3.12"
 dependencies = [
     "mcp>=1.26,<2",
     "pydantic>=2",
     "jsonschema>=4.20",
     "uvicorn>=0.30",
+    "websockets>=13",
+    "httpx>=0.27",
     "pywin32>=306; sys_platform == 'win32'",
 ]
 

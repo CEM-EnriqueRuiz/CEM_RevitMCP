@@ -14,8 +14,8 @@ $result = [ordered]@{}
 
 # --- Logger's argument escaping (CEM_CSharpExtended's EscapeForLog under the Logger's own EscapeArgs policy): what a
 # caller sends must not become a new line, or a terminal control sequence, in mcp-*.log.
-$result.logTextGone = -not [bool]$asm.GetType('CEM_IAModeler.Utils.LogText')
-$logger = $asm.GetType('CEM_IAModeler.Utils.Logger')
+$result.logTextGone = -not [bool]$asm.GetType('CEM_RevitMCP.Utils.LogText')
+$logger = $asm.GetType('CEM_RevitMCP.Utils.Logger')
 $escapeArgs = if ($logger) { $logger.GetMethod('EscapeArgs', $static, $null, [type[]]@([object[]]), $null) }
 $result.loggerEscape = [bool]$escapeArgs
 if ($escapeArgs) {
@@ -77,7 +77,7 @@ public static class TokenReader
     }
 }
 "@
-$tokenType = $asm.GetType('CEM_IAModeler.Security.McpAuthToken')
+$tokenType = $asm.GetType('CEM_RevitMCP.Security.McpAuthToken')
 $write = $tokenType.GetMethod('Write', $static, $null, [type[]]@([string], [string]), $null)
 $result.writeSeam = [bool]$write
 $file = Join-Path $Folder 'token'

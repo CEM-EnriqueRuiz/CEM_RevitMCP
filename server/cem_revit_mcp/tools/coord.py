@@ -10,6 +10,7 @@ from .base import Arg, ArgOr, Params, RevitTool
 TOOLS = [
     RevitTool(
         name='coord_audit_model',
+        role='lector',
         description='Read-only model-health audit: warning count + top recurring warnings, group type/instance counts, in-place family count, link count, design option count, unused-element count (Revit 2024+), and worksharing status. Use to triage a model before cleanup.',
         failure='coord_audit_model failed',
         params=Params(spread=False),
@@ -21,6 +22,7 @@ TOOLS = [
     ),
     RevitTool(
         name='coord_link_model',
+        role='editor',
         description='Manage linked models. action=list returns all Revit/CAD links with status and instances; load links a file by absolute path (.rvt creates a RevitLink type+instance; .dwg/.dxf/.dgn as a CAD link); reload/unload/remove act on an existing Revit link by id or name. IFC: open+link the resulting .rvt instead.',
         failure='coord_link_model failed',
         params=Params(path=ArgOr(''), linkId=ArgOr('')),
@@ -48,6 +50,7 @@ TOOLS = [
     ),
     RevitTool(
         name='coord_manage_phases',
+        role='editor',
         description="Manage phases. action=list returns phases and phase filters. action=set_element_phase sets Phase Created and/or Phase Demolished on the given elementIds (phase by name or id; pass phaseDemolished='None' to clear demolition). Per-element failures are reported, not fatal.",
         failure='coord_manage_phases failed',
         params=Params(spread=False, action=Arg(), elementIds=ArgOr([]), phaseCreated=ArgOr(''), phaseDemolished=ArgOr('')),
@@ -82,6 +85,7 @@ TOOLS = [
     ),
     RevitTool(
         name='coord_manage_worksets',
+        role='editor',
         description='Manage worksets in a WORKSHARED model (fails clearly otherwise). action=list returns user worksets; create makes one (idempotent by name); set_active sets the active workset; assign moves the given elementIds into the named workset.',
         failure='coord_manage_worksets failed',
         params=Params(name=ArgOr(''), elementIds=ArgOr([])),
@@ -112,6 +116,7 @@ TOOLS = [
     ),
     RevitTool(
         name='coord_purge_unused',
+        role='editor',
         description='Purge unused elements (unused types, patterns, materials, etc.). Requires Revit 2024+. Optionally limit to BuiltInCategory names. Set dryRun=true to report candidates (with a sample) without deleting. Returns candidate and deleted counts.',
         failure='coord_purge_unused failed',
         params=Params(spread=False, categories=ArgOr([]), dryRun=ArgOr(False)),

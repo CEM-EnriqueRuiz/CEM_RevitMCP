@@ -1,6 +1,6 @@
 using CEM_CSharpExtended.IO;
 
-namespace CEM_IAModeler.Utils
+namespace CEM_RevitMCP.Utils
 {
     /// <summary>
     /// Where the plugin writes (root decision 0031, docs/decisions/0026): its logs go to the local, self-cleaning

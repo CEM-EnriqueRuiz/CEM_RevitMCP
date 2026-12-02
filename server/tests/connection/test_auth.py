@@ -141,3 +141,17 @@ async def test_an_unreadable_token_file_names_the_windows_error_code(tmp_path):
             await client(fake, token_file).call("say_hello", {})
     assert fake.requests == []
     assert "(EPERM)" in str(error.value) or "(EISDIR)" in str(error.value)
+
+
+async def test_the_read_only_refusal_is_revits_own_message_never_a_token_mismatch_and_is_not_retried(tmp_path):
+    # CEMENGAL/CEM_Workspace#21: the local socket refuses a command that is not read-only with its own code (-33201,
+    # plugin/Security/ReadOnlyCommands.cs), not Unauthorized; found live, when the client called it a token mismatch.
+    token_file = tmp_path / "token"
+    token_file.write_text(TOKEN_A)
+    said = "Read-only on this PC: this command changes the model."
+    async with FakeRevit(TOKEN_A, error=(-33201, said)) as fake:
+        with pytest.raises(Exception) as refused:
+            await client(fake, token_file).call("send_code_to_revit", {"code": "return 1;"})
+    assert str(refused.value) == said
+    assert "token" not in str(refused.value)
+    assert len(fake.requests) == 1

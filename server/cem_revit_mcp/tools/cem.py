@@ -19,7 +19,8 @@ class CemSwapRunTool(RevitTool):
 TOOLS = [
     RevitTool(
         name='cem_open_tool',
-        description="CEMENGAL TOOL — press a button of the Cemengal ribbon tab for the user, exactly as if they clicked it: Filter Manager, Nested Manager, CopyValueTo, Convert Inventor, Numerate, Renamer (materials), Place Pipes, Review Fabrication, Sections Visibility, Export SAT files, CEM Rules, CEM Swap… Call it without 'tool' to list the buttons (label, add-in, enabled). The tool opens when this call returns; most Cemengal windows are modal, so further MCP calls time out until the user closes it (CEM Swap is modeless). Select the elements first when the tool works on the selection. It never presses CEM_AIModeler (that would cut this connection).",
+        role='editor',
+        description="CEMENGAL TOOL — press a button of the Cemengal ribbon tab for the user, exactly as if they clicked it: Filter Manager, Nested Manager, CopyValueTo, Convert Inventor, Numerate, Renamer (materials), Place Pipes, Review Fabrication, Sections Visibility, Export SAT files, CEM Rules, CEM Swap… Call it without 'tool' to list the buttons (label, add-in, enabled). The tool opens when this call returns; most Cemengal windows are modal, so further MCP calls time out until the user closes it (CEM Swap is modeless). Select the elements first when the tool works on the selection. It never presses CEM_RevitMCP (that would cut this connection).",
         failure='cem_open_tool failed',
         params=Params(spread=False, tool=ArgOr('')),
         input_schema={
@@ -36,6 +37,7 @@ TOOLS = [
     ),
     RevitTool(
         name='cem_rules_apply',
+        role='editor',
         description="CEMENGAL TOOL (CEM Rules) — run every CEM_Rules rule stored in the model (Project Information, then each type/instance) over the WHOLE model, exactly as the CEM Rules button does, and return its report: errors, failed passes, failed elements, elements owned by other users (skipped), types missing parameters, unique values suffixed _N. It writes parameters across the model: ask the user first. Some rules raise their own error dialogs in Revit, which the user must close. Editing rules is Nested Manager's job (cem_open_tool).",
         failure='cem_rules_apply failed',
         params=Params(spread=False, maxDetails=ArgOr(30)),
@@ -54,6 +56,7 @@ TOOLS = [
     ),
     RevitTool(
         name='cem_swap_find_types',
+        role='lector',
         description="CEMENGAL TOOL (CEM Swap, read-only) — the element types of the open model as CEM Swap lists them: category, family, type, how many are placed, and whether CEM Swap can place one (creatable, with the reason when not). Use it to name the 'sources' (types to replace, placed > 0) and the 'target' (creatable) of a cem_swap_run.",
         failure='cem_swap_find_types failed',
         params=Params(spread=False, text=ArgOr(''), placedOnly=ArgOr(False), max=ArgOr(100)),
@@ -80,6 +83,7 @@ TOOLS = [
     ),
     RevitTool(
         name='cem_swap_list_presets',
+        role='lector',
         description="CEMENGAL TOOL (CEM Swap, read-only) — the office's saved swaps in SwapPresets.json (the shared ACC file the CEM Swap window reads and writes): name, types to replace, new type, parameter map, offset, placement, conditions and watches. Prefer running a preset with cem_swap_run: it is what the users already validated.",
         failure='cem_swap_list_presets failed',
         params=Params(spread=False),
@@ -91,6 +95,7 @@ TOOLS = [
     ),
     RevitTool(
         name='cem_swap_remove_trial',
+        role='editor',
         description="CEMENGAL TOOL (CEM Swap) — take away the CEM Swap trial standing in the model (from cem_swap_run mode 'trial', or left by the window) and put back the type values it changed. Running cem_swap_run again already replaces the trial; use this to drop it without another.",
         failure='cem_swap_remove_trial failed',
         params=Params(spread=False),
@@ -102,6 +107,7 @@ TOOLS = [
     ),
     CemSwapRunTool(
         name='cem_swap_run',
+        role='editor',
         description="CEMENGAL TOOL (CEM Swap) — replace the placed elements of some types by another type, in the same position (level, host, work plane, flips, optional offset or one per hole) and carrying parameter values, through CEM Swap's own engine. Prefer this to placing + copying + deleting with generic tools. Give a 'preset' (cem_swap_list_presets) or an inline 'swap'. mode 'trial' (default) replaces ONE element (the selected one if it is a candidate), selects it and replaces any earlier trial: screenshot and check it, then run mode 'all' (removes the trial, replaces every candidate in one transaction = one Ctrl+Z) or cem_swap_remove_trial. Old elements are NEVER deleted: the user reviews the pairs and deletes them in the CEM Swap window (cem_open_tool 'CEM Swap'). Group members, nested components and already-replaced elements are skipped and counted.",
         failure='cem_swap_run failed',
         params=Params(spread=False, preset=ArgOr(''), swap=Arg(), mode=ArgOr('trial'), maxPairs=ArgOr(50)),

@@ -1,6 +1,6 @@
 ﻿using Autodesk.Revit.UI;
 
-namespace CEM_IAModeler.Core
+namespace CEM_RevitMCP.Core
 {
     public class Application : IExternalApplication
     {

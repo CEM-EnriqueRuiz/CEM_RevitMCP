@@ -1,10 +1,10 @@
 using Autodesk.Revit.UI;
 using Newtonsoft.Json.Linq;
 using RevitMCPSDK.API.Base;
-using CEM_IAModeler_CommandSet.Models.Common;
-using CEM_IAModeler_CommandSet.Services.AnnotationComponents;
+using CEM_RevitMCP_CommandSet.Models.Common;
+using CEM_RevitMCP_CommandSet.Services.AnnotationComponents;
 
-namespace CEM_IAModeler_CommandSet.Commands.AnnotationComponents
+namespace CEM_RevitMCP_CommandSet.Commands.AnnotationComponents
 {
     /// <summary>
     ///     Generic element tagging in a view (generalizes tag_walls / tag_rooms).

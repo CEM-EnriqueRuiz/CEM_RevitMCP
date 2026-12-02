@@ -5,7 +5,7 @@ using Nice3point.TUnit.Revit.Executors;
 using TUnit.Core;
 using TUnit.Core.Executors;
 
-namespace CEM_IAModeler_Test;
+namespace CEM_RevitMCP_Test;
 
 public class TagRoomsTests : RevitApiTest
 {
