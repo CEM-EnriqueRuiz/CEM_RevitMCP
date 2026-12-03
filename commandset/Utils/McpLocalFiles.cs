@@ -3,7 +3,8 @@ using CEM_CSharpExtended.IO;
 namespace CEM_RevitMCP_CommandSet.Utils
 {
     /// <summary>
-    /// Where the command set writes (root decision 0031, docs/decisions/0026): temporary artefacts (screenshots, shared
+    /// Where the command set writes (root decision 0031,
+    /// CEM_RevitMCP box: decisions/0026-logs-and-artefacts-in-local-temp.md): temporary artefacts (screenshots, shared
     /// parameter files, families saved only to be reloaded) go to the local, self-cleaning
     /// <c>%TEMP%\Cemengal\RevitMCP\&lt;Kind&gt;</c> through CEM_CSharpExtended's <c>CemTempFolder</c>. An MCP call never
     /// writes under ACC, nor next to the add-in, which loads from the ACC menu on colleagues' machines.

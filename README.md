@@ -1,10 +1,10 @@
 [![Cover Image](./assets/cover.png?v=2)](https://github.com/mcp-servers-for-revit/mcp-servers-for-revit)
 
-# mcp-servers-for-revit
+# CEM_RevitMCP
 
 **Connect AI assistants to Autodesk Revit via the Model Context Protocol.**
 
-mcp-servers-for-revit enables AI clients like Claude, Cline, and other MCP-compatible tools to read, create, modify, and delete elements in Revit projects. It consists of three components: a TypeScript MCP server that exposes tools to AI, a C# Revit add-in that bridges commands into Revit, and a command set that implements the actual Revit API operations.
+CEM_RevitMCP enables AI clients like Claude, Cline, and other MCP-compatible tools to read, create, modify, and delete elements in Revit projects. It consists of three components: a Python MCP server (`cem-revit-mcp`, in `server/`) that exposes tools to AI, a C# Revit add-in (`CEM_RevitMCP`) that bridges commands into Revit, and a command set (`CEM_RevitMCP_CommandSet`) that implements the actual Revit API operations.
 
 > [!NOTE]
 > This is a fork of the original [revit-mcp](https://github.com/mcp-servers-for-revit/revit-mcp) project with additional tools and functionality improvements.
@@ -20,7 +20,7 @@ flowchart LR
     Revit["Revit API"]
 
     Client <-->|stdio| Server
-    Server <-->|WebSocket| Plugin
+    Server <-->|TCP socket| Plugin
     Plugin -->|loads| CommandSet
     CommandSet -->|executes| Revit
 ```
@@ -32,34 +32,23 @@ The **MCP Server** (Python, in this fork) translates tool calls from AI clients 
 - **Python 3.12+** on Windows (for the MCP server)
 - **Autodesk Revit 2020 - 2026** (any supported version)
 
-## Quick Start (Using a Release)
+## Quick Start
 
-1. Download the ZIP for your Revit version from the [Releases](https://github.com/mcp-servers-for-revit/mcp-servers-for-revit/releases) page (e.g., `mcp-servers-for-revit-v1.0.0-Revit2025.zip`)
+This fork has no release ZIP. The add-in and the command set reach Revit through CEM_RibbonUI (sibling `CEM_RevitAPI`
+repo), which deploys them under `%AppData%\Autodesk\Revit\Addins\<version>\CEM_RibbonUI\`:
 
-2. Extract the ZIP and copy the contents to your Revit addins folder:
-   ```
-   %AppData%\Autodesk\Revit\Addins\<your Revit version>\
-   ```
-   After copying you should have:
-   ```
-   Addins/2025/
-   ├── mcp-servers-for-revit.addin
-   └── revit_mcp_plugin/
-       ├── RevitMCPPlugin.dll
-       ├── ...
-       └── Commands/
-           └── RevitMCPCommandSet/
-               ├── command.json
-               └── 2025/
-                   ├── RevitMCPCommandSet.dll
-                   └── ...
-   ```
+```
+CEM_RibbonUI/
+├── CEM_RevitMCP.dll
+├── ...
+└── Commands/
+    ├── commandRegistry.json   # command.json
+    ├── CEM_RevitMCP_CommandSet.dll
+    └── ...
+```
 
-3. Configure the MCP server in your AI client (see [MCP Server Setup](#mcp-server-setup))
-
-4. Start Revit — if prompted about an unknown add-in, click **Always Load**
-
-5. In Revit, click the **Settings** button on the mcp-servers-for-revit ribbon tab, enable the commands you want to use, and click **Save**
+1. Configure the MCP server in your AI client (see [MCP Server Setup](#mcp-server-setup))
+2. In Revit, press **CEM_RevitMCP** in the Cemengal tab (see `CEM_RevitMCP box: workflows/build-and-deploy.md`)
 
 ## MCP Server Setup
 
@@ -108,53 +97,11 @@ Restart Claude Desktop. When you see the hammer icon, the MCP server is connecte
 
 ![Claude Desktop connection](./assets/claude.png)
 
-## Revit Plugin Setup
-
-If using a release ZIP, the plugin is already included. For manual installation:
-
-1. Build the plugin from `plugin/` (see [Development](#development))
-2. Copy `mcp-servers-for-revit.addin` to `%AppData%\Autodesk\Revit\Addins\<version>\`
-3. Copy the `revit_mcp_plugin/` folder to the same addins directory
-
-## Command Set Setup
-
-If using a release ZIP, the command set is pre-installed inside the plugin. For manual installation:
-
-1. Build the command set from `commandset/` (see [Development](#development))
-2. Inside the plugin's installation directory, create `Commands/RevitMCPCommandSet/<year>/`
-3. Copy the built DLLs into that folder
-4. Copy `command.json` (from repo root) into `Commands/RevitMCPCommandSet/`
-
 ## Supported Tools
 
-| Tool | Description |
-| ---- | ----------- |
-| `get_current_view_info` | Get current active view info |
-| `get_current_view_elements` | Get elements from the current active view |
-| `get_available_family_types` | Get available family types in current project |
-| `get_selected_elements` | Get currently selected elements |
-| `get_material_quantities` | Calculate material quantities and takeoffs |
-| `ai_element_filter` | Intelligent element querying tool for AI assistants |
-| `analyze_model_statistics` | Analyze model complexity with element counts |
-| `create_point_based_element` | Create point-based elements (door, window, furniture) |
-| `create_line_based_element` | Create line-based elements (wall, beam, pipe) |
-| `create_surface_based_element` | Create surface-based elements (floor, ceiling, roof) |
-| `create_grid` | Create a grid system with smart spacing generation |
-| `create_level` | Create levels at specified elevations |
-| `create_room` | Create and place rooms at specified locations |
-| `create_dimensions` | Create dimension annotations in the current view |
-| `create_structural_framing_system` | Create a structural beam framing system |
-| `delete_element` | Delete elements by ID |
-| `operate_element` | Operate on elements (select, setColor, hide, etc.) |
-| `color_elements` | Color elements based on a parameter value |
-| `tag_all_walls` | Tag all walls in the current view |
-| `tag_all_rooms` | Tag all rooms in the current view |
-| `export_room_data` | Export all room data from the project |
-| `store_project_data` | Store project metadata in local database |
-| `store_room_data` | Store room metadata in local database |
-| `query_stored_data` | Query stored project and room data |
-| `send_code_to_revit` | Send C# code to Revit to execute |
-| `say_hello` | Display a greeting dialog in Revit (connection test) |
+The server exposes 125 tools, one `RevitTool` each in `server/cem_revit_mcp/tools/<domain>.py`, and a client sees the
+ones its CEM role reaches (lector 26, editor 124, admin 125; the default mode the 26 read-only ones). An MCP client's
+`tools/list` gives the current list; [server/README.md](server/README.md) describes the server.
 
 ## Testing
 
@@ -251,21 +198,22 @@ python -m venv .venv
 
 ### Revit Plugin + Command Set
 
-Open `mcp-servers-for-revit.sln` in Visual Studio. The solution contains both the plugin and command set projects. Build configurations target Revit 2020-2026:
+Open `CEM_RevitMCP.sln` in Visual Studio. The solution contains the plugin (`plugin/CEM_RevitMCP.csproj`) and command set (`commandset/CEM_RevitMCP_CommandSet.csproj`) projects. Build configurations target Revit 2020-2026:
 
 - **Revit 2020-2024**: .NET Framework 4.8 (`Release R20` through `Release R24`)
 - **Revit 2025-2026**: .NET 8 (`Release R25`, `Release R26`)
 
-Building the solution automatically assembles the complete deployable layout in `plugin/bin/AddIn <year> <config>/` - the command set is copied into the plugin's `Commands/` folder as part of the build.
+In a Cemengal checkout, CEM_RibbonUI's build stages and deploys both (with Revit closed); a build of either project
+alone only compiles (for the command set, pass `-p:CemRibbonHostBuild=true`).
 
 ## Project Structure
 
 ```
-mcp-servers-for-revit/
-├── mcp-servers-for-revit.sln    # Combined solution (plugin + commandset + tests)
+CEM_RevitMCP/
+├── CEM_RevitMCP.sln # Combined solution (plugin + commandset + tests)
 ├── command.json     # Command set manifest
 ├── server/          # MCP server (Python) - tools exposed to AI clients
-├── plugin/          # Revit add-in (C#) - WebSocket bridge inside Revit
+├── plugin/          # Revit add-in (C#) - socket bridge inside Revit
 ├── commandset/      # Command implementations (C#) - Revit API operations
 ├── tests/           # Integration tests (C#) - TUnit tests against live Revit
 ├── assets/          # Images for documentation

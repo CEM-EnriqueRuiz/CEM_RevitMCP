@@ -1,4 +1,5 @@
-"""Pins decision 0022 (docs/decisions/0022-local-shared-secret-handshake.md, SEC-5) in the plugin's C# source.
+"""Pins decision 0022 (CEM_RevitMCP box: decisions/0022-local-shared-secret-handshake.md, SEC-5) in the plugin's C#
+source.
 
 The C# runs only inside Revit (exempt, 0016), as test_no_acc_writes.py does for root decision 0031. The Revit socket
 runs any C# through send_code_to_revit, and this machine has other local accounts (the Codex sandbox) that can reach

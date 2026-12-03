@@ -20,26 +20,27 @@ with eyes (`take_screenshot`) to evaluate and iterate.
 ## 1. The two projects + the socket chain
 
 ```
-Claude (MCP client) ─► local Python server (server/, python -m cem_revit_mcp) ─► TCP :8080 ─► RevitMCPPlugin ─► RevitMCPCommandSet (the 120 commands)
+Claude (MCP client) ─► local Python server (server/, python -m cem_revit_mcp) ─► TCP :8080 ─► CEM_RevitMCP (plugin/) ─► CEM_RevitMCP_CommandSet (the commands in command.json)
 ```
 
 - **`server/`** (Python, `cem_revit_mcp`) — what the LLM sees. One `RevitTool` per tool in
   `server/cem_revit_mcp/tools/<domain>.py`, listed in each module's `TOOLS`. No other wiring.
 - **`commandset/`** (C#, runs in Revit) — Command + EventHandler + Model DTOs per tool. One monolithic
-  `RevitMCPCommandSet.dll` per Revit version (2020–2026).
+  `CEM_RevitMCP_CommandSet.dll` per Revit version (2020–2026).
 - **`plugin/`** (C#) — the socket service, command registry/dispatch (`CommandExecutor`), external-event
   plumbing. Commands resolve **purely by `CommandName` string** (reflection in `CommandManager`), so
   folders and namespaces are organisational only — runtime never depends on them.
 - **`command.json`** (root) — the registry copied to `Commands/commandRegistry.json` by the CEM_RibbonUI
   build. Single source of truth for which commands exist.
 
-### Audit trails (on disk, next to the model work)
-Two fail-soft, timestamped logs under `…\05-CEMAIModeler\` (hardcoded today; TODO make configurable):
+### Audit trails (on disk, local and self-cleaning)
+Fail-soft, timestamped files under `%TEMP%\Cemengal\RevitMCP\`, never under ACC nor next to the add-in (root
+decision 0031, `CEM_RevitMCP box: decisions/0026-logs-and-artefacts-in-local-temp.md`):
 - **`Screenshots\`** — optional PNG per `take_screenshot`.
-- **`Log\`** — JSONL one line per *every* tool call (`plugin/Utils/ActionLogger.cs`, written at
-  `CommandExecutor`): `ts, tool, input, ok, result`. `send_code_to_revit` bodies are omitted — the C#
-  is deliberately not persisted anywhere (a per-call `Recipes\` dump was removed as noise). This is
-  how a whole AI session is evaluated after the fact.
+- **`actions-yyyyMMdd.jsonl`** — one line per *every* tool call (`plugin/Utils/ActionLogger.cs`, written at
+  `CommandExecutor`): `ts, tool, input, ok, result`. `send_code_to_revit` bodies are omitted there; the exact code
+  it runs is traced to `code\` (`CEM_RevitMCP box: decisions/0027-send-code-scripts-traced-to-local-temp.md`).
+  This is how a whole AI session is evaluated after the fact.
 
 ---
 
@@ -68,7 +69,8 @@ domains. The only real "appearance" namespace is `DB.Visual` → `viz_*`.
 - **Domain tools:** `domain_verb_noun` — `arch_create_wall`, `mep_create_duct`, `family_load`,
   `struct_create_beam`, `coord_link_model`, `viz_create_material`, `parent_*`.
 - **The prefix == the pack == the folder == the namespace == the future persona-filter key.** A persona is
-  just a system prompt + a tool subset selected by prefix (no C# changes); deferred for now (all tools exposed).
+  just a system prompt + a tool subset selected by prefix (no C# changes). Personas were superseded by CEM roles
+  (CEMENGAL/CEM_Workspace#21): each tool carries `role=` lector, editor or admin, and a caller sees its role's tools.
 
 ---
 
@@ -82,7 +84,7 @@ commandset/Commands/{Core, Access, Architecture, Mep, Family, Struct, Views, Ann
                      DataExtraction, Delete, Test, ExecuteDynamicCode, ParentTools}/
 commandset/Services/{ … same domains … }/
 commandset/Models/{Common, Architecture, Mep, Family, Struct, Views, AnnotationComponents, DataExtraction}/
-server/src/tools/                 (flat; names self-group by prefix)
+server/cem_revit_mcp/tools/<domain>.py   (one module per domain; names self-group by prefix)
 ```
 
 - `Core` is the catch-all flat-name pack (also currently holds the `coord_*`, `viz_*`, style and DB-gap
@@ -114,10 +116,10 @@ commandset/Services/<Domain>/MyEventHandler.cs: IExternalEventHandler   — do R
 commandset/Models/<Domain>/MyModels.cs        : request/result DTOs ([JsonProperty])
         │  registered in
         ▼
-command.json  →  { "commandName":"my_command", "description":"…", "assemblyPath":"RevitMCPCommandSet.dll" }
+command.json  →  { "commandName":"my_command", "description":"…", "assemblyPath":"CEM_RevitMCP_CommandSet.dll" }
 ```
 
-The three names that MUST be identical: the TS `server.tool("name")`, the C# `CommandName => "name"`,
+The three names that MUST be identical: the Python `RevitTool` `name`, the C# `CommandName => "name"`,
 and the `command.json` `commandName`.
 
 > **Why the EventHandler dance:** the socket receives the request on a background thread; the Revit API only
@@ -162,7 +164,7 @@ them); a `RevitTool` in the domain module's `TOOLS`.
 8. **`verb_noun` snake_case**, domain-prefixed for non-core.
 
 ### Build & deploy checklist (per batch)
-1. `dotnet build commandset\RevitMCPCommandSet.csproj -c "Debug R24" -p:Platform=x64` (`-p:DeployRevitAddin=false` to compile without deploying).
+1. `dotnet build commandset\CEM_RevitMCP_CommandSet.csproj -c "Debug R24" -p:Platform=x64` (`-p:CemRibbonHostBuild=true` to compile without deploying).
 2. Add `command.json` entries; add a `RevitTool` in `server/cem_revit_mcp/tools/<domain>.py`; run the tests (`cd server; .venv\Scripts\python.exe -m pytest -q`).
 3. Rebuild CEM_RibbonUI **with Revit closed** (it stages `Commands\` + `commandRegistry.json` next to the plugin and deploys). A locked-DLL `MSB3231` here = the deploy step, not a code error.
 4. In Revit click **CEM_RevitMCP** to start the server; point the MCP client at `server\.venv\Scripts\python.exe -m cem_revit_mcp`.
@@ -276,10 +278,10 @@ and loads the background commands). Leave the project active.
 - C. Family: `family_open_session` an .rfa → `family_create_extrusion` (try a hollow profile on a sloped `planeDef` + a `material`) → `family_save_session(save, loadIntoProject)`. In a project doc the editor-only tools should fail clearly.
 
 **Pass = ** read-only returns data; creation returns `Success:true` + ids that actually appear in Revit;
-family-editor tools succeed in an .rfa and fail clearly in a project. Afterwards the `Log\actions_*.jsonl`
+family-editor tools succeed in an .rfa and fail clearly in a project. Afterwards `%TEMP%\Cemengal\RevitMCP\actions-*.jsonl`
 should show `family_*`/`arch_*` calls rather than `send_code_to_revit`.
 
-**Triage:** "connect to revit client failed" → server not started / wrong port. Tools missing → client on
-upstream's npm package (use the local Python server). "Command not found" → registry not
+**Triage:** "connect to revit client failed" → server not started / wrong port. Tools missing → your CEM role doesn't reach
+them, the read-only default (26 tools), or a client on upstream's npm package (use the local Python server). "Command not found" → registry not
 deployed / name mismatch. "No <X>Type available" → project lacks that type. 0 commands loaded → rebuild
 CEM_RibbonUI **with Revit closed**.

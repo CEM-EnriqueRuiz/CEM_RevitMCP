@@ -1,5 +1,5 @@
 """The input schemas of the cem_* tools: the Cemengal add-ins of the sibling CEM_RevitAPI repo reached through the MCP
-(docs/concepts/cemengal-addins-via-mcp.md). Ported from the TS tools/cem_tools.test.ts.
+(CEM_RevitMCP box: concepts/cemengal-addins-via-mcp.md). Ported from the TS tools/cem_tools.test.ts.
 
 The inline swap is parsed in C# by CEM Swap's own SwapPresetStore; the schema keeps the LLM inside the shape and enums
 that parser accepts (0025). The C# side (commandset/Services/Cemengal) runs only inside Revit and is exempt (0016).

@@ -1,4 +1,4 @@
-"""Decision 0022 (docs/decisions/0022-local-shared-secret-handshake.md, SEC-5) on the client side.
+"""Decision 0022 (CEM_RevitMCP box: decisions/0022-local-shared-secret-handshake.md, SEC-5) on the client side.
 
 The server reads the token the Revit plugin writes at each listener start (%LOCALAPPDATA%\\Cemengal\\RevitMCP\\token)
 and sends it as the `auth` param of every request. On an Unauthorized answer (Revit restarted and wrote a new token) it

@@ -1,4 +1,4 @@
-"""export_view_image's input schema (Core flat name, Views folder; docs/modules/toolset.md).
+"""export_view_image's input schema (Core flat name, Views folder; CEM_RevitMCP box: modules/toolset.md).
 
 Ported from the TS tools/export_view_image.test.ts. One view of the active document to a PNG under
 %TEMP%\\Cemengal\\RevitMCP\\images: by id or by name (the active view when neither), the pixel size, and an optional

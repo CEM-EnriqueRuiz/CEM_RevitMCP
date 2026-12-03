@@ -73,8 +73,8 @@
 
     <!-- Temporary artefacts (screenshots, shared parameter files, families saved to be reloaded) go to the local,
          self-cleaning %TEMP%\Cemengal\RevitMCP\<Kind> through CemTempFolder, never under ACC nor next to the add-in
-         (root decision 0031, docs/decisions/0026). The CEM_RibbonUI stage copies CEM_CSharpExtended.dll into Commands\
-         with the rest of this output. GlobalPropertiesToRemove: the same build of it the add-ins below use. -->
+         (root decision 0031, CEM_RevitMCP box: decisions/0026-logs-and-artefacts-in-local-temp.md). The CEM_RibbonUI
+         stage copies CEM_CSharpExtended.dll into Commands\ with the rest of this output. GlobalPropertiesToRemove: the same build of it the add-ins below use. -->
     <ItemGroup>
         <ProjectReference Include="..\..\..\CEM_CSharpExtended\CEM_CSharpExtended\CEM_CSharpExtended.csproj" GlobalPropertiesToRemove="CemRibbonHostBuild" />
     </ItemGroup>

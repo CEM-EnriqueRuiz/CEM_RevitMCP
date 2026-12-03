@@ -10,8 +10,8 @@ from cem_revit_mcp.tools import ALL_TOOLS
 
 from .paths import REPO
 
-# Commands registered in command.json with no MCP tool, and why (docs/modules/toolset.md). Deliberate: tag_walls and
-# tag_rooms were consolidated into the single tag_elements tool, and the C# side still serves both names. The TS server
+# Commands registered in command.json with no MCP tool, and why (CEM_RevitMCP box: modules/toolset.md). Deliberate:
+# tag_walls and tag_rooms were consolidated into the single tag_elements tool, and the C# side still serves both names. The TS server
 # had no tool for them either.
 COMMANDS_WITHOUT_A_TOOL = {
     "tag_walls": "consolidated into tag_elements",

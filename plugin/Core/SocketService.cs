@@ -22,8 +22,8 @@ namespace CEM_RevitMCP.Core
         /// <summary>
         /// Interface the listener binds to. CEM divergence from upstream (which binds IPAddress.Any):
         /// the socket accepts arbitrary C# through send_code_to_revit, so it must never be reachable from
-        /// the network. The TS server connects to 127.0.0.1 explicitly
-        /// (server/src/utils/ConnectionManager.ts) so it does not depend on how 'localhost' resolves.
+        /// the network. The Python server connects to 127.0.0.1 explicitly
+        /// (server/cem_revit_mcp/connection.py) so it does not depend on how 'localhost' resolves.
         /// Other local accounts can still reach it; each request must carry the listener's token
         /// (decision 0022, <see cref="McpAuthToken"/>).
         /// </summary>

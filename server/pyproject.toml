@@ -17,7 +17,7 @@ dependencies = [
     "pywin32>=306; sys_platform == 'win32'",
 ]
 
-# The test runner, for development only (docs/workflows/test.md)
+# The test runner, for development only (CEM_RevitMCP box: workflows/test.md)
 [project.optional-dependencies]
 dev = ["pytest>=8"]
 

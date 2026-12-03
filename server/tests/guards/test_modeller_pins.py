@@ -1,11 +1,12 @@
 """Pins the modelling agent's fixes (2026-11-01) in the C# source, which runs only inside Revit (exempt, 0016).
 
 1. family_open_session leaves the opened .rfa as the ACTIVE document, which the family_* editor tools act on
-   (docs/modules/family-editing.md); family_save_session re-activates the project before it closes the family.
+   (CEM_RevitMCP box: modules/family-editing.md); family_save_session re-activates the project before it closes the
+   family.
 2. send_code_to_revit traces the exact code it runs to %TEMP%\\Cemengal\\RevitMCP\\code, and logs a snippet that ends
-   after the timeout as a late completion (docs/decisions/0027-send-code-scripts-traced-to-local-temp.md).
+   after the timeout as a late completion (CEM_RevitMCP box: decisions/0027-send-code-scripts-traced-to-local-temp.md).
 3. export_view_image applies the detail level only for the export, in a transaction group that is always rolled back,
-   writes under images\\, and is tagged read in command.json (docs/modules/toolset.md).
+   writes under images\\, and is tagged read in command.json (CEM_RevitMCP box: modules/toolset.md).
 Ported from the TS guards/modeller-pins.test.ts, pin for pin. The skills' counts moved to test_command_registry.py,
 which counts the Python server's tools.
 """

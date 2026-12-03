@@ -3,7 +3,8 @@ using CEM_CSharpExtended.IO;
 namespace CEM_RevitMCP.Utils
 {
     /// <summary>
-    /// Where the plugin writes (root decision 0031, docs/decisions/0026): its logs go to the local, self-cleaning
+    /// Where the plugin writes (root decision 0031,
+    /// CEM_RevitMCP box: decisions/0026-logs-and-artefacts-in-local-temp.md): its logs go to the local, self-cleaning
     /// <c>%TEMP%\Cemengal\RevitMCP</c> through CEM_CSharpExtended's <c>CemTempFolder</c>, never next to this DLL, which
     /// loads from the ACC menu on colleagues' machines. The socket's token goes to <c>%LOCALAPPDATA%\Cemengal\RevitMCP</c>
     /// (decision 0022, <see cref="Security.McpAuthToken"/>).

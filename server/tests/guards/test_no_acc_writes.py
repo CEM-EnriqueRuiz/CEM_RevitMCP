@@ -1,5 +1,5 @@
-"""Root decision 0031 (docs/decisions/0026-logs-and-artefacts-in-local-temp.md): nothing of ours writes under ACC or
-next to its own code.
+"""Root decision 0031 (CEM_RevitMCP box: decisions/0026-logs-and-artefacts-in-local-temp.md): nothing of ours
+writes under ACC or next to its own code.
 
 On colleagues' machines the plugin loads from the ACC menu, so a write beside it, or into a hard-coded ACCDocs path, is
 synced to the whole team. Logs and temporary artefacts go to %TEMP%\\Cemengal\\RevitMCP through CEM_CSharpExtended's

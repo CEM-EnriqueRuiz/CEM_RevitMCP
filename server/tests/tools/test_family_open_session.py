@@ -1,4 +1,4 @@
-"""family_open_session's input schema (docs/modules/family-editing.md).
+"""family_open_session's input schema (CEM_RevitMCP box: modules/family-editing.md).
 
 Ported from the TS tools/family_open_session.test.ts. hostDocument (QA-2, 2026-11-01): a second open by familyName
 must not search the active family's nested families; the host defaults to the open project, and hostDocument names

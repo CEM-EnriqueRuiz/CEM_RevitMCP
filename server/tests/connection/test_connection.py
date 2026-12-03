@@ -1,4 +1,4 @@
-"""The socket client's target and framing (docs/decisions/0021-loopback-only-socket.md).
+"""The socket client's target and framing (CEM_RevitMCP box: decisions/0021-loopback-only-socket.md).
 
 The Revit plugin binds SocketService.BindAddress = IPAddress.Loopback (127.0.0.1 only), so the client connects to
 127.0.0.1 explicitly, never 'localhost'. As the TS ConnectionManager/SocketClient did: a new socket per call, calls
