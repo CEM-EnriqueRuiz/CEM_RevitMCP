@@ -88,8 +88,8 @@ def test_a_loopback_https_address_is_accepted(url):
 
 # Where CEM_API is: always this machine, on CEM_API's own port rule (CEM_PythonExtended's
 # cem_python_extended/utils/public_url.py: CEM_API_PORT, else 443), so the same code finds the dev CEM_API on a developer's
-# PC (443, what a Debug add-in signs in to) and production's on NES (run_service.sh sets 7443, as run_production.sh does).
-# No setting names another host.
+# PC (443, what a Debug add-in signs in to) and production's on NES (run_service.sh sets 7443, the port CEM_APIProxy's
+# run.py production gives its Caddy). No setting names another host.
 
 
 @pytest.mark.parametrize("env, url", [({}, "https://localhost:443"), ({"CEM_API_PORT": ""}, "https://localhost:443"),

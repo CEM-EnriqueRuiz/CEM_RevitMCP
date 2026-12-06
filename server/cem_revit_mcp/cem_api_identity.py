@@ -7,9 +7,9 @@ Revit add-in's dialog); the service then asks CEM_API one thing, through a route
 
 CEM_API is always on this machine, at CEM_API's own port rule (CEM_PythonExtended's cem_python_extended/utils/public_url.py:
 `CEM_API_PORT`, else 443): the dev CEM_API on a developer's PC, which a Debug add-in signs in to, and production's on NES,
-where run_service.sh sets 7443 as run_production.sh does. Cloudflare publishes both as cemengal.app; the service never
-reaches CEM_API through it. The address must be https:// on localhost or 127.0.0.1, so nothing can send a token off this
-machine.
+where run_service.sh sets 7443, the port CEM_APIProxy's run.py production gives its Caddy. Cloudflare publishes both as
+cemengal.app; the service never reaches CEM_API through it. The address must be https:// on localhost or 127.0.0.1, so
+nothing can send a token off this machine.
 
 Only a token CEM_API refuses (401 or 403 from `/auth/me`, an inactive user, a role it does not define) means "sign in
 again"; any other answer (a 5xx, a 404, a body that is not a user) or no answer at all is the sign-in service being
@@ -54,7 +54,7 @@ class IdentityRefused(Exception):
 class CemApiIdentity:
     LOOPBACK = ("localhost", "127.0.0.1")
     PORT_ENV = "CEM_API_PORT"  # CEM_API's own (CEM_PythonExtended/cem_python_extended/utils/public_url.py)
-    DEFAULT_PORT = 443  # CEM_API's default, the dev server; production's CEM_APIProxy/run_production.sh sets 7443
+    DEFAULT_PORT = 443  # CEM_API's default, the dev server; production's 7443 is what CEM_APIProxy's run.py gives Caddy
     TTL_SECONDS = 60
     TIMEOUT_SECONDS = 10
     REFUSED = (401, 403)  # the only answers that mean "this token is not valid": sign in again

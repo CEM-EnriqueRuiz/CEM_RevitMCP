@@ -3,20 +3,24 @@
 # run_service.sh -- start the RevitMCP service on NES, beside CEM_API (CEMENGAL/CEM_Workspace#21).
 #
 # The service is `python -m cem_revit_mcp --transport service`: plain HTTP on 127.0.0.1:7445 only. It is never bound to
-# 0.0.0.0: the outside reaches it solely through the Cloudflare Tunnel that CEM_API's run_production.sh starts, which
-# terminates TLS at the edge, by its rule for https://cemengal.app/revit/* -> http://localhost:7445, placed before the
-# catch-all to CEM_API. People sign in with CEM_API's own login; the service asks CEM_API on this machine who each token
-# is (GET /auth/me), at https://localhost:$CEM_API_PORT, which this script sets to production's 7443 as run_production.sh
-# does, verifying CEM_API's self-signed localhost certificate (CEM_APIProxy/certs). This script starts and stops the service
-# only; the tunnel is CEM_API's script's. On a developer's PC, `python -m cem_revit_mcp --transport service` alone asks the
-# dev CEM_API (443, CEM_API's default), the one a Debug add-in signs in to.
+# 0.0.0.0: the outside reaches it solely through the Cloudflare Tunnel that CEM_APIProxy's run_production.sh starts (the
+# Windows service Cloudflared), which terminates TLS at the edge, by its rule for https://cemengal.app with the path
+# ^/revit/(mcp|connect)$ -> http://localhost:7445, placed before the catch-all to CEM_API. Only the service's two paths:
+# a revit/* rule would shadow CEM_API's own /revit routes (/revit/parameters on the system service, /revit/revit_model_*
+# and /revit/check_*/view on raw). People sign in with CEM_API's own login; the service asks CEM_API on this machine who
+# each token is (GET /auth/me), at https://localhost:$CEM_API_PORT, which this script sets to production's 7443, the
+# port CEM_APIProxy's run.py production gives its Caddy, verifying the self-signed localhost certificate Caddy presents
+# (CEM_APIProxy/certs). This script starts and stops the service only; the tunnel is CEM_APIProxy's run_production.sh's.
+# On a developer's PC, `python -m cem_revit_mcp --transport service` alone asks the dev CEM_API (443, CEM_API's
+# default), the one a Debug add-in signs in to.
 #
 # Run from Git Bash on NES:
 #     server/run_service.sh           start the service in the foreground; a service already on :7445 is replaced
 #     server/run_service.sh --stop    stop the service
 #
 # Overrides (environment): CEM_REVITMCP_PYTHON (default: server/.venv's python.exe), CEM_REVITMCP_SERVICE_PORT (7445),
-# CEM_REVITMCP_CEM_API_CERT (the certificate CEM_API presents, default CEM_APIProxy/certs/localhost-cert.pem beside this repo).
+# CEM_REVITMCP_CEM_API_CERT (the certificate CEM_API presents, default CEM_APIProxy/certs/localhost-cert.pem in the
+# workspace folder that holds CEM_IA).
 #
 # It only ever kills the listener on the service's port, and only when that is this venv's Python running the service;
 # anything else on the port stops the script with an error. Ctrl-C stops the service.
@@ -27,7 +31,8 @@ SERVER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CERTS_DIR="$(cd "$SERVER_DIR/../../.." && pwd)/CEM_APIProxy/certs"
 PORT="${CEM_REVITMCP_SERVICE_PORT:-7445}"
 PYTHON="${CEM_REVITMCP_PYTHON:-$SERVER_DIR/.venv/Scripts/python.exe}"
-# Production's CEM_API port, as CEM_APIProxy/run_production.sh sets it; a machine CEM_API_PORT does not move production.
+# Production's CEM_API port, as CEM_APIProxy's run.py production gives it to Caddy (services.json); a machine
+# CEM_API_PORT does not move production.
 PROD_CEM_API_PORT=7443
 CEM_API_CERT="${CEM_REVITMCP_CEM_API_CERT:-$CERTS_DIR/localhost-cert.pem}"
 SERVICE_RE='-m[[:space:]]+cem_revit_mcp[[:space:]]+--transport[[:space:]]+service'
@@ -36,7 +41,8 @@ log()  { printf '\033[36m==>\033[0m %s\n' "$*"; }
 err()  { printf '\033[31mERROR:\033[0m %s\n' "$*" >&2; }
 die()  { err "$*"; exit 1; }
 
-# The PID listening on the service's port; nothing when it is free (see run_production.sh: every listener, then filtered).
+# The PID listening on the service's port; nothing when it is free (see CEM_APIProxy/run_production.sh: every
+# listener, then filtered).
 port_owner() {
   powershell.exe -NoProfile -Command "
     Get-NetTCPConnection -State Listen -ErrorAction Stop |
