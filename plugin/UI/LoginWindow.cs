@@ -82,13 +82,14 @@ namespace CEM_RevitMCP.UI
             return answer;
         }
 
-        // The signed-in account and its role (CEMENGAL/CEM_Workspace#21), through CemApiClient's own request layer. The
-        // sign-in stands without it: the "connected" dialog then names the session instead.
+        // The signed-in account and its role (CEMENGAL/CEM_Workspace#21), through CemApiClient's own call for it,
+        // GetMeAsync: no CEM_API route is spelled here (root 0023). The sign-in stands without it: the "connected"
+        // dialog then names the session instead.
         private static async Task<ConnectedAccount> MeAsync(CemApiClient client)
         {
             try
             {
-                return ConnectedAccount.FromMe(await client.GetStringAsync("/auth/me"));
+                return ConnectedAccount.FromMe(await client.GetMeAsync());
             }
             catch (CemApiException)
             {

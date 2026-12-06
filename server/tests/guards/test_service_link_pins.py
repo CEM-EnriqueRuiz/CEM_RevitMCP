@@ -333,6 +333,7 @@ def test_the_keep_pin_catches_a_session_lost_to_an_outage(old, new):
 
 # The "connected" dialog names the account and its role (found live 2026-12-01: an admin read the old wording as
 # read-only). The role comes from CEM_API's /auth/me through CemApiClient, after the login, never from the add-in alone.
+# The login spells no CEM_API route: it calls CemApiClient.GetMeAsync (root 0023, CEMENGAL/CEM_Workspace#21).
 
 
 class Account:
@@ -341,8 +342,8 @@ class Account:
         wrong = []
         if not re.search(r"Token = client\.AccessToken;\s*Account = await MeAsync\(client\);", login):
             wrong.append("the login does not ask /auth/me for the account right after signing in")
-        if not re.search(r'ConnectedAccount\.FromMe\(await client\.GetStringAsync\("/auth/me"\)', login):
-            wrong.append("the account is not read from CEM_API's /auth/me through CemApiClient")
+        if not re.search(r"ConnectedAccount\.FromMe\(await client\.GetMeAsync\(\)\)", login):
+            wrong.append("the account is not read from CEM_API's /auth/me through CemApiClient.GetMeAsync")
         return wrong
 
     @staticmethod
@@ -366,8 +367,10 @@ def test_the_connected_dialog_names_the_account_and_role_from_auth_me():
     "old, new",
     [
         ("Account = await MeAsync(client);", ""),
-        ('client.GetStringAsync("/auth/me")', 'client.GetStringAsync("/auth/whoami")'),
+        ("client.GetMeAsync()", 'client.GetStringAsync("/auth/whoami")'),
+        ("client.GetMeAsync()", 'client.GetStringAsync("/auth/me")'),
     ],
+    ids=["no-ask", "other-route", "route-spelled"],
 )
 def test_the_account_pin_catches_a_login_that_does_not_ask_auth_me(old, new):
     text = code(LOGIN)
