@@ -7,7 +7,7 @@
 # terminates TLS at the edge, by its rule for https://cemengal.app/revit/* -> http://localhost:7445, placed before the
 # catch-all to CEM_API. People sign in with CEM_API's own login; the service asks CEM_API on this machine who each token
 # is (GET /auth/me), at https://localhost:$CEM_API_PORT, which this script sets to production's 7443 as run_production.sh
-# does, verifying CEM_API's self-signed localhost certificate (CEM_API/certs). This script starts and stops the service
+# does, verifying CEM_API's self-signed localhost certificate (CEM_APIProxy/certs). This script starts and stops the service
 # only; the tunnel is CEM_API's script's. On a developer's PC, `python -m cem_revit_mcp --transport service` alone asks the
 # dev CEM_API (443, CEM_API's default), the one a Debug add-in signs in to.
 #
@@ -16,7 +16,7 @@
 #     server/run_service.sh --stop    stop the service
 #
 # Overrides (environment): CEM_REVITMCP_PYTHON (default: server/.venv's python.exe), CEM_REVITMCP_SERVICE_PORT (7445),
-# CEM_REVITMCP_CEM_API_CERT (the certificate CEM_API presents, default CEM_API/certs/localhost-cert.pem beside this repo).
+# CEM_REVITMCP_CEM_API_CERT (the certificate CEM_API presents, default CEM_APIProxy/certs/localhost-cert.pem beside this repo).
 #
 # It only ever kills the listener on the service's port, and only when that is this venv's Python running the service;
 # anything else on the port stops the script with an error. Ctrl-C stops the service.
@@ -24,10 +24,10 @@
 set -euo pipefail
 
 SERVER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CERTS_DIR="$(cd "$SERVER_DIR/../../.." && pwd)/CEM_API/certs"
+CERTS_DIR="$(cd "$SERVER_DIR/../../.." && pwd)/CEM_APIProxy/certs"
 PORT="${CEM_REVITMCP_SERVICE_PORT:-7445}"
 PYTHON="${CEM_REVITMCP_PYTHON:-$SERVER_DIR/.venv/Scripts/python.exe}"
-# Production's CEM_API port, as CEM_API/run_production.sh sets it; a machine CEM_API_PORT does not move production.
+# Production's CEM_API port, as CEM_APIProxy/run_production.sh sets it; a machine CEM_API_PORT does not move production.
 PROD_CEM_API_PORT=7443
 CEM_API_CERT="${CEM_REVITMCP_CEM_API_CERT:-$CERTS_DIR/localhost-cert.pem}"
 SERVICE_RE='-m[[:space:]]+cem_revit_mcp[[:space:]]+--transport[[:space:]]+service'
@@ -84,7 +84,7 @@ case "${1:-}" in
 esac
 
 [[ -x "$PYTHON" ]] || die "no Python at $PYTHON: from server/, python -m venv .venv && .venv/Scripts/python.exe -m pip install -e ."
-[[ -f "$CEM_API_CERT" ]] || die "CEM_API's certificate is missing: $CEM_API_CERT (CEM_API/certs)"
+[[ -f "$CEM_API_CERT" ]] || die "CEM_API's certificate is missing: $CEM_API_CERT (CEM_APIProxy/certs)"
 stop_service || die "the service's port $PORT is not free (see above)."
 
 log "RevitMCP service on http://127.0.0.1:$PORT/revit/ (who each token is, through https://localhost:$PROD_CEM_API_PORT)"

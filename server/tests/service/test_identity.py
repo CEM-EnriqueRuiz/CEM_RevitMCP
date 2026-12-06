@@ -86,9 +86,10 @@ def test_a_loopback_https_address_is_accepted(url):
     assert CemApiIdentity(url).base_url == url.rstrip("/")
 
 
-# Where CEM_API is: always this machine, on CEM_API's own port rule (CEM_API/model/utils/public_url.py: CEM_API_PORT, else
-# 443), so the same code finds the dev CEM_API on a developer's PC (443, what a Debug add-in signs in to) and production's on
-# NES (run_service.sh sets 7443, as run_production.sh does). No setting names another host.
+# Where CEM_API is: always this machine, on CEM_API's own port rule (CEM_PythonExtended's
+# cem_python_extended/utils/public_url.py: CEM_API_PORT, else 443), so the same code finds the dev CEM_API on a developer's
+# PC (443, what a Debug add-in signs in to) and production's on NES (run_service.sh sets 7443, as run_production.sh does).
+# No setting names another host.
 
 
 @pytest.mark.parametrize("env, url", [({}, "https://localhost:443"), ({"CEM_API_PORT": ""}, "https://localhost:443"),
@@ -104,7 +105,7 @@ def test_a_port_that_is_not_a_port_is_refused(port):
 
 
 def test_on_this_machine_is_localhost_at_cem_apis_port_verified_with_its_certificate():
-    # CEM_API presents its self-signed localhost certificate (CEM_API/certs) in every mode. No default is derived from
+    # CEM_API presents its self-signed localhost certificate (CEM_APIProxy/certs) in every mode. No default is derived from
     # this package's location (test_no_acc_writes), so the caller names it: run_service.sh does. Any PEM file stands in.
     import certifi
 
