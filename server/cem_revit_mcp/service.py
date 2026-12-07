@@ -1,9 +1,9 @@
 """The Revit MCP service on NES (CEMENGAL/CEM_Workspace#21): one MCP endpoint for everyone, each call to its own Revit.
 
 It serves plain HTTP on 127.0.0.1 only; the outside reaches it through the Cloudflare tunnel, which terminates TLS at
-the edge (`https://cemengal.app/revit/*` -> `http://localhost:7445`). A person signs in with CEM_API's own login
-(`POST /auth/token`, from the Revit add-in), and the service asks CEM_API on loopback who each token is (`GET /auth/me`,
-cem_api_identity.py). Two routes:
+the edge (`https://cemengal.app` + `^/revit/(mcp|connect)$` -> `http://127.0.0.1:7445`, run_service.sh says why). A
+person signs in with CEM_API's own login (`POST /auth/token`, from the Revit add-in), and the service asks CEM_API on
+loopback who each token is (`GET /auth/me`, cem_api_identity.py). Two routes:
 - `/revit/mcp`: the SDK's Streamable HTTP (stateless) with `Authorization: Bearer <token>`. CEM_API's `/auth/me` gives
   the user and role; `tools/list` shows only the tools that role reaches (tools/base.py's Role), `tools/call` refuses
   the others before anything reaches Revit, and a call goes only to the Revit of the same CEM_API user id.
