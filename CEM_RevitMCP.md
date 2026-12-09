@@ -265,7 +265,7 @@ warrants it (LLM tool-selection degrades with very large undifferentiated lists)
 - `cem-revitmcp-local`: the stdio bridge to the service on this machine (`http://localhost:7445/revit/mcp`), with the
   session of the add-in's login checked by a local CEM_API; your role's tools, so steps B and C need an Editor or Admin.
   Start a local CEM_API and `python -m cem_revit_mcp --transport service` first.
-- `cem-revitmcp`: the same bridge to NES (`https://cemengal.app/revit/mcp`).
+- `cem-revitmcp`: the same bridge to NES through the VPN (`https://vpn.cemengal.app/revit/mcp`).
 
 (Claude Code CLI, read-only default: `claude mcp add cem-revitmcp-default -- "<checkout>\server\.venv\Scripts\python.exe" -m cem_revit_mcp`.)
 

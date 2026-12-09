@@ -7,9 +7,10 @@ understand a stdio server, so both run this one:
   session-token, this user only), so a new sign-in takes effect at the next request with no client restart;
 - tools/list and tools/call are forwarded, as they are, to the service with the MCP SDK's own client, and the service
   decides everything (who the caller is, the tools their role reaches, which Revit the call goes to);
-- the service is https://cemengal.app/revit/mcp, or CEM_REVITMCP_HUB_URL (https:// anywhere; plain http:// only on this
-  machine, the `cem-revitmcp-local` entry). It reaches nothing else: CEM_API is the service's business
-  (cem_api_identity.py stays its only caller);
+- the service is https://vpn.cemengal.app/revit/mcp, NES through the VPN only (CEM_APIProxy's Caddy, CEMENGAL/
+  CEM_Workspace#41), or CEM_REVITMCP_HUB_URL (https:// anywhere; plain http:// only on this machine, the
+  `cem-revitmcp-local` entry). It reaches nothing else: CEM_API is the service's business (cem_api_identity.py stays
+  its only caller);
 - on plain http, the session goes only when every listener on that port belongs to this Windows user (SEC-4,
   loopback_owner.py); otherwise nothing is sent and the client reads why.
 The token never reaches a log line or an error; a missing or refused session says to sign in with CEM_RevitMCP in Revit.
@@ -40,7 +41,7 @@ class BridgeError(Exception):
 
 class HubBridge:
     NAME = "cem-revitmcp"
-    DEFAULT_URL = "https://cemengal.app/revit/mcp"
+    DEFAULT_URL = "https://vpn.cemengal.app/revit/mcp"
     URL_ENV = "CEM_REVITMCP_HUB_URL"
     SESSION_TOKEN = "session-token"
     THIS_MACHINE = ("localhost", "127.0.0.1")

@@ -1,7 +1,10 @@
 """The Revit MCP service on NES (CEMENGAL/CEM_Workspace#21): one MCP endpoint for everyone, each call to its own Revit.
 
-It serves plain HTTP on 127.0.0.1 only; the outside reaches it through the Cloudflare tunnel, which terminates TLS at
-the edge (`https://cemengal.app` + `^/revit/(mcp|connect)$` -> `http://127.0.0.1:7445`, run_service.sh says why). A
+It serves plain HTTP on 127.0.0.1 only; the outside reaches it through the VPN only (CEMENGAL/CEM_Workspace#41):
+CEM_APIProxy's Caddy terminates TLS on its VPN door, `https://vpn.cemengal.app` (a real certificate, the tailnet), and
+forwards exactly `/revit/mcp` and `/revit/connect` to `http://127.0.0.1:7445`; its public door, Cloudflare's tunnel,
+never routes them. As a second wall, a request that carries a header only Cloudflare adds (`cdn-loop`, any `cf-*`) came
+through the public edge: it is refused with 403 `revitmcp_vpn_only` before anything else, its token included. A
 person signs in with CEM_API's own login (`POST /auth/token`, from the Revit add-in), and the service asks CEM_API on
 loopback who each token is (`GET /auth/me`, cem_api_identity.py). Two routes:
 - `/revit/mcp`: the SDK's Streamable HTTP (stateless) with `Authorization: Bearer <token>`. CEM_API's `/auth/me` gives
@@ -11,8 +14,8 @@ loopback who each token is (`GET /auth/me`, cem_api_identity.py). Two routes:
   Revit per user id: a newer one replaces the older. Its token is checked again before each call, so an expired one
   is detached and told to sign in again (close code 4401). While CEM_API cannot say (down, or failing), nothing is
   detached: the add-in is closed with 4503 (unavailable: retry) and keeps its session.
-Identity comes only from the bearer token: `cf-*`, `X-Forwarded-*` and the client address decide nothing, and uvicorn's
-proxy headers are off. Any Origin header (a browser page) is refused. Each call is logged with its user id, email and
+Identity comes only from the bearer token: Caddy's `X-Forwarded-*` and the client address decide nothing (the Cloudflare
+headers only refuse), and uvicorn's proxy headers are off. Any Origin header (a browser page) is refused. Each call is logged with its user id, email and
 tool; every line the service writes, the SDK's and uvicorn's included, is escaped as the plugin's Logger escapes caller
 text, so no caller text can start a line (SEC-1). Never a token or a password.
 """
@@ -188,17 +191,43 @@ class ServiceMcpServer(RevitMcpServer):
 
 
 class ServiceGuard:
-    """ASGI middleware: no browser pages anywhere; on /revit/mcp, the bearer token's CEM_API user, or 401."""
+    """ASGI middleware: through the VPN only; no browser pages anywhere; on /revit/mcp, the bearer token's CEM_API user,
+    or 401."""
 
     REALM = 'Bearer realm="cem-revitmcp"'
+    # CEMENGAL/CEM_Workspace#41: Cloudflare adds these to every request through its edge (cf-connecting-ip, cf-ray,
+    # cf-ipcountry, cf-visitor, its Access's cf-access-*; cdn-loop), and Caddy's VPN door adds none of them. A name
+    # starting with any of them is refused; it never says who the caller is (0029: only the bearer does).
+    CLOUDFLARE = ("cf-", "cdn-loop")
+    VPN_ONLY = {"code": "revitmcp_vpn_only", "detail": "The RevitMCP service is reached through the VPN only"}
 
     def __init__(self, app: ASGIApp, service: "RevitMcpService"):
         self.app = app
         self.service = service
 
+    @classmethod
+    def through_cloudflare(cls, scope: Scope) -> str | None:
+        """The name of the first header of this request that only Cloudflare adds (never its value), or None."""
+        for raw, _ in scope.get("headers", ()):
+            name = raw.decode("latin-1").lower()
+            if name.startswith(cls.CLOUDFLARE):
+                return name
+        return None
+
+    async def refuse(self, scope: Scope, receive: Receive, send: Send, header: str) -> None:
+        """403 revitmcp_vpn_only; a WebSocket is closed before it is accepted, so its handshake gets the 403."""
+        CallLog.event(f"refused {scope['type']} {CallLog.escape(scope.get('path', ''))}: came through Cloudflare ({CallLog.escape(header)})")
+        if scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": 1008})
+        else:
+            await JSONResponse(self.VPN_ONLY, status_code=403)(scope, receive, send)
+
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "lifespan":
             await self.app(scope, receive, send)
+            return
+        if header := self.through_cloudflare(scope):
+            await self.refuse(scope, receive, send, header)
             return
         headers = Headers(scope=scope)
         if "origin" in headers:
@@ -242,8 +271,8 @@ class RevitMcpService(LoopbackListener):
         settings.streamable_http_path = self.MCP_PATH
         settings.stateless_http = True
         settings.json_response = True
-        # The Host is the tunnel's (cemengal.app), so the SDK's Host allow-list does not apply here; ServiceGuard refuses
-        # any Origin, and a bearer token a page cannot read is required on every call.
+        # The Host is Caddy's VPN name (vpn.cemengal.app), so the SDK's Host allow-list does not apply here; ServiceGuard
+        # refuses any Origin, and a bearer token a page cannot read is required on every call.
         settings.transport_security = TransportSecuritySettings(enable_dns_rebinding_protection=False)
 
     @staticmethod
@@ -286,7 +315,7 @@ class RevitMcpService(LoopbackListener):
             CallLog.event("revit detached", user)
 
     def uvicorn_server(self, port: int | None = None) -> uvicorn.Server:
-        """Plain HTTP on 127.0.0.1: TLS ends at the tunnel's edge, and only a process on this machine reaches the port.
+        """Plain HTTP on 127.0.0.1: TLS ends at Caddy's VPN door, and only a process on this machine reaches the port.
         uvicorn installs no handler of its own (log_config=None): its records reach the service's escaping one."""
         config = uvicorn.Config(
             self.app(),

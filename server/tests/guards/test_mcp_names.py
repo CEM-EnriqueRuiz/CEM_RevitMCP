@@ -71,12 +71,13 @@ def test_the_http_bearer_realm_is_the_servers_name():
     assert refused.headers["WWW-Authenticate"] == f'Bearer realm="{SERVER_NAME}"'
 
 
-def test_the_production_entry_is_cem_revitmcp_the_bridge_to_cemengal_app():
-    # CEMENGAL/CEM_Workspace#21: the plain name is the production version, the NES service through the tunnel. The bridge's
-    # default address is production's; its bearer is the session token the Revit add-in writes, read at each request.
+def test_the_production_entry_is_cem_revitmcp_the_bridge_to_vpn_cemengal_app():
+    # CEMENGAL/CEM_Workspace#21: the plain name is the production version, the NES service. Since #41 it is reached through
+    # the VPN only (CEM_APIProxy's Caddy, vpn.cemengal.app), never through the tunnel. The bridge's default address is
+    # production's; its bearer is the session token the Revit add-in writes, read at each request.
     servers = json.loads((REPO / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"]
     entry = servers[SERVER_NAME]
     assert entry["type"] == "stdio" and entry["args"] == BRIDGE
     assert HubBridge.URL_ENV not in entry.get("env", {})
-    assert HubBridge.hub_url({}) == "https://cemengal.app/revit/mcp"
+    assert HubBridge.hub_url({}) == "https://vpn.cemengal.app/revit/mcp"
     assert not {"headers", "headersHelper", "url"} & set(entry)  # no token in the file

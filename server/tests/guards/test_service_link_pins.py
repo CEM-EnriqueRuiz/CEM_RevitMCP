@@ -2,7 +2,8 @@
 
 The C# runs only inside Revit (exempt, 0016), so these pins read the source:
 1. the service's address: https:// for any host, plain http:// (and so ws://) only for this machine (localhost, 127.0.0.1);
-   a Release build points at production over https, a Debug build at the service on this machine;
+   a Release build points at production over https, through the VPN (https://vpn.cemengal.app, CEMENGAL/CEM_Workspace#41),
+   a Debug build at the service on this machine;
 2. the link starts only from the RevitAuth-gated command, after the licence, and so does the login dialog; the
    session token is saved only there, from that dialog, and the dialog signs in with CEM_API's own login
    (CemApiClient.LoginAsync, root 0023);
@@ -35,8 +36,9 @@ class Link:
     @staticmethod
     def addresses(text: str) -> list[str]:
         wrong = []
-        if not re.search(r'ProductionUrl = "https://cemengal\.app";', text):
-            wrong.append("production is not https://cemengal.app")
+        # CEMENGAL/CEM_Workspace#41: production through the VPN only (CEM_APIProxy's Caddy); no old public address kept.
+        if not re.search(r'ProductionUrl = "https://vpn\.cemengal\.app";', text):
+            wrong.append("production is not https://vpn.cemengal.app")
         if not re.search(r'DevelopmentUrl = "http://(?:localhost|127\.0\.0\.1):\d+";', text):
             wrong.append("development is not this machine")
         if not re.search(r"#if CEM_SERVICE_DEVELOPMENT\s*public const string BuiltInUrl = DevelopmentUrl;\s*#else\s*public const string BuiltInUrl = ProductionUrl;", text):
@@ -166,7 +168,8 @@ def test_the_repo_sources_are_what_the_synthetic_cases_start_from():
 @pytest.mark.parametrize(
     "old, new",
     [
-        ('"https://cemengal.app"', '"http://cemengal.app"'),
+        ('"https://vpn.cemengal.app"', '"http://vpn.cemengal.app"'),
+        ('"https://vpn.cemengal.app"', '"https://cemengal.app"'),
         ('"http://localhost:7445"', '"http://nes:7445"'),
         ("public const string BuiltInUrl = ProductionUrl;", "public const string BuiltInUrl = DevelopmentUrl;"),
         ("uri.Scheme == Uri.UriSchemeHttp && IsThisMachine(uri)", "uri.Scheme == Uri.UriSchemeHttp"),
@@ -174,7 +177,8 @@ def test_the_repo_sources_are_what_the_synthetic_cases_start_from():
         ('? "wss" : "ws"', '? "ws" : "ws"'),
         ("var uri = new Uri(Require(serviceUrl));", "var uri = new Uri(serviceUrl);"),
     ],
-    ids=["production-http", "dev-off-machine", "release-dev", "http-anywhere", "loopback-widened", "no-wss", "uri-unchecked"],
+    ids=["production-http", "production-public-door", "dev-off-machine", "release-dev", "http-anywhere", "loopback-widened",
+         "no-wss", "uri-unchecked"],
 )
 def test_the_address_check_catches_a_service_reached_in_the_clear(old, new):
     text = code(SETTINGS)

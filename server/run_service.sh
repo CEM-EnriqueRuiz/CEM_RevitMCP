@@ -3,15 +3,16 @@
 # run_service.sh -- start the RevitMCP service on NES, beside CEM_API (CEMENGAL/CEM_Workspace#21).
 #
 # The service is `python -m cem_revit_mcp --transport service`: plain HTTP on 127.0.0.1:7445 only. It is never bound to
-# 0.0.0.0: the outside reaches it solely through the Cloudflare Tunnel that CEM_APIProxy's run_production.sh starts (the
-# Windows service Cloudflared), which terminates TLS at the edge, by its rule for https://cemengal.app with the path
-# ^/revit/(mcp|connect)$ -> http://127.0.0.1:7445, placed before the catch-all to CEM_API. Only the service's two paths:
-# a revit/* rule would shadow CEM_API's own /revit routes (/revit/parameters on the system service, /revit/revit_model_*
-# and /revit/check_*/view on raw). 127.0.0.1, not localhost: the service binds IPv4 loopback only, and on Windows
-# localhost can try ::1 first. People sign in with CEM_API's own login; the service asks CEM_API on this machine who
-# each token is (GET /auth/me), at https://localhost:$CEM_API_PORT, which this script sets to production's 7443, the
-# port CEM_APIProxy's run.py production gives its Caddy, verifying the self-signed localhost certificate Caddy presents
-# (CEM_APIProxy/certs). This script starts and stops the service only; the tunnel is CEM_APIProxy's run_production.sh's.
+# 0.0.0.0: the outside reaches it solely through the VPN (CEMENGAL/CEM_Workspace#41), CEM_APIProxy's Caddy on its VPN
+# door https://vpn.cemengal.app (the tailnet, a real certificate), which terminates TLS and forwards exactly /revit/mcp
+# and /revit/connect (the WebSocket upgrade) to http://127.0.0.1:7445. Cloudflare's tunnel (the public door) never
+# routes them, and the service refuses anything that came through it (a cf-* or cdn-loop header: 403). Only the
+# service's two paths: anything wider would shadow CEM_API's own /revit routes (/revit/parameters on the system service,
+# /revit/revit_model_* and /revit/check_*/view on raw). 127.0.0.1, not localhost: the service binds IPv4 loopback only,
+# and on Windows localhost can try ::1 first. People sign in with CEM_API's own login; the service asks CEM_API on this
+# machine who each token is (GET /auth/me), at https://localhost:$CEM_API_PORT, which this script sets to production's
+# 7443, the port CEM_APIProxy's run.py production gives its Caddy, verifying the self-signed localhost certificate Caddy
+# presents (CEM_APIProxy/certs). This script starts and stops the service only; the VPN door is CEM_APIProxy's Caddy's.
 # On a developer's PC, `python -m cem_revit_mcp --transport service` alone asks the dev CEM_API (443, CEM_API's
 # default), the one a Debug add-in signs in to.
 #

@@ -59,8 +59,9 @@ async def list_error(bridge: HubBridge) -> str:
 # Where the bridge goes: the service only
 
 
-def test_the_default_is_the_production_service():
-    assert HubBridge.hub_url({}) == "https://cemengal.app/revit/mcp" == HubBridge.DEFAULT_URL
+def test_the_default_is_the_production_service_through_the_vpn():
+    # CEMENGAL/CEM_Workspace#41: the NES service through CEM_APIProxy's Caddy VPN door; Cloudflare's public door never routes it.
+    assert HubBridge.hub_url({}) == "https://vpn.cemengal.app/revit/mcp" == HubBridge.DEFAULT_URL
     assert HubBridge.hub_url({"CEM_REVITMCP_HUB_URL": ""}) == HubBridge.DEFAULT_URL
 
 

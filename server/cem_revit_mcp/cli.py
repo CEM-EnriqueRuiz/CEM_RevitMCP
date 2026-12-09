@@ -6,9 +6,10 @@ default mode (CEMENGAL/CEM_Workspace#21): this PC's Revit without a CEM sign-in,
 call CEM_API.
 
 `--transport service --cem-api-cert F [--port 7445]` is the RevitMCP service (service.py, CEMENGAL/CEM_Workspace#21),
-the same code on NES and on a developer's PC: plain HTTP on 127.0.0.1 only (in production Cloudflare's tunnel ends TLS
-and publishes it as cemengal.app/revit), CEM_API on this machine asked who each caller is (https://localhost at CEM_API's
-own port: CEM_API_PORT, else 443), tools by role, each call to the caller's own Revit. Everything is checked before the
+the same code on NES and on a developer's PC: plain HTTP on 127.0.0.1 only (in production CEM_APIProxy's Caddy ends TLS
+on its VPN door and forwards https://vpn.cemengal.app/revit/mcp and /revit/connect to it, CEMENGAL/CEM_Workspace#41;
+Cloudflare's tunnel never does), CEM_API on this machine asked who each caller is (https://localhost at CEM_API's own
+port: CEM_API_PORT, else 443), tools by role, each call to the caller's own Revit. Everything is checked before the
 port is bound.
 
 `--transport bridge` is what the `cem-revitmcp` and `cem-revitmcp-local` entries run (hub_bridge.py, QA-1): a stdio server

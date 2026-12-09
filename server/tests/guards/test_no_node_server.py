@@ -101,7 +101,7 @@ def test_the_mcp_json_check_catches_the_node_server_back_in_any_form():
         {**own, OWN_SERVER: {"command": "npx", "args": ["-y", "mcp-remote", "https://localhost/mcp"]}},
         {**own, OWN_SERVER: {"command": "node", "args": ["server/build/index.js"]}},
         {**own, OWN_SERVER: {**service, "command": "node"}},
-        {**own, "cem-revitmcp": {"type": "http", "url": "https://cemengal.app/revit/mcp"}},
+        {**own, "cem-revitmcp": {"type": "http", "url": "https://vpn.cemengal.app/revit/mcp"}},
         {**own, "cem-revitmcp": {**service, "args": ["-m", "cem_revit_mcp"]}},
         {**own, "other": {"command": "npx", "args": ["-y", "cem-revit-mcp"]}},
         {**own, "other": {"command": "npx.cmd", "args": ["mcp-remote"]}},

@@ -14,7 +14,11 @@ project needs a live, licensed Revit, so these pins read the source:
    (hub_bridge.py, QA-1), which reaches the RevitMCP service only: its one URL is the service's, its client is the MCP
    SDK's streamable HTTP one, and it sends no request of its own;
 4. a tool's role defaults to admin; the service routes a call by the caller's CEM_API user id only; it binds 127.0.0.1
-   only, with uvicorn's proxy headers off.
+   only, with uvicorn's proxy headers off;
+5. the service is reached through the VPN only (CEMENGAL/CEM_Workspace#41): ServiceGuard refuses a request that carries
+   a header only Cloudflare adds (any cf-*, cdn-loop) with 403 revitmcp_vpn_only before anything else, the Origin and
+   the token checks included. Those names are 3's one exception, in ServiceGuard's CLOUDFLARE tuple only: they refuse,
+   and never say who anyone is.
 Each check is a function over text; the tests at the end prove each one catches a violation on a synthetic snippet.
 """
 
@@ -40,7 +44,7 @@ SERVICE = "service.py"
 BASE_PY = "tools/base.py"
 HTTP = "http_transport.py"
 BRIDGE = "hub_bridge.py"
-BRIDGE_URL = "https://cemengal.app/revit/mcp"
+BRIDGE_URL = "https://vpn.cemengal.app/revit/mcp"
 
 
 class Gate:
@@ -147,14 +151,29 @@ class Gate:
             and isinstance(node.body[0].value, ast.Constant)
         }
 
+    @staticmethod
+    def _cloudflare_names(tree: ast.AST) -> set[int]:
+        """service.py's one exception to "no proxy header" (CEMENGAL/CEM_Workspace#41): the cf-* names in ServiceGuard's
+        CLOUDFLARE tuple, which only refuse a request that came through Cloudflare's edge and never say who anyone is."""
+        return {
+            id(constant)
+            for guard in ast.walk(tree)
+            if isinstance(guard, ast.ClassDef) and guard.name == "ServiceGuard"
+            for node in guard.body
+            if isinstance(node, ast.Assign) and [getattr(t, "id", None) for t in node.targets] == ["CLOUDFLARE"]
+            for constant in ast.walk(node.value)
+            if isinstance(constant, ast.Constant) and isinstance(constant.value, str) and constant.value.lower().startswith("cf-")
+        }
+
     @classmethod
     def python(cls, sources: dict[str, str]) -> list[str]:
         """sources: file name -> Python text of server/cem_revit_mcp. CEM_API only through cem_api_identity.py, on
-        loopback; one socket client; no proxy header."""
+        loopback; one socket client; no proxy header but the Cloudflare names service.py refuses."""
         wrong = []
         for name, text in sources.items():
             tree = ast.parse(text)
             docstrings = cls._docstrings(tree)
+            refused = cls._cloudflare_names(tree) if name == SERVICE else set()
             for node in ast.walk(tree):
                 modules = []
                 if isinstance(node, ast.Import):
@@ -172,7 +191,7 @@ class Gate:
                         wrong.append(f"{name} holds a URL other than the service's: {node.value[:60]!r}")
                     if cls.CEM_API.search(node.value) and name != IDENTITY:
                         wrong.append(f"{name} names CEM_API: {node.value[:60]!r}")
-                    if cls.PROXY.search(node.value.strip()):
+                    if cls.PROXY.search(node.value.strip()) and id(node) not in refused:
                         wrong.append(f"{name} reads a proxy header: {node.value[:60]!r}")
                     for host in re.findall(r"(?:https?|wss?)://([^/:'\"{}\s]*)", node.value):
                         if host not in cls.URL_HOSTS:
@@ -259,6 +278,34 @@ class Gate:
             wrong.append("uvicorn trusts proxy headers")
         return wrong
 
+    @staticmethod
+    def vpn_only(service: str) -> list[str]:
+        """service.py (CEMENGAL/CEM_Workspace#41): ServiceGuard names the headers only Cloudflare adds (any cf-*, cdn-loop)
+        in one tuple, matches every header name lower-cased, and refuses a request that carries one with 403
+        revitmcp_vpn_only before anything else: before reading the headers, the Origin check and any token check."""
+        code = S.python_code(service)
+        if "class ServiceGuard" not in code or "class RevitMcpService" not in code:
+            return ["ServiceGuard is gone"]
+        guard = S.between(code, "class ServiceGuard", "class RevitMcpService")
+        wrong = []
+        if not re.search(r'^\s*CLOUDFLARE\s*=\s*\("cf-",\s*"cdn-loop"\)\s*$', guard, re.M):
+            wrong.append("ServiceGuard does not refuse every cf-* header and cdn-loop")
+        if not re.search(r"\.lower\(\)\s*\n\s*if name\.startswith\(cls\.CLOUDFLARE\):", guard):
+            wrong.append("a header name is not matched lower-cased against CLOUDFLARE")
+        if not re.search(r'"code":\s*"revitmcp_vpn_only"', guard):
+            wrong.append("the refusal does not carry its code revitmcp_vpn_only")
+        if not re.search(r"JSONResponse\(self\.VPN_ONLY, status_code=403\)", guard):
+            wrong.append("the refusal is not a 403")
+        call = guard.split("async def __call__", 1)[1] if "async def __call__" in guard else ""
+        refusal = call.find("self.through_cloudflare(scope)")
+        if refusal < 0:
+            wrong.append("ServiceGuard does not refuse a request that came through Cloudflare")
+        for marker, what in (("Headers(", "reading the headers"), ('"origin"', "the Origin check"), ("whoami(", "the token check")):
+            at = call.find(marker)
+            if refusal >= 0 and 0 <= at < refusal:
+                wrong.append(f"the Cloudflare refusal comes after {what}")
+        return wrong
+
 
 def csharp(*folders: str) -> dict[str, str]:
     return {S.rel(f): f.read_text(encoding="utf-8-sig") for f in S.csharp(*folders)}
@@ -340,6 +387,13 @@ def test_the_service_binds_loopback_only():
     assert Gate.service_loopback(sources[SERVICE], sources[HTTP]) == []
 
 
+# 5. through the VPN only (CEMENGAL/CEM_Workspace#41)
+
+
+def test_the_service_refuses_what_came_through_cloudflare_before_anything_else():
+    assert Gate.vpn_only(python_sources()[SERVICE]) == []
+
+
 # Each check catches a violation (no repo file is changed: the snippets are synthetic)
 
 GOOD_COMMAND = """
@@ -405,7 +459,7 @@ GOOD_BRIDGE = (
     "import httpx\n"
     "from mcp.client.streamable_http import streamable_http_client\n"
     "class HubBridge:\n"
-    "    DEFAULT_URL = 'https://cemengal.app/revit/mcp'\n"
+    "    DEFAULT_URL = 'https://vpn.cemengal.app/revit/mcp'\n"
     "    def hub_url(cls, env):\n"
     "        return env.get('CEM_REVITMCP_HUB_URL') or cls.DEFAULT_URL\n"
     "    async def _forward(self):\n"
@@ -420,6 +474,7 @@ GOOD_PYTHON = {
     "tools/core.py": "SCHEMA = {'$schema': 'http://json-schema.org/draft-07/schema#'}\n",
     "http_transport.py": 'def banner(self):\n    return f"on http://{self.HOST}:{self.port}"\n',
     BRIDGE: GOOD_BRIDGE,
+    SERVICE: 'class ServiceGuard:\n    CLOUDFLARE = ("cf-", "cdn-loop")\n',
 }
 
 GOOD_BASE_PY = """
@@ -440,6 +495,28 @@ class ServiceMcpServer:
         still = await self.service.identity.whoami(relay.token)
         if still is None or still.id != user.id:
             raise ToolError("expired")
+class ServiceGuard:
+    CLOUDFLARE = ("cf-", "cdn-loop")
+    VPN_ONLY = {"code": "revitmcp_vpn_only", "detail": "through the VPN only"}
+    @classmethod
+    def through_cloudflare(cls, scope):
+        for raw, _ in scope.get("headers", ()):
+            name = raw.decode("latin-1").lower()
+            if name.startswith(cls.CLOUDFLARE):
+                return name
+    async def refuse(self, scope, receive, send):
+        await JSONResponse(self.VPN_ONLY, status_code=403)(scope, receive, send)
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "lifespan":
+            await self.app(scope, receive, send)
+            return
+        if self.through_cloudflare(scope):
+            await self.refuse(scope, receive, send)
+            return
+        headers = Headers(scope=scope)
+        if "origin" in headers:
+            return
+        user = await self.service.identity.whoami(RevitMcpService.bearer(headers))
 class RevitMcpService(LoopbackListener):
     def __init__(self, identity, host=LoopbackListener.HOST, port=7445):
         self.check_host(host)
@@ -462,6 +539,7 @@ def test_the_synthetic_good_sources_pass():
     assert Gate.role_default(GOOD_BASE_PY) == []
     assert Gate.same_user(GOOD_SERVICE) == []
     assert Gate.service_loopback(GOOD_SERVICE, GOOD_HTTP) == []
+    assert Gate.vpn_only(GOOD_SERVICE) == []
 
 
 @pytest.mark.parametrize(
@@ -555,6 +633,10 @@ def test_the_foreign_check_catches_the_service_reached_from_outside():
         {**GOOD_PYTHON, IDENTITY: GOOD_IDENTITY.replace('parts.scheme != "https" or ', "")},
         {**GOOD_PYTHON, "service.py": 'WHO = "cf-access-authenticated-user-email"\n'},
         {**GOOD_PYTHON, "service.py": 'WHO = "X-Forwarded-For"\n'},
+        {**GOOD_PYTHON, SERVICE: GOOD_PYTHON[SERVICE] + 'WHO = "cf-connecting-ip"\n'},
+        {**GOOD_PYTHON, SERVICE: GOOD_PYTHON[SERVICE].replace('"cdn-loop")', '"cdn-loop", "X-Forwarded-For")')},
+        {**GOOD_PYTHON, SERVICE: GOOD_PYTHON[SERVICE].replace("class ServiceGuard", "class Other")},
+        {**GOOD_PYTHON, "server.py": GOOD_PYTHON[SERVICE]},
         {**GOOD_PYTHON, "server.py": "async def f():\n    await asyncio.open_connection('10.0.0.1', 443)\n"},
         {**GOOD_PYTHON, IDENTITY: GOOD_IDENTITY + "def f(s):\n    s.connect(('10.0.0.1', 443))\n"},
         {**GOOD_PYTHON, CONNECTION: GOOD_PYTHON[CONNECTION].replace("127.0.0.1", "0.0.0.0")},
@@ -563,7 +645,8 @@ def test_the_foreign_check_catches_the_service_reached_from_outside():
          "auth-route-in-service", "vpn-host", "cem-api-named-in-service", "mcp-token", "oauth-route", "foreign-url",
          "identity-off-loopback-url", "bridge-auth-route", "bridge-cem-api", "bridge-other-url", "bridge-own-request",
          "bridge-urllib", "bridge-other-address", "identity-loopback-widened", "identity-unchecked", "identity-http-allowed",
-         "cf-header", "forwarded-header", "open-connection", "socket-connect", "connection-off-loopback"],
+         "cf-header", "forwarded-header", "cf-name-off-the-guards-tuple", "forwarded-in-the-guards-tuple",
+         "cf-tuple-off-the-guard", "cf-tuple-off-the-service", "open-connection", "socket-connect", "connection-off-loopback"],
 )
 def test_the_python_check_catches_cem_api_reached_another_way(bad):
     assert Gate.python(bad) != []
@@ -612,6 +695,32 @@ def test_the_routing_check_catches_a_call_to_another_users_revit(bad):
 )
 def test_the_loopback_check_catches_a_service_off_loopback(bad, http):
     assert Gate.service_loopback(bad, http) != []
+
+
+CF_REFUSAL = "        if self.through_cloudflare(scope):\n            await self.refuse(scope, receive, send)\n            return\n"
+ORIGIN_CHECK = '        if "origin" in headers:\n            return\n'
+TOKEN_CHECK = "        user = await self.service.identity.whoami(RevitMcpService.bearer(headers))\n"
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        GOOD_SERVICE.replace('("cf-", "cdn-loop")', '("cf-ray",)'),
+        GOOD_SERVICE.replace('("cf-", "cdn-loop")', '("cf-ray", "cdn-loop")'),
+        GOOD_SERVICE.replace('raw.decode("latin-1").lower()', 'raw.decode("latin-1")'),
+        GOOD_SERVICE.replace('"revitmcp_vpn_only"', '"forbidden"'),
+        GOOD_SERVICE.replace("status_code=403", "status_code=200"),
+        GOOD_SERVICE.replace(CF_REFUSAL, ""),
+        GOOD_SERVICE.replace(CF_REFUSAL, "").replace(ORIGIN_CHECK, ORIGIN_CHECK + CF_REFUSAL),
+        GOOD_SERVICE.replace(CF_REFUSAL, "").replace(TOKEN_CHECK, TOKEN_CHECK + CF_REFUSAL),
+        GOOD_SERVICE.replace("class ServiceGuard:", "class Guard:"),
+    ],
+    ids=["no-cdn-loop", "only-some-cf-headers", "case-sensitive", "no-code", "not-403", "no-refusal", "after-origin",
+         "after-token", "no-guard"],
+)
+def test_the_vpn_only_check_catches_a_public_request_let_through(bad):
+    assert CF_REFUSAL in GOOD_SERVICE and ORIGIN_CHECK in GOOD_SERVICE and TOKEN_CHECK in GOOD_SERVICE
+    assert Gate.vpn_only(bad) != []
 
 
 def test_a_docstring_may_name_cem_api_only_code_counts():

@@ -32,7 +32,8 @@ namespace CEM_RevitMCP.Core
         private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(15);
         // The service closes a refused session right after the handshake; a link still open after this is attached.
         private static readonly TimeSpan RefusalWait = TimeSpan.FromSeconds(2);
-        // Keeps the tunnel from closing an idle link (Cloudflare drops a WebSocket silent for about 100 s).
+        // Keeps an idle link from being closed on the way: a proxy, the VPN or a NAT may drop a WebSocket that stays silent
+        // (Cloudflare's tunnel did after about 100 s, until CEMENGAL/CEM_Workspace#41 moved the service behind the VPN).
         private static readonly TimeSpan KeepAlive = TimeSpan.FromSeconds(20);
         private static readonly int[] ReconnectSeconds = { 2, 5, 10, 20, 30 };
 

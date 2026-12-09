@@ -51,7 +51,8 @@ class LoopbackListener:
     """What every HTTP service of this package shares: it listens on 127.0.0.1 only, on a port bound exclusively.
 
     The loopback transport below and the service (service.py) are its two services; anything reaching them from outside this
-    machine comes through a local process (the Cloudflare tunnel, for the service), never a bind on another address."""
+    machine comes through a local process (CEM_APIProxy's Caddy on the VPN, for the service), never a bind on another
+    address."""
 
     HOST = "127.0.0.1"
 

@@ -4,7 +4,9 @@ A person signs in with CEM_API's own login (from the Revit add-in); their Claude
 session token, and their Revit holds a WebSocket to `/revit/connect` with the same one. The service serves plain HTTP on
 loopback: TLS ends at the tunnel's edge. The service asks CEM_API who each token is (a fake identity here), shows and runs only
 the tools that role reaches, and sends a call only to the Revit of the same user id. Headers a proxy could set
-(`cf-*`, `X-Forwarded-*`) never decide who anyone is.
+(`X-Forwarded-*`) never decide who anyone is. Since CEMENGAL/CEM_Workspace#41 the service is reached through the VPN only
+(CEM_APIProxy's Caddy, `https://vpn.cemengal.app`): a request that carries a header only Cloudflare adds (`cdn-loop`,
+any `cf-*`) came through the public edge, and is refused before anything else, its token included.
 """
 
 import json
@@ -16,6 +18,7 @@ import httpx
 import pytest
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
+from websockets.exceptions import InvalidStatus
 from websockets.sync.client import connect as ws_connect
 
 from cem_revit_mcp.cem_api_identity import CemApiIdentity, CemUser, IdentityRefused
@@ -36,8 +39,10 @@ class FakeIdentity:
         self.users = dict(USERS)
         self.down = False
         self.down_for: set[str] = set()  # CEM_API failing only when asked about these tokens
+        self.asked = 0  # how many times a token was checked
 
     async def whoami(self, token: str):
+        self.asked += 1
         if self.down or token in self.down_for:
             raise IdentityRefused(503, IdentityRefused.UNAVAILABLE)
         return self.users.get(token)
@@ -139,6 +144,70 @@ def test_any_origin_header_is_refused(service):
         assert response.status_code == 403
 
 
+# Through the VPN only (CEMENGAL/CEM_Workspace#41): Caddy's VPN door forwards the two paths with its own X-Forwarded-*
+# headers; Cloudflare's public door never routes them, and anything that came through it is refused first.
+
+CLOUDFLARE = ["cf-connecting-ip", "cf-ray", "cf-ipcountry", "cf-visitor", "cdn-loop", "CF-Ray", "cf-access-authenticated-user-email"]
+CADDY = {"X-Forwarded-For": "100.64.0.7", "X-Forwarded-Proto": "https", "X-Forwarded-Host": "vpn.cemengal.app"}
+VPN_ONLY = "revitmcp_vpn_only"
+
+
+@pytest.mark.parametrize("header", CLOUDFLARE)
+def test_a_call_that_came_through_cloudflare_is_refused_on_revit_mcp_before_its_token_is_checked(service, header):
+    response = httpx.post(
+        f"{service.base}{RevitMcpService.MCP_PATH}", json={}, headers={"Authorization": "Bearer tok-admin", header: "cloudflare"}
+    )
+    assert response.status_code == 403
+    assert response.json()["code"] == VPN_ONLY
+    assert service.identity.asked == 0
+
+
+@pytest.mark.parametrize("header", CLOUDFLARE)
+def test_an_add_in_that_came_through_cloudflare_is_refused_on_revit_connect_before_its_token_is_checked(service, header):
+    with pytest.raises(InvalidStatus) as refused:
+        ws_connect(
+            f"ws://127.0.0.1:{service.port}{RevitMcpService.CONNECT_PATH}",
+            additional_headers={"Authorization": "Bearer tok-editor", header: "cloudflare"},
+            open_timeout=5,
+        )
+    assert refused.value.response.status_code == 403
+    assert service.identity.asked == 0
+    assert service.service.registry.get(USERS["tok-editor"].id) is None
+
+
+def test_the_cloudflare_refusal_comes_before_the_origin_check_too(service):
+    response = httpx.post(
+        f"{service.base}{RevitMcpService.MCP_PATH}", json={}, headers={"cf-ray": "x", "Origin": "https://evil.example"}
+    )
+    assert response.status_code == 403 and response.json()["code"] == VPN_ONLY
+
+
+def test_the_refusal_is_logged_with_the_headers_name_never_its_value(service, caplog):
+    with caplog.at_level(logging.INFO, logger=CallLog.LOGGER):
+        httpx.post(
+            f"{service.base}{RevitMcpService.MCP_PATH}", json={}, headers={"Authorization": "Bearer tok-admin", "cf-ray": "RAY-VALUE"}
+        )
+    lines = [r.getMessage() for r in caplog.records if r.name == CallLog.LOGGER]
+    assert any("cf-ray" in l and RevitMcpService.MCP_PATH in l for l in lines), lines
+    assert not any("RAY-VALUE" in l or "tok-admin" in l for l in lines)
+
+
+def test_with_only_caddys_headers_and_no_token_it_is_the_usual_401(service):
+    response = httpx.post(f"{service.base}{RevitMcpService.MCP_PATH}", json={}, headers=CADDY)
+    assert response.status_code == 401
+
+
+async def test_caddys_forwarded_headers_pass_and_the_call_reaches_the_callers_own_revit(service):
+    mine, theirs = Revit(service, "tok-editor", "editor's", headers=CADDY), Revit(service, "tok-editor-b", "otro's")
+    try:
+        assert "set_element_parameters" in {t.name for t in (await mcp_call(service, "tok-editor", lambda s: s.list_tools(), CADDY)).tools}
+        result = await call(service, "tok-editor", "get_warnings", headers=CADDY)
+        assert "editor's" in text(result) and theirs.commands == []
+    finally:
+        mine.close()
+        theirs.close()
+
+
 def test_there_is_no_login_route_people_sign_in_with_cem_apis_own(service):
     for path in ("/revit/login", "/auth/token"):
         assert httpx.post(f"{service.base}{path}", json={"email": "a", "password": "b"}).status_code == 404
@@ -219,10 +288,9 @@ async def test_with_no_revit_attached_the_call_says_so(service):
 
 
 async def test_proxy_headers_never_decide_identity(service):
+    # The cf-* forgeries this test also sent are refused outright since CEMENGAL/CEM_Workspace#41 (above).
     mine, theirs = Revit(service, "tok-lector", "lector's"), Revit(service, "tok-admin", "admin's")
     forged = {
-        "cf-access-authenticated-user-email": "admin@cemengal.com",
-        "cf-connecting-ip": "10.0.0.3",
         "X-Forwarded-For": "10.0.0.3",
         "X-Forwarded-User": "admin@cemengal.com",
     }
