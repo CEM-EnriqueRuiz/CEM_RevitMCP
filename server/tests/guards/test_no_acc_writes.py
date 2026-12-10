@@ -40,9 +40,10 @@ WRITERS = {
 # The one C# writer outside CemTempFolder: the secrets' parent class. The socket's token (decision 0022) and the service
 # session (McpSessionToken, CEMENGAL/CEM_Workspace#21) are secrets, not temporary artefacts. They go to
 # %LOCALAPPDATA%\Cemengal\RevitMCP, local and per user like %TEMP%, but never pruned while Revit runs, and ACL'd to the
-# user and SYSTEM (pinned in test_socket_auth_pins.py).
+# user and SYSTEM (pinned in test_socket_auth_pins.py). The remembered «Servicio» (ServiceChoiceFile,
+# CEMENGAL/CEM_Workspace#47) is written by the same class, so it adds no writer.
 SECRET_WRITERS = {
-    "plugin/Security/ProtectedTokenFile.cs": "the token and session-token files in %LOCALAPPDATA%\\Cemengal\\RevitMCP (0022, #21)",
+    "plugin/Security/ProtectedTokenFile.cs": "the token, session-token and service.json files in %LOCALAPPDATA%\\Cemengal\\RevitMCP (0022, #21, #47)",
 }
 
 # A file write in Python: open for writing, pathlib's writers, os/shutil/tempfile file operations, a log file handler.

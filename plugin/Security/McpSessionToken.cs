@@ -48,5 +48,11 @@ namespace CEM_RevitMCP.Security
         {
             if (token != null) DeleteIfHolds(FilePath, token);
         }
+
+        /// <summary>
+        /// Deletes the saved session whatever it holds; true only when none is left. A session only ever sits beside the
+        /// entry it was issued for (CEMENGAL/CEM_Workspace#47), so one of another entry goes before a new one is saved.
+        /// </summary>
+        public static bool Clear() => DeleteAny(FilePath);
     }
 }

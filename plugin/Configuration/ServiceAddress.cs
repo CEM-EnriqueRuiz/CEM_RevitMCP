@@ -1,40 +1,31 @@
 using System;
-using CEM_CSharpExtended.Api;
 
 namespace CEM_RevitMCP.Configuration
 {
     /// <summary>
-    /// Where the RevitMCP service and CEM_API's login are (CEMENGAL/CEM_Workspace#21).
+    /// The addresses of the sign-in window's «Servicio» list (CEMENGAL/CEM_Workspace#47, <see cref="ServiceChoice"/>):
+    /// each RevitMCP service and the CEM_API that signs in for it, written here once, in pairs.
     /// <list type="bullet">
-    /// <item>The service: the build decides, and nothing else (the user, 2026-11-30). A Release build points at
-    /// production, <c>https://vpn.cemengal.app</c>: the NES service through the VPN only (CEMENGAL/CEM_Workspace#41),
-    /// CEM_APIProxy's Caddy on the tailnet, which terminates TLS with a real certificate and forwards
-    /// <c>/revit/mcp</c> and <c>/revit/connect</c>; Claude Code's <c>cem-revitmcp</c>. A Debug build points at the same
-    /// service on this machine, <c>http://localhost:7445</c> (<c>cem-revitmcp-local</c>). https:// is accepted for any
-    /// host; plain http:// (and so ws://) only for this machine, localhost or 127.0.0.1, where nothing crosses a
-    /// network.</item>
-    /// <item>CEM_API, which the login dialog signs in to: its own address rule, the one every add-in that calls CEM_API
-    /// follows (<see cref="ConnectionSettings.Resolve"/>, stamped by CEM_CSharpExtended's CemConnection.props). It does
-    /// not move with the service: a Release build still signs in at <c>https://cemengal.app</c>.</item>
+    /// <item>NES (VPN): the service at <c>https://vpn.cemengal.app</c>, through the VPN only (CEMENGAL/CEM_Workspace#41),
+    /// CEM_APIProxy's Caddy on the tailnet, which terminates TLS with a real certificate and forwards <c>/revit/mcp</c> and
+    /// <c>/revit/connect</c>; Claude Code's <c>cem-revitmcp</c>. Its sign-in is CEM_API at <c>https://cemengal.app</c>, the
+    /// same CEM_APIAuth whose <c>/auth/me</c> the NES service asks (the user, 2026-12-09).</item>
+    /// <item>Este equipo: the service on this machine, <c>http://localhost:7445</c> (<c>cem-revitmcp-local</c>), and the
+    /// development CEM_API on this machine, <c>https://localhost:443</c>.</item>
     /// </list>
+    /// Neither the build nor a variable chooses them (the user, 2026-12-09, reversing «the build decides» of 2026-11-30 for
+    /// the service): no <c>#if</c>, no CemConnection.props stamp, no <c>CEM_API_URL</c>, so a person's password and token go
+    /// only to an address someone reviewed here. A service is https:// for any host, or plain http:// (and so ws://) only
+    /// for this machine, localhost or 127.0.0.1, where nothing crosses a network; a sign-in is https:// (CemApiClient
+    /// refuses anything else).
     /// </summary>
     public static class ServiceAddress
     {
-        public const string ProductionUrl = "https://vpn.cemengal.app";
-        public const string DevelopmentUrl = "http://localhost:7445";
+        public const string NesServiceUrl = "https://vpn.cemengal.app";
+        public const string NesSignInUrl = "https://cemengal.app";
+        public const string ThisComputerServiceUrl = "http://localhost:7445";
+        public const string ThisComputerSignInUrl = "https://localhost:443";
         public const string ConnectPath = "/revit/connect";
-
-#if CEM_SERVICE_DEVELOPMENT
-        public const string BuiltInUrl = DevelopmentUrl;
-#else
-        public const string BuiltInUrl = ProductionUrl;
-#endif
-
-        /// <summary>The service's address: the build's, checked.</summary>
-        public static string ServiceUrl => Require(BuiltInUrl);
-
-        /// <summary>CEM_API's address for the login: CEM_API_URL, else the build's stamp (Debug localhost, Release production).</summary>
-        public static string CemApiUrl => ConnectionSettings.Resolve(typeof(ServiceAddress).Assembly, null);
 
         /// <summary>
         /// <paramref name="url"/> without its trailing slash when it is https:// (any host), or http:// on localhost or

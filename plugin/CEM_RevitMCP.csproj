@@ -3,8 +3,8 @@
         <OutputType>Library</OutputType>
         <AssemblyName>CEM_RevitMCP</AssemblyName>
         <RootNamespace>CEM_RevitMCP</RootNamespace>
-        <!-- Properties/AssemblyInfo.cs holds the assembly's own attributes; the SDK generates only the rest, such as the
-             CEM_API address CemConnection.props stamps (CEMENGAL/CEM_Workspace#21). -->
+        <!-- Properties/AssemblyInfo.cs holds the assembly's own attributes; the SDK generates only the rest. Since
+             CEMENGAL/CEM_Workspace#47 that is no CEM_API address: the sign-in window's «Servicio» choice gives it. -->
         <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
         <GenerateAssemblyTitleAttribute>false</GenerateAssemblyTitleAttribute>
         <GenerateAssemblyDescriptionAttribute>false</GenerateAssemblyDescriptionAttribute>
@@ -94,17 +94,13 @@
         <ProjectReference Include="..\..\..\CEM_CSharpExtended\CEM_CSharpExtended\CEM_CSharpExtended.csproj"/>
     </ItemGroup>
     <!-- The RevitMCP service (CEMENGAL/CEM_Workspace#21): the login dialog signs in to CEM_API through CEM_CSharpExtended's
-         request layer (root decision 0023, CemApiClient.LoginAsync). A Debug build points at the service on this machine
-         (Configuration/ServiceAddress.cs), a Release build at production. -->
+         request layer (root decision 0023, CemApiClient.LoginAsync). The service and its sign-in are the person's choice
+         in that dialog, a fixed list of two (Configuration/ServiceAddress.cs, CEMENGAL/CEM_Workspace#47), whatever the
+         build: no build symbol and no CemConnection.props stamp decide them. Which builds ship is CEM_RibbonUI's
+         (Debug only, CEM_RevitAPI decision 0108). -->
     <ItemGroup>
         <ProjectReference Include="..\..\..\CEM_CSharpExtended\CEM_CSharpExtended.Connection\CEM_CSharpExtended.Connection.csproj"/>
     </ItemGroup>
-    <PropertyGroup Condition="$(Configuration.StartsWith('Debug'))">
-        <DefineConstants>$(DefineConstants);CEM_SERVICE_DEVELOPMENT</DefineConstants>
-    </PropertyGroup>
-    <!-- The CEM_API address the login dialog signs in to: Debug the development server, Release production
-         (CEM_CSharpExtended's file, the same stamp every add-in that calls CEM_API carries). -->
-    <Import Project="..\..\..\CEM_CSharpExtended\build\CemConnection.props"/>
     <ItemGroup>
         <Resource Include="Core\Ressources\icon-16.png"/>
         <Resource Include="Core\Ressources\icon-32.png"/>

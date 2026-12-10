@@ -13,7 +13,9 @@ namespace CEM_RevitMCP.Security
     /// <summary>
     /// A secret in <c>%LOCALAPPDATA%\Cemengal\RevitMCP</c> that only the user and SYSTEM can read (decision 0022, SEC-5):
     /// what the listener's token (<see cref="McpAuthToken"/>) and the service session (<see cref="McpSessionToken"/>,
-    /// CEMENGAL/CEM_Workspace#21) share. A file is written atomically through a protected temp file, never through a
+    /// CEMENGAL/CEM_Workspace#21) share. The remembered «Servicio» (<see cref="ServiceChoiceFile"/>,
+    /// CEMENGAL/CEM_Workspace#47) is no secret, but it decides where the person's password goes, so it is written the same
+    /// way. A file is written atomically through a protected temp file, never through a
     /// junction or link, never into a folder another account owns, and compared in constant time. Its content is never
     /// logged, traced or put in an error.
     /// </summary>
@@ -57,6 +59,61 @@ namespace CEM_RevitMCP.Security
             }
         }
 
+        // The path a protected file's writer accepts, the one rule Write, ReadAccepted and DeleteAny all apply: no junction
+        // or link at the folder's parent (Cemengal), the folder (RevitMCP) or the file, any of which would send the write,
+        // the read or the delete somewhere else (CEMENGAL/CEM_Workspace#47, QA-8, SEC-3). Throws when one is there.
+        private static void RefuseLinkedPath(string file)
+        {
+            string folder = Path.GetDirectoryName(file);
+            McpLocalFiles.RefuseReparsePoint(Path.GetDirectoryName(folder), folder, file);
+        }
+
+        /// <summary>
+        /// Deletes <paramref name="file"/> whatever it holds, only through the path its writer accepts (no junction or
+        /// link at Cemengal, RevitMCP or the file, before and after); true only when no file is left there, false when
+        /// it cannot be deleted or the path is refused (CEMENGAL/CEM_Workspace#47: a session must be gone before a
+        /// session of another service is saved, and the command stops while it is not).
+        /// </summary>
+        protected static bool DeleteAny(string file)
+        {
+            try
+            {
+                RefuseLinkedPath(file);
+                if (File.Exists(file)) File.Delete(file);
+                RefuseLinkedPath(file);
+                return !File.Exists(file);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// A protected file is read only through the path its writer accepts (CEMENGAL/CEM_Workspace#47, QA-2, SEC-2):
+        /// the text of <paramref name="name"/> in <paramref name="folder"/> when no junction or link stands at the
+        /// folder's parent, the folder or the file, before and after the read, as <see cref="Write"/> refuses; when the
+        /// folder belongs to this user, SYSTEM or the Administrators, as <see cref="Write"/> requires; and when the file is
+        /// at most <paramref name="maxBytes"/> long. Null otherwise, or when it cannot be read.
+        /// </summary>
+        protected static string ReadAccepted(string folder, string name, long maxBytes)
+        {
+            try
+            {
+                string file = Path.Combine(folder, name);
+                RefuseLinkedPath(file);
+                if (!File.Exists(file) || new FileInfo(file).Length > maxBytes) return null;
+                RefuseForeignOwner(folder);
+                string text = File.ReadAllText(file);
+                RefuseLinkedPath(file);
+                return text;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
         // net48 has no CryptographicOperations.FixedTimeEquals: every byte of the expected value is compared, whatever
         // the candidate holds.
         protected static bool FixedTimeEquals(string candidate, string expected)
@@ -76,13 +133,12 @@ namespace CEM_RevitMCP.Security
         // is a parameter only so tests/plugin/test_runtime.py can write into a scratch one.
         protected static void Write(string folder, string name, string content)
         {
-            string parent = Path.GetDirectoryName(folder);
             string file = Path.Combine(folder, name);
             string temp = Path.Combine(folder, name + "." + Guid.NewGuid().ToString("N") + ".tmp");
 
-            McpLocalFiles.RefuseReparsePoint(parent, folder, file);
+            RefuseLinkedPath(file);
             Directory.CreateDirectory(folder);
-            McpLocalFiles.RefuseReparsePoint(parent, folder, file);
+            RefuseLinkedPath(file);
             RefuseForeignOwner(folder);
             new DirectoryInfo(folder).SetAccessControl(ProtectedFolder());
 
@@ -105,7 +161,7 @@ namespace CEM_RevitMCP.Security
                 try { if (File.Exists(temp)) File.Delete(temp); } catch { /* an orphan temp file in our own folder */ }
             }
 
-            McpLocalFiles.RefuseReparsePoint(parent, folder, file);
+            RefuseLinkedPath(file);
         }
 
         // Puts the temp file in place in one rename, so a reader still sees the old file or the new one. A reader

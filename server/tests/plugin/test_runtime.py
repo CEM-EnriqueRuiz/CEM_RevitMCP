@@ -7,8 +7,9 @@ Revit-bound C# that is only pinned in its source (0016). It checks:
 2. McpAuthToken.Write survives readers holding the file: 200 writes all succeed while an antivirus-like .NET reader and
    the Python client's own read (fixtures/token_reader.py, RevitTokenFile.read_text) keep opening it, and every read
    is a whole token.
-The DLL must be built from the current source (plugin Debug R24); a stale one fails, a missing one skips. Ported from
-the TS plugin/runtime.test.ts; the Node reader became the Python client's.
+The DLL must be built from the current source (plugin Debug R24): conftest.py's built_plugin builds a missing or stale
+one, never deploying (CEMENGAL/CEM_Workspace#47, QA-7). Ported from the TS plugin/runtime.test.ts; the Node reader became
+the Python client's.
 """
 
 import json
@@ -22,9 +23,9 @@ import pytest
 from ..paths import FIXTURES, REPO, SERVER
 
 DLL = REPO / "plugin" / "bin" / "Debug" / "2024" / "CEM_RevitMCP.dll"
-SOURCES = ["plugin/Security/McpAuthToken.cs", "plugin/Security/ProtectedTokenFile.cs", "plugin/Security/McpSessionToken.cs", "plugin/Utils/Logger.cs", "plugin/Utils/McpLocalFiles.cs", "plugin/Security/LoopbackListenerOwner.cs", "plugin/UI/ConnectedAccount.cs"]
+SOURCES = ["plugin/Security/McpAuthToken.cs", "plugin/Security/ProtectedTokenFile.cs", "plugin/Security/McpSessionToken.cs", "plugin/Utils/Logger.cs", "plugin/Utils/McpLocalFiles.cs", "plugin/Security/LoopbackListenerOwner.cs", "plugin/UI/ConnectedAccount.cs", "plugin/Configuration/ServiceAddress.cs", "plugin/Configuration/ServiceChoice.cs", "plugin/Security/ServiceChoiceFile.cs"]
 
-pytestmark = pytest.mark.skipif(not (sys.platform == "win32" and DLL.exists()), reason="the plugin DLL is not built")
+pytestmark = pytest.mark.usefixtures("built_plugin")
 
 
 @pytest.fixture(scope="module")

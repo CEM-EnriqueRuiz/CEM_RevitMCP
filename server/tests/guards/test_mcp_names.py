@@ -36,7 +36,8 @@ async def test_the_server_calls_itself_cem_revitmcp():
 
 
 def test_the_mcp_json_entry_is_cem_revitmcp_local_the_service_on_this_computer():
-    # The same service as production, on the add-in's Debug address (ServiceAddress.DevelopmentUrl) and the same path.
+    # The same service as NES's, on the add-in's «Este equipo» address (ServiceAddress.ThisComputerServiceUrl) and the same
+    # path (CEMENGAL/CEM_Workspace#47: the person's choice in the sign-in window, no longer a Debug build's).
     text = (REPO / ".mcp.json").read_text(encoding="utf-8")
     servers = json.loads(text)["mcpServers"]
     local, production = servers[ENTRY], servers[SERVER_NAME]
@@ -56,10 +57,16 @@ def test_the_default_entry_is_the_read_only_stdio_server():
     assert entry["args"] == ["-m", "cem_revit_mcp"]
 
 
-def test_the_local_entry_matches_the_add_ins_debug_service():
+def test_the_local_entry_matches_the_add_ins_this_computer_service():
     settings = (REPO / "plugin" / "Configuration" / "ServiceAddress.cs").read_text(encoding="utf-8")
     url = json.loads((REPO / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"][ENTRY]["env"][HubBridge.URL_ENV]
-    assert f'DevelopmentUrl = "{url.removesuffix("/revit/mcp")}";' in settings
+    assert f'ThisComputerServiceUrl = "{url.removesuffix("/revit/mcp")}";' in settings
+
+
+def test_the_production_entry_matches_the_add_ins_nes_service():
+    # CEMENGAL/CEM_Workspace#47: «NES (VPN)» in the add-in is the service the cem-revitmcp bridge reaches by default.
+    settings = (REPO / "plugin" / "Configuration" / "ServiceAddress.cs").read_text(encoding="utf-8")
+    assert f'NesServiceUrl = "{HubBridge.hub_url({}).removesuffix("/revit/mcp")}";' in settings
 
 
 def test_the_http_bearer_realm_is_the_servers_name():

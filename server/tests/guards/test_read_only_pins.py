@@ -8,7 +8,9 @@ reads its token could call it:
    the list's own code (-33201), never Unauthorized (-33200), which the client reads as a token mismatch and retries
    (found live);
 3. the login window offers that default mode beside the CEM sign-in;
-4. the service's address is the build's alone: Release production, Debug this machine, no variable overrides it.
+4. the service and its sign-in come from the window's fixed list alone (CEMENGAL/CEM_Workspace#47, which ended «the
+   build's alone»): no variable overrides either, nor the remembered choice's file, which names an entry, never an
+   address.
 Each check is a function over text; the tests at the end prove each one catches a violation on a synthetic snippet.
 """
 
@@ -24,6 +26,8 @@ COMMANDS = "plugin/Security/ReadOnlyCommands.cs"
 SOCKET = "plugin/Core/SocketService.cs"
 LOGIN = "plugin/UI/LoginWindow.cs"
 SETTINGS = "plugin/Configuration/ServiceAddress.cs"
+CHOICE = "plugin/Configuration/ServiceChoice.cs"
+MEMORY = "plugin/Security/ServiceChoiceFile.cs"
 LECTOR = sorted(tool.name for tool in ALL_TOOLS if tool.role == "lector")
 
 
@@ -75,12 +79,14 @@ class ReadOnly:
         return wrong
 
     @staticmethod
-    def address(text: str) -> list[str]:
+    def address(settings: str, choice: str, memory: str) -> list[str]:
         wrong = []
-        if re.search(r"GetEnvironmentVariable|EnvironmentVariable", text):
-            wrong.append("a variable overrides the build's service address")
-        if not re.search(r"public static string ServiceUrl => Require\(BuiltInUrl\);", text):
-            wrong.append("the service address is not the build's")
+        if any(re.search(r"GetEnvironmentVariable|EnvironmentVariable|CEM_API_URL", t) for t in (settings, choice, memory)):
+            wrong.append("a variable overrides the service or its sign-in")
+        if not re.search(r"\? ServiceChoice\.FromKey\(\(string\)key\.Value\)\s*: null;", memory):
+            wrong.append("the remembered file does not name an entry of the fixed list")
+        if re.search(r"new ServiceChoice\(|https?://", memory):
+            wrong.append("the remembered file can hold an address")
         return wrong
 
 
@@ -97,8 +103,8 @@ def test_the_login_window_offers_the_default_read_only_mode():
     assert ReadOnly.login(code(LOGIN)) == []
 
 
-def test_the_service_address_is_the_builds_alone():
-    assert ReadOnly.address(code(SETTINGS)) == []
+def test_the_service_and_its_sign_in_come_from_the_fixed_list_alone():
+    assert ReadOnly.address(code(SETTINGS), code(CHOICE), code(MEMORY)) == []
 
 
 # Each check catches a violation (synthetic snippets; no repo file is changed)
@@ -156,11 +162,17 @@ def test_the_login_check_catches_a_window_without_the_default(old, new):
 
 
 @pytest.mark.parametrize(
-    "old, new",
-    [("=> Require(BuiltInUrl);", '=> Require(Environment.GetEnvironmentVariable("X") ?? BuiltInUrl);')],
-    ids=["variable-override"],
+    "path, old, new",
+    [
+        (SETTINGS, 'NesSignInUrl = "https://cemengal.app";', 'NesSignInUrl = Environment.GetEnvironmentVariable("CEM_API_URL") ?? "https://cemengal.app";'),
+        (CHOICE, "SignInUrl = signInUrl;", 'SignInUrl = Environment.GetEnvironmentVariable("X") ?? signInUrl;'),
+        (MEMORY, "? ServiceChoice.FromKey((string)key.Value)", "? ServiceChoice.FromUrl((string)key.Value)"),
+        (MEMORY, "private const string ServiceKey", 'private const string Fallback = "https://example.com";\n        private const string ServiceKey'),
+    ],
+    ids=["sign-in-variable", "choice-variable", "file-not-a-key", "file-holds-address"],
 )
-def test_the_address_check_catches_a_variable_override(old, new):
-    text = code(SETTINGS)
-    assert old in text, old
-    assert ReadOnly.address(text.replace(old, new)) != []
+def test_the_address_check_catches_an_address_from_outside_the_list(path, old, new):
+    texts = {p: code(p) for p in (SETTINGS, CHOICE, MEMORY)}
+    assert old in texts[path], old
+    texts[path] = texts[path].replace(old, new)
+    assert ReadOnly.address(texts[SETTINGS], texts[CHOICE], texts[MEMORY]) != []

@@ -107,8 +107,13 @@ def test_a_reader_holding_the_file_delays_the_replacing_move_within_a_bound_it_n
 def test_never_through_a_junction_or_link_the_folders_and_the_file_are_checked_before_and_after_the_write():
     write = S.between(token_code(), "protected static void Write(", "private static ")
     assert search(
-        r"RefuseReparsePoint\(\s*parent,\s*folder,\s*file\s*\)[\s\S]*?Directory\.CreateDirectory\(\s*folder\s*\)[\s\S]*?RefuseReparsePoint\(\s*parent,\s*folder,\s*file\s*\)[\s\S]*?ReplaceWithRetry[\s\S]*?RefuseReparsePoint\(\s*parent,\s*folder,\s*file\s*\)",
+        r"RefuseLinkedPath\(\s*file\s*\)[\s\S]*?Directory\.CreateDirectory\(\s*folder\s*\)[\s\S]*?RefuseLinkedPath\(\s*file\s*\)[\s\S]*?ReplaceWithRetry[\s\S]*?RefuseLinkedPath\(\s*file\s*\)",
         write,
+    )
+    # The rule Write, ReadAccepted and DeleteAny share (CEMENGAL/CEM_Workspace#47, QA-8): the parent, the folder, the file.
+    assert search(
+        r"string folder = Path\.GetDirectoryName\(file\);\s*McpLocalFiles\.RefuseReparsePoint\(Path\.GetDirectoryName\(folder\), folder, file\);",
+        S.between(token_code(), "private static void RefuseLinkedPath(", "protected static "),
     )
     local = code("plugin/Utils/McpLocalFiles.cs")
     assert search(r"FileAttributes\.ReparsePoint", local)
