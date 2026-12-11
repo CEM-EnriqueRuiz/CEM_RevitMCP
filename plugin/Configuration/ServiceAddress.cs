@@ -7,7 +7,8 @@ namespace CEM_RevitMCP.Configuration
     /// each RevitMCP service and the CEM_API that signs in for it, written here once, in pairs.
     /// <list type="bullet">
     /// <item>NES (VPN): the service at <c>https://vpn.cemengal.app</c>, through the VPN only (CEMENGAL/CEM_Workspace#41),
-    /// CEM_APIProxy's Caddy on the tailnet, which terminates TLS with a real certificate and forwards <c>/revit/mcp</c> and
+    /// CEM_APIProxy's Caddy on its VPN door, reached from the office network or the office router's WireGuard
+    /// (CEMENGAL/CEM_Workspace#51), which terminates TLS with a real certificate and forwards <c>/revit/mcp</c> and
     /// <c>/revit/connect</c>; Claude Code's <c>cem-revitmcp</c>. Its sign-in is CEM_API at <c>https://cemengal.app</c>, the
     /// same CEM_APIAuth whose <c>/auth/me</c> the NES service asks (the user, 2026-12-09).</item>
     /// <item>Este equipo: the service on this machine, <c>http://localhost:7445</c> (<c>cem-revitmcp-local</c>), and the

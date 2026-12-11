@@ -4,9 +4,11 @@
 #
 # The service is `python -m cem_revit_mcp --transport service`: plain HTTP on 127.0.0.1:7445 only. It is never bound to
 # 0.0.0.0: the outside reaches it solely through the VPN (CEMENGAL/CEM_Workspace#41), CEM_APIProxy's Caddy on its VPN
-# door https://vpn.cemengal.app (the tailnet, a real certificate), which terminates TLS and forwards exactly /revit/mcp
-# and /revit/connect (the WebSocket upgrade) to http://127.0.0.1:7445. Cloudflare's tunnel (the public door) never
-# routes them, and the service refuses anything that came through it (a cf-* or cdn-loop header: 403). Only the
+# door https://vpn.cemengal.app (a real certificate), which terminates TLS and forwards exactly /revit/mcp and
+# /revit/connect (the WebSocket upgrade) to http://127.0.0.1:7445. Inside the VPN are the office network and the office
+# router's WireGuard clients (CEMENGAL/CEM_Workspace#51); the door is always named vpn.cemengal.app, never by an
+# address. Cloudflare's tunnel (the public door) never routes them, and the service refuses anything that came through
+# it (a cf-* or cdn-loop header: 403). Only the
 # service's two paths: anything wider would shadow CEM_API's own /revit routes (/revit/parameters on the system service,
 # /revit/revit_model_* and /revit/check_*/view on raw). 127.0.0.1, not localhost: the service binds IPv4 loopback only,
 # and on Windows localhost can try ::1 first. People sign in with CEM_API's own login; the service asks CEM_API on this

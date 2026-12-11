@@ -1,10 +1,12 @@
 """The Revit MCP service on NES (CEMENGAL/CEM_Workspace#21): one MCP endpoint for everyone, each call to its own Revit.
 
 It serves plain HTTP on 127.0.0.1 only; the outside reaches it through the VPN only (CEMENGAL/CEM_Workspace#41):
-CEM_APIProxy's Caddy terminates TLS on its VPN door, `https://vpn.cemengal.app` (a real certificate, the tailnet), and
-forwards exactly `/revit/mcp` and `/revit/connect` to `http://127.0.0.1:7445`; its public door, Cloudflare's tunnel,
-never routes them. As a second wall, a request that carries a header only Cloudflare adds (`cdn-loop`, any `cf-*`) came
-through the public edge: it is refused with 403 `revitmcp_vpn_only` before anything else, its token included. A
+CEM_APIProxy's Caddy terminates TLS on its VPN door, `https://vpn.cemengal.app` (a real certificate), and forwards
+exactly `/revit/mcp` and `/revit/connect` to `http://127.0.0.1:7445`; its public door, Cloudflare's tunnel, never routes
+them. Inside the VPN are the office network and the office router's WireGuard clients (CEMENGAL/CEM_Workspace#51); the
+door is always named `vpn.cemengal.app`, never by an address. As a second wall, a request that carries a header only
+Cloudflare adds (`cdn-loop`, any `cf-*`) came through the public edge: it is refused with 403 `revitmcp_vpn_only`
+before anything else, its token included. A
 person signs in with CEM_API's own login (`POST /auth/token`, from the Revit add-in), and the service asks CEM_API on
 loopback who each token is (`GET /auth/me`, cem_api_identity.py). Two routes:
 - `/revit/mcp`: the SDK's Streamable HTTP (stateless) with `Authorization: Bearer <token>`. CEM_API's `/auth/me` gives

@@ -145,10 +145,12 @@ def test_any_origin_header_is_refused(service):
 
 
 # Through the VPN only (CEMENGAL/CEM_Workspace#41): Caddy's VPN door forwards the two paths with its own X-Forwarded-*
-# headers; Cloudflare's public door never routes them, and anything that came through it is refused first.
+# headers; Cloudflare's public door never routes them, and anything that came through it is refused first. The
+# forwarded client is one of the office router's WireGuard clients (CEMENGAL/CEM_Workspace#51); the service decides
+# nothing by it.
 
 CLOUDFLARE = ["cf-connecting-ip", "cf-ray", "cf-ipcountry", "cf-visitor", "cdn-loop", "CF-Ray", "cf-access-authenticated-user-email"]
-CADDY = {"X-Forwarded-For": "100.64.0.7", "X-Forwarded-Proto": "https", "X-Forwarded-Host": "vpn.cemengal.app"}
+CADDY = {"X-Forwarded-For": "10.1.0.7", "X-Forwarded-Proto": "https", "X-Forwarded-Host": "vpn.cemengal.app"}
 VPN_ONLY = "revitmcp_vpn_only"
 
 
