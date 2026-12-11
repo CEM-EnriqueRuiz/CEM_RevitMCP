@@ -67,7 +67,7 @@ def identity(api, clock):
     "url",
     [
         "https://cemengal.app",
-        "https://nes.tail774a7a.ts.net:7443",
+        "https://vpn.cemengal.app",
         "http://localhost:7443",
         "https://10.0.0.5:7443",
         "https://localhost.example.com",

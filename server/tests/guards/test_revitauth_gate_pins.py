@@ -133,7 +133,7 @@ class Gate:
         return sorted(p for p, t in sources.items() if re.search(r"\b(?:SocketService|McpAuthToken)\b", S.code(t)))
 
     CLIENTS = ("httpx", "requests", "urllib.request", "urllib3", "http.client", "aiohttp", "websockets", "mcp.client")
-    CEM_API = re.compile(r"CEM_API|cemengal\.app|cmglot\.com|tail774a7a|cemmcp_|cemat_|X-Cem-Machine|/oauth|/api/|/auth/", re.I)
+    CEM_API = re.compile(r"CEM_API|cemengal\.app|cmglot\.com|cemmcp_|cemat_|X-Cem-Machine|/oauth|/api/|/auth/", re.I)
     PROXY = re.compile(r"^(?:cf-|x-forwarded|forwarded$|x-real-ip)", re.I)
     URL_HOSTS = {"json-schema.org", "127.0.0.1", "localhost", ""}
     CONNECTS = {"open_connection", "create_connection", "connect", "connect_ex", "urlopen"}
@@ -616,7 +616,7 @@ def test_the_foreign_check_catches_the_service_reached_from_outside():
         {**GOOD_PYTHON, "service.py": "from websockets.sync.client import connect\n"},
         {**GOOD_PYTHON, "server.py": 'URL = "https://cmglot.com/mcp"\n'},
         {**GOOD_PYTHON, "service.py": 'ROUTE = "/auth/me"\n'},
-        {**GOOD_PYTHON, "cli.py": 'API = "https://nes.tail774a7a.ts.net:7443"\n'},
+        {**GOOD_PYTHON, "cli.py": 'API = "https://vpn.cemengal.app"\n'},
         {**GOOD_PYTHON, "service.py": 'WHERE = "CEM_API"\n'},
         {**GOOD_PYTHON, "server.py": 'TOKEN_PREFIX = "cemmcp_"\n'},
         {**GOOD_PYTHON, "server.py": 'LOGIN = f"http://{host}/oauth/requests/{rid}"\n'},
