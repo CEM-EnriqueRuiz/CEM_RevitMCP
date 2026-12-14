@@ -1,0 +1,315 @@
+{
+  "formato": "cem-flujo/1",
+  "agente": "CEM_RevitMCP",
+  "titulo": "Trabajar en un modelo de Revit abierto con tu IA",
+  "que_hace": "Deja que tu IA (Claude Code o Codex) lea y modele el Revit que tienes abierto con las herramientas del MCP, solo las que alcanza tu rol de CEM, y que mire el resultado para corregirlo.",
+  "actores": {
+    "usuario": {"etiqueta": "Tú", "tipo": "persona"},
+    "ia": {"etiqueta": "Tu IA", "tipo": "modelo", "aclara": "El modelo de tu cliente MCP (Claude Code o Codex), que sigue la habilidad cem-revitmcp."},
+    "servidor": {"etiqueta": "Servidor MCP", "tipo": "codigo", "aclara": "El programa Python del repo: la entrada por defecto, el puente y el servicio RevitMCP (en NES o en este equipo)."},
+    "complemento": {"etiqueta": "Complemento de Revit", "tipo": "codigo", "aclara": "El complemento CEM_RevitMCP y su juego de comandos, dentro de tu Revit."},
+    "cemapi": {"etiqueta": "CEM_API", "tipo": "codigo", "aclara": "El inicio de sesión de CEM: dice quién eres y con qué rol."}
+  },
+  "catalogos": {
+    "comandos": {
+      "etiqueta": "Comandos de Revit",
+      "fuentes": [{"fichero": "command.json", "elementos": "commands"}],
+      "id": "commandName",
+      "titulo": "description",
+      "actor": {"campo": "assemblyPath", "valores": {"CEM_RevitMCP_CommandSet.dll": "complemento"}},
+      "detalle": [
+        ["Quién lo ejecuta", "@actor"],
+        ["Dónde está", "assemblyPath"]
+      ]
+    }
+  },
+  "areas": {
+    "ARCH": {"titulo": "Arquitectura", "catalogo": "comandos", "prefijos": ["arch_"]},
+    "MEP": {"titulo": "Instalaciones (MEP)", "catalogo": "comandos", "prefijos": ["mep_"]},
+    "STRUCT": {"titulo": "Estructura", "catalogo": "comandos", "prefijos": ["struct_"]},
+    "FAMILY": {"titulo": "Familias", "catalogo": "comandos", "prefijos": ["family_"]},
+    "VIZ": {"titulo": "Materiales y aspecto", "catalogo": "comandos", "prefijos": ["viz_"]},
+    "COORD": {"titulo": "Coordinación", "catalogo": "comandos", "prefijos": ["coord_"]},
+    "PARENT": {"titulo": "De un vínculo IFC a elementos nativos", "catalogo": "comandos", "prefijos": ["parent_"]},
+    "CEM": {"titulo": "Complementos de Cemengal", "catalogo": "comandos", "prefijos": ["cem_"]}
+  },
+  "reglas_generales": [
+    {"actor": "complemento", "texto": "Sin iniciar sesión, este equipo es solo de lectura: el socket local del complemento solo ejecuta los comandos de lectura y rechaza los demás."},
+    {"actor": "servidor", "texto": "Ves y usas solo las herramientas que alcanza tu rol de CEM: lector, las de lectura; editor, también las que cambian el modelo; admin, también la que ejecuta código C# propio en Revit. Una herramienta sin rol es solo de admin."},
+    {"actor": "servidor", "texto": "Cada llamada va solo a tu propio Revit, el del mismo usuario de CEM; un segundo Revit tuyo sustituye al primero."},
+    {"actor": "servidor", "texto": "El servicio RevitMCP solo se alcanza por la VPN: una petición que llega por la puerta pública se rechaza antes de mirar nada más."},
+    {"actor": "complemento", "texto": "Los registros y los ficheros de trabajo van a %TEMP%\\Cemengal\\RevitMCP; nada se escribe en ACC ni junto al complemento, y la sesión y el token nunca se escriben en un registro."},
+    {"actor": "ia", "texto": "Antes que enviar código C# propio a Revit, una herramienta cem_* de la oficina y, si no la hay, una herramienta concreta del MCP."}
+  ],
+  "pasos": [
+    {
+      "clave": "inicio",
+      "tipo": "inicio",
+      "titulo": "Inicio",
+      "que_es": "Lo que hace falta antes de conectar.",
+      "nodos": [
+        {
+          "clave": "abrir-modelo",
+          "tipo": "tarea",
+          "titulo": "Abrir el modelo",
+          "que_es": "Un Revit con un modelo abierto y la pestaña Cemengal.",
+          "pasa": [
+            {"actor": "usuario", "texto": "Abres Revit con el modelo en el que vas a trabajar."},
+            {"actor": "usuario", "texto": "Abres tu cliente MCP en el repo, con sus tres entradas de Revit: cem-revitmcp-default, cem-revitmcp-local y cem-revitmcp."}
+          ],
+          "sale": "Un Revit con un modelo abierto y tu cliente MCP listo."
+        }
+      ]
+    },
+    {
+      "clave": "arrancar",
+      "tipo": "paso",
+      "titulo": "Arrancar el MCP en Revit",
+      "que_es": "El botón CEM_RevitMCP abre la puerta de tu Revit: de solo lectura en este equipo, o con tu cuenta, hacia el servicio que eliges.",
+      "nodos": [
+        {
+          "clave": "pulsar-boton",
+          "tipo": "tarea",
+          "titulo": "Pulsar CEM_RevitMCP",
+          "que_es": "El botón de la pestaña Cemengal.",
+          "pasa": [
+            {"actor": "usuario", "texto": "Pulsas CEM_RevitMCP en la pestaña Cemengal."},
+            {"actor": "complemento", "texto": "RevitAuth comprueba tu licencia antes de nada."}
+          ],
+          "sale": "La licencia comprobada."
+        },
+        {
+          "clave": "licencia",
+          "tipo": "rombo",
+          "titulo": "¿Tienes licencia?",
+          "decide": [{"actor": "complemento", "texto": "RevitAuth, con tu licencia."}],
+          "opciones": [
+            {"respuesta": "sí", "sigue": "sesion-guardada"},
+            {"respuesta": "no", "salida": {"tipo": "parada", "titulo": "Sin licencia, no arranca", "pasa": [
+              {"actor": "complemento", "texto": "No abre el socket ni la ventana."}
+            ]}}
+          ]
+        },
+        {
+          "clave": "sesion-guardada",
+          "tipo": "rombo",
+          "titulo": "¿Hay una sesión guardada?",
+          "que_es": "La sesión de tu último inicio, junto al servicio para el que se emitió.",
+          "decide": [
+            {"actor": "complemento", "texto": "Solo en la primera pulsación, y solo si recuerda el servicio para el que se guardó; una sesión sin servicio recordado se borra sin enviarla."}
+          ],
+          "opciones": [
+            {"respuesta": "sí", "sigue": "conectar-servicio"},
+            {"respuesta": "no", "sigue": "ventana"}
+          ]
+        },
+        {
+          "clave": "ventana",
+          "tipo": "tarea",
+          "titulo": "La ventana de inicio de sesión",
+          "que_es": "Dónde eliges el servicio y si entras con tu cuenta.",
+          "pasa": [
+            {"actor": "complemento", "texto": "Abre la ventana en el último servicio con el que iniciaste sesión, o en «NES (VPN)»."},
+            {"actor": "usuario", "texto": "Eliges el «Servicio»: «NES (VPN)», el servicio de NES por la VPN, o «Este equipo», el servicio de tu ordenador. Es una lista fija de dos: no se escribe ninguna dirección."},
+            {"actor": "usuario", "texto": "Entras con tu correo y tu contraseña de CEM, eliges «Por defecto (solo lectura)» o cancelas."},
+            {"actor": "cemapi", "texto": "Comprueba tu cuenta y devuelve tu sesión, tu nombre y tu rol."}
+          ],
+          "sale": "Tu decisión: con tu cuenta, por defecto o cancelar."
+        },
+        {
+          "clave": "como-sigues",
+          "tipo": "rombo",
+          "titulo": "¿Cómo sigues?",
+          "decide": [{"actor": "usuario", "texto": "Tú, en la ventana."}],
+          "opciones": [
+            {"respuesta": "con tu cuenta", "sigue": "conectar-servicio"},
+            {"respuesta": "por defecto", "sigue": "solo-lectura"},
+            {"respuesta": "cancelar", "salida": {"tipo": "parada", "titulo": "Cancelado", "pasa": [
+              {"actor": "complemento", "texto": "No arranca nada."}
+            ]}}
+          ]
+        },
+        {
+          "clave": "conectar-servicio",
+          "tipo": "tarea",
+          "titulo": "Conectar tu Revit al servicio",
+          "que_es": "Tu Revit se engancha al servicio RevitMCP que elegiste, con tu sesión.",
+          "pasa": [
+            {"actor": "complemento", "texto": "Con una sesión nueva, guarda el servicio elegido y tu sesión, solo para tu usuario de Windows; una sesión de otro servicio se borra antes."},
+            {"actor": "complemento", "texto": "Abre el socket local de solo lectura y se conecta al servicio con tu sesión."},
+            {"actor": "servidor", "texto": "Pregunta a CEM_API quién es esa sesión y engancha tu Revit a tu usuario; si ya había otro Revit tuyo, lo sustituye."},
+            {"actor": "complemento", "texto": "Te dice a qué servicio está conectado, con qué cuenta y con qué rol."}
+          ],
+          "detalle": "Si el servicio no responde, Revit queda abierto en solo lectura en este equipo y el aviso lo dice; si rechaza la sesión, la borra y vuelve a abrir la ventana.",
+          "sale": "Tu Revit enganchado al servicio, o en solo lectura si el servicio no responde."
+        },
+        {
+          "clave": "solo-lectura",
+          "tipo": "tarea",
+          "titulo": "Solo lectura en este equipo",
+          "que_es": "El modo por defecto, sin cuenta.",
+          "pasa": [
+            {"actor": "complemento", "texto": "Abre solo el socket local, en 127.0.0.1:8080, y escribe un token nuevo que solo puede leer tu usuario de Windows."}
+          ],
+          "sale": "Tu Revit abierto en solo lectura para este equipo."
+        }
+      ]
+    },
+    {
+      "clave": "conectar-ia",
+      "tipo": "paso",
+      "titulo": "Conectar tu IA",
+      "que_es": "La entrada de tu cliente MCP que corresponde a lo que elegiste en Revit.",
+      "nodos": [
+        {
+          "clave": "elegir-entrada",
+          "tipo": "rombo",
+          "titulo": "¿Qué elegiste en Revit?",
+          "decide": [
+            {"actor": "usuario", "texto": "Tú: tras iniciar sesión o cambiar de servicio, reconectas en tu cliente la entrada que le corresponde (/mcp). El puente no lee lo que elegiste en la ventana."}
+          ],
+          "opciones": [
+            {"respuesta": "por defecto", "sigue": "entrada-por-defecto"},
+            {"respuesta": "un servicio", "sigue": "entrada-servicio"}
+          ]
+        },
+        {
+          "clave": "entrada-por-defecto",
+          "tipo": "tarea",
+          "titulo": "La entrada por defecto",
+          "que_es": "cem-revitmcp-default: directa a tu Revit, sin cuenta.",
+          "pasa": [
+            {"actor": "servidor", "texto": "Lista solo las herramientas de lectura."},
+            {"actor": "servidor", "texto": "Envía cada llamada al socket local con el token que escribió el complemento."},
+            {"actor": "complemento", "texto": "Comprueba el token antes de ejecutar nada y ejecuta solo los comandos de lectura."}
+          ],
+          "sale": "Tu IA ve las herramientas de lectura."
+        },
+        {
+          "clave": "entrada-servicio",
+          "tipo": "tarea",
+          "titulo": "La entrada del servicio",
+          "que_es": "cem-revitmcp para «NES (VPN)», cem-revitmcp-local para «Este equipo».",
+          "pasa": [
+            {"actor": "servidor", "texto": "El puente lee en cada petición la sesión que guardó el complemento y la envía al servicio; con «Este equipo» la envía solo si el servicio que escucha es de tu usuario de Windows."},
+            {"actor": "servidor", "texto": "El servicio pregunta a CEM_API quién eres y lista solo las herramientas que alcanza tu rol."}
+          ],
+          "sale": "Tu IA ve las herramientas de tu rol."
+        }
+      ]
+    },
+    {
+      "clave": "trabajar",
+      "tipo": "paso",
+      "titulo": "Trabajar en el modelo",
+      "que_es": "Lo que pides, hecho en tu Revit por herramientas, y mirado.",
+      "areas": ["ARCH", "MEP", "STRUCT", "FAMILY", "VIZ", "COORD", "PARENT", "CEM"],
+      "nodos": [
+        {
+          "clave": "pedir",
+          "tipo": "tarea",
+          "titulo": "Pedir",
+          "que_es": "Lo que quieres hacer en el modelo, en tus palabras.",
+          "pasa": [
+            {"actor": "usuario", "texto": "Pides a tu IA lo que quieres: leer, colocar, cambiar o sustituir elementos, crear una familia, montar una hoja, coordinar, o abrir o ejecutar una herramienta de Cemengal."}
+          ],
+          "sale": "La tarea."
+        },
+        {
+          "clave": "elegir-herramienta",
+          "tipo": "tarea",
+          "titulo": "Elegir la herramienta",
+          "que_es": "Qué herramienta del MCP hace la tarea.",
+          "pasa": [
+            {"actor": "ia", "texto": "Elige primero una herramienta cem_* si un complemento de Cemengal ya hace la tarea; si no, la herramienta concreta del MCP; envía código C# propio solo cuando ninguna sirve, y dice por qué."},
+            {"actor": "ia", "texto": "Antes de un trabajo no trivial, lee la guía de su dominio en la habilidad cem-revitmcp."}
+          ],
+          "sale": "La herramienta y sus datos, en milímetros y con nombres."
+        },
+        {
+          "clave": "rol-alcanza",
+          "tipo": "rombo",
+          "titulo": "¿Tu rol alcanza la herramienta?",
+          "decide": [{"actor": "servidor", "texto": "Con el rol de tu sesión; sin cuenta, el de lector."}],
+          "opciones": [
+            {"respuesta": "sí", "sigue": "revit-conectado"},
+            {"respuesta": "no", "salida": {"tipo": "parada", "titulo": "Tu rol no la alcanza", "pasa": [
+              {"actor": "servidor", "texto": "La rechaza antes de llegar a Revit y dice qué rol hace falta."},
+              {"actor": "ia", "texto": "Te lo dice y no lo vuelve a intentar."}
+            ]}}
+          ]
+        },
+        {
+          "clave": "revit-conectado",
+          "tipo": "rombo",
+          "titulo": "¿Tu Revit está conectado y tu sesión vale?",
+          "decide": [{"actor": "servidor", "texto": "Busca tu Revit y vuelve a preguntar a CEM_API por su sesión antes de cada llamada."}],
+          "opciones": [
+            {"respuesta": "sí", "sigue": "ejecutar"},
+            {"respuesta": "no", "salida": {"tipo": "vuelta", "vuelve_a": "pulsar-boton", "titulo": "Vuelve a conectar Revit", "pasa": [
+              {"actor": "servidor", "texto": "Dice que no hay ningún Revit tuyo conectado o que la sesión caducó; a un Revit con la sesión caducada lo desengancha."},
+              {"actor": "usuario", "texto": "Pulsas CEM_RevitMCP y vuelves a iniciar sesión."}
+            ]}}
+          ]
+        },
+        {
+          "clave": "ejecutar",
+          "tipo": "tarea",
+          "titulo": "Hacerlo en Revit",
+          "que_es": "La herramienta, ejecutada en tu modelo.",
+          "pasa": [
+            {"actor": "servidor", "texto": "Comprueba los datos de la llamada; unos datos que no valen vuelven como error y no llegan a Revit."},
+            {"actor": "complemento", "texto": "Ejecuta el comando en Revit, dentro de su transacción, y devuelve un resultado en milímetros con un mensaje legible; en un lote, salta lo que falla y avisa."},
+            {"actor": "complemento", "texto": "Anota cada comando en el registro de acciones de %TEMP%\\Cemengal\\RevitMCP; send_code_to_revit guarda antes el código exacto que ejecuta."}
+          ],
+          "sale": "El modelo cambiado, o lo leído, con su mensaje."
+        },
+        {
+          "clave": "mirar",
+          "tipo": "tarea",
+          "titulo": "Mirar el resultado",
+          "que_es": "Comprobar con los ojos lo que se hizo.",
+          "pasa": [
+            {"actor": "ia", "texto": "Tras un cambio que importa, pide una imagen del modelo, desde las vistas que hagan falta, la mira y dice lo que ve."},
+            {"actor": "complemento", "texto": "Devuelve la imagen: la ventana de Revit con take_screenshot, o una vista a un PNG con export_view_image, sin tocar el modelo."}
+          ],
+          "detalle": "La imagen es solo la ventana principal de Revit: lo que muestra la ventana de un complemento, tu IA te lo pregunta.",
+          "sale": "Lo que ve y lo que va a cambiar."
+        },
+        {
+          "clave": "esta-bien",
+          "tipo": "rombo",
+          "titulo": "¿Está hecho?",
+          "decide": [{"actor": "ia", "texto": "Con lo que ve y con lo que le pediste; tú puedes pedir más."}],
+          "opciones": [
+            {"respuesta": "sí", "sigue": "cerrar"},
+            {"respuesta": "no", "salida": {"tipo": "vuelta", "vuelve_a": "elegir-herramienta", "titulo": "Corregir o seguir", "pasa": [
+              {"actor": "ia", "texto": "Elige la siguiente herramienta para corregirlo o seguir."}
+            ]}}
+          ]
+        }
+      ]
+    },
+    {
+      "clave": "cerrar",
+      "tipo": "paso",
+      "titulo": "Cerrar",
+      "que_es": "Cuando terminas.",
+      "nodos": [
+        {
+          "clave": "cerrar-servidor",
+          "tipo": "tarea",
+          "titulo": "Cerrar el servidor",
+          "que_es": "La segunda pulsación del botón.",
+          "pasa": [
+            {"actor": "usuario", "texto": "Vuelves a pulsar CEM_RevitMCP y eliges cerrar el servidor."},
+            {"actor": "complemento", "texto": "Se desengancha del servicio y cierra el socket local, y borra tu sesión y el token."}
+          ],
+          "detalle": "Si no lo cierras, se cierra al cerrar Revit, de la misma manera.",
+          "sale": "Tu Revit sin MCP."
+        }
+      ]
+    },
+    {"clave": "fin", "tipo": "fin", "titulo": "Fin"}
+  ]
+}
