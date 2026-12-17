@@ -19,9 +19,14 @@ namespace CEM_RevitMCP.Core
     /// CEM role reaches); each runs through the same dispatch as the local socket (<see cref="JsonRpcEndpoint"/>) and
     /// its answer goes back. The link survives a network drop and the sign-in service being unavailable (4503, CEM_API down
     /// or failing: QA-3), reconnecting with the same session and keeping its file; it ends when the service closes it with
-    /// 4401 (the session expired: the ribbon command asks for the login again) or 4409 (a newer Revit of the same user took
-    /// over), on Stop, and when Revit closes. The session file goes with it. On a plain ws:// link (a Debug build, this
+    /// 4401 (the session expired: the ribbon command asks for the login again) or 4409 (a newer link of this same Revit's
+    /// session took over), on Stop, and when Revit closes. The session file goes with it. On a plain ws:// link (a Debug build, this
     /// machine) the session is sent only to a listener this Windows user owns (<see cref="LoopbackListenerOwner"/>, SEC-3).
+    /// Several Revits per person (CEMENGAL/CEM_Workspace#59): the link names this Revit's session
+    /// (<see cref="ServiceSession"/>, <c>?session=</c>), so 4409 means a newer link of this same Revit session, never
+    /// another Revit; it tells the service this Revit's label (machine, process id, active document) when it attaches and
+    /// whenever the active document changes; and while attached it keeps this Revit's own copy of the session
+    /// (<see cref="McpSessionToken.SaveOwn"/>), so the person's MCP client still reaches the others when this one closes.
     /// </summary>
     public sealed class ServiceLink : JsonRpcEndpoint
     {
@@ -44,6 +49,8 @@ namespace CEM_RevitMCP.Core
         private ClientWebSocket _socket;
         private Uri _uri;
         private string _token;
+        private UIApplication _labelSource;
+        private string _document;  // the active document's title as last told to the service, null when none
 
         public static ServiceLink Instance => _instance ?? (_instance = new ServiceLink());
 
@@ -77,11 +84,12 @@ namespace CEM_RevitMCP.Core
             // A link already running ends first; its session file stays when it is the one this start uses.
             UnhookShutdown();
             End("replaced by a new sign-in", token);
+            UnhookLabel();
             _commandExecutor = executor ?? throw new ArgumentNullException(nameof(executor));
             var stop = new CancellationTokenSource();
             lock (_gate)
             {
-                _uri = ServiceAddress.ConnectUri(serviceUrl);
+                _uri = ServiceAddress.ConnectUri(serviceUrl, ServiceSession.Id);
                 _token = token;
             }
 
@@ -111,8 +119,19 @@ namespace CEM_RevitMCP.Core
                 EndedBecause = null;
             }
             HookShutdown(uiApp);
+            try
+            {
+                McpSessionToken.SaveOwn(ServiceSession.Id, token);
+            }
+            catch (Exception ex)
+            {
+                _logger.Warning("This Revit's own copy of the session could not be saved: {0}", ex.Message);
+            }
+            HookLabel(uiApp);
             Task.Run(() => RunAsync(link, stop.Token));
+            _ = Task.Run(() => SendLabelAsync(link.Socket, stop.Token));
             _logger.Info("Attached to the RevitMCP service at {0}", _uri);
+            _logger.Info("This Revit's session on the service: {0}", ServiceSession.Id);
             detail = null;
             return Outcome.Connected;
         }
@@ -121,6 +140,106 @@ namespace CEM_RevitMCP.Core
         {
             UnhookShutdown();
             End("stopped");
+            UnhookLabel();
+        }
+
+        /// <summary>How the connected dialog names this Revit (#59), as the person's MCP client lists it.</summary>
+        public string ThisRevit
+        {
+            get { lock (_gate) return ServiceSession.Describe(ServiceSession.Machine, ServiceSession.ProcessId, _document, ServiceSession.Id); }
+        }
+
+        // #59: the active document's title, read on Revit's thread (Start, the events); null when none is open.
+        private static string ActiveDocument(UIApplication uiApp)
+        {
+            try
+            {
+                return uiApp?.ActiveUIDocument?.Document?.Title;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private void HookLabel(UIApplication uiApp)
+        {
+            lock (_gate) _document = ActiveDocument(uiApp);
+            if (_labelSource != null) return;
+            uiApp.ViewActivated += OnViewActivated;
+            uiApp.Application.DocumentClosed += OnDocumentClosed;
+            _labelSource = uiApp;
+        }
+
+        private void UnhookLabel()
+        {
+            var source = _labelSource;
+            if (source == null) return;
+            _labelSource = null;
+            try
+            {
+                source.ViewActivated -= OnViewActivated;
+                source.Application.DocumentClosed -= OnDocumentClosed;
+            }
+            catch (Exception ex)
+            {
+                // Outside an API context Revit refuses the change; the handlers send nothing once the link is off.
+                _logger.Warning("The Revit document handlers could not be removed: {0}", ex.Message);
+            }
+        }
+
+        private void OnViewActivated(object sender, Autodesk.Revit.UI.Events.ViewActivatedEventArgs e) =>
+            DocumentChanged(e.Document?.Title);
+
+        private void OnDocumentClosed(object sender, Autodesk.Revit.DB.Events.DocumentClosedEventArgs e) =>
+            DocumentChanged(ActiveDocument(_labelSource));
+
+        // Tells the service the new active document, only when it changed and the link is on.
+        private void DocumentChanged(string document)
+        {
+            ClientWebSocket socket;
+            CancellationToken stop;
+            lock (_gate)
+            {
+                if (_stop == null || _socket == null || string.Equals(_document, document, StringComparison.Ordinal)) return;
+                _document = document;
+                socket = _socket;
+                stop = _stop.Token;
+            }
+            _ = Task.Run(() => SendLabelAsync(socket, stop));
+        }
+
+        // The session/label notification (no id: the service answers nothing), on the link's one sender.
+        private async Task SendLabelAsync(ClientWebSocket socket, CancellationToken stop)
+        {
+            string document;
+            lock (_gate) document = _document;
+            byte[] bytes = Encoding.UTF8.GetBytes(ServiceSession.LabelNotification(ServiceSession.Machine, ServiceSession.ProcessId, document));
+            try
+            {
+                await _sending.WaitAsync(stop).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            try
+            {
+                if (socket.State == WebSocketState.Open)
+                    await socket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, stop).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (!(ex is OperationCanceledException))
+            {
+                _logger.Warning("This Revit's label could not be sent to the RevitMCP service: {0}", Innermost(ex).Message);
+            }
+            catch (OperationCanceledException)
+            {
+                // the link ended
+            }
+            finally
+            {
+                _sending.Release();
+            }
         }
 
         // The service identified the caller and routed the call to this user's own Revit, on a link this user opened with
@@ -154,6 +273,7 @@ namespace CEM_RevitMCP.Core
                 // already gone
             }
             socket?.Dispose();
+            McpSessionToken.DeleteOwn(ServiceSession.Id);
             if (token != keep) McpSessionToken.Delete(token);
             _logger.Info("Detached from the RevitMCP service: {0}", because);
         }
@@ -228,7 +348,7 @@ namespace CEM_RevitMCP.Core
                 }
                 if (received.CloseCode == CloseReplaced)
                 {
-                    End("another Revit of the same user is now attached to the service");
+                    End("this Revit's session was attached again by a newer link to the service");
                     return;
                 }
 
@@ -264,7 +384,7 @@ namespace CEM_RevitMCP.Core
                 if (again.Refused)
                 {
                     End(again.CloseCode == CloseReplaced
-                        ? "another Revit of the same user is now attached to the service"
+                        ? "this Revit's session was attached again by a newer link to the service"
                         : "the CEM session expired: press CEM_RevitMCP and sign in again");
                     return;
                 }
@@ -272,6 +392,7 @@ namespace CEM_RevitMCP.Core
                 lock (_gate) _socket = again.Socket;
                 socket = again.Socket;
                 pending = again.First;
+                _ = Task.Run(() => SendLabelAsync(again.Socket, stop));
                 _logger.Info("Reattached to the RevitMCP service at {0}", _uri);
             }
         }

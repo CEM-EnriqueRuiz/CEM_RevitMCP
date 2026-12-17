@@ -57,3 +57,16 @@ def test_ending_an_older_session_leaves_a_newer_sign_in_alone_and_ending_the_cur
 
 def test_an_empty_session_is_refused(run):
     assert run["emptyRefused"] is True
+
+
+# CEMENGAL/CEM_Workspace#59: several Revits per person, each with its own copy of its session
+
+
+def test_a_revits_own_copy_is_named_by_its_session_id_and_a_bad_id_is_refused(run):
+    assert run["ownName"] is True and run["ownBadRefused"] is True
+
+
+def test_clear_removes_the_shared_file_and_every_revits_copy_and_nothing_else(run):
+    assert run["clearedAll"] is True
+    assert sorted(run["clearLeft"]) == sorted([n for n in run["clearLeft"] if n.endswith(".tmp") or n == "session-token.notanid"])
+    assert len(run["clearLeft"]) == 2

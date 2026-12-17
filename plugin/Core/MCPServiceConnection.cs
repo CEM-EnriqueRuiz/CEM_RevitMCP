@@ -122,7 +122,7 @@ namespace CEM_RevitMCP.Core
                 string serviceUrl = service.ServiceUrl;
 
                 TaskDialog.Show("revitMCP", outcome == ServiceLink.Outcome.Connected
-                    ? ConnectedAccount.Message(serviceUrl, account)
+                    ? ConnectedAccount.Message(serviceUrl, account, link.ThisRevit)
                     : outcome == ServiceLink.Outcome.Unreachable
                         ? $"Servidor abierto, solo lectura en este equipo: el servicio RevitMCP de {serviceUrl} no responde ({detail}). Vuelve a pulsar el botón para iniciar sesión o para elegir otro servicio."
                         : "Open Server, read-only on this PC (default mode, not signed in).");

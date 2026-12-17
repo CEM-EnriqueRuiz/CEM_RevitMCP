@@ -49,6 +49,18 @@ namespace CEM_RevitMCP.Configuration
             return new UriBuilder(uri) { Scheme = uri.Scheme == Uri.UriSchemeHttps ? "wss" : "ws", Path = ConnectPath }.Uri;
         }
 
+        /// <summary>
+        /// The add-in's WebSocket address naming this Revit's session (CEMENGAL/CEM_Workspace#59): <c>?session=&lt;id&gt;</c>, a
+        /// 32-hex id (<see cref="Core.ServiceSession"/>), so the service keeps one link per Revit and a reconnect replaces
+        /// only its own.
+        /// </summary>
+        public static Uri ConnectUri(string serviceUrl, string sessionId)
+        {
+            if (!Core.ServiceSession.IsId(sessionId))
+                throw new InvalidOperationException("A RevitMCP session id is 32 lowercase hex characters.");
+            return new UriBuilder(ConnectUri(serviceUrl)) { Query = "session=" + sessionId }.Uri;
+        }
+
         private static bool IsThisMachine(Uri uri) =>
             string.Equals(uri.Host, "localhost", StringComparison.OrdinalIgnoreCase) || uri.Host == "127.0.0.1";
     }

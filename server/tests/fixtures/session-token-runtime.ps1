@@ -45,6 +45,23 @@ $save = $session.GetMethod('Save', $static)
 try { $save.Invoke($null, @('  ')) | Out-Null; $result.emptyRefused = $false }
 catch { $result.emptyRefused = ($_.Exception.InnerException -is [ArgumentException]) }
 
+# CEMENGAL/CEM_Workspace#59: each Revit's own copy is session-token.<session id>; Clear removes the shared file and every
+# Revit's copy, and nothing else (never a temp file of Write, never another name). In a scratch folder of its own.
+$own = $session.GetMethod('OwnFileName', $static)
+$clearIn = $session.GetMethod('ClearIn', $static)
+$id1 = [guid]::NewGuid().ToString('N'); $id2 = [guid]::NewGuid().ToString('N')
+$result.ownName = $own.Invoke($null, @($id1)) -ceq ('session-token.' + $id1)
+try { $own.Invoke($null, @('NOT-AN-ID')) | Out-Null; $result.ownBadRefused = $false }
+catch { $result.ownBadRefused = ($_.Exception.InnerException -is [ArgumentException]) }
+$clearFolder = [string](Join-Path (Split-Path $Folder) 'RevitMCP-clear')
+foreach ($name in @('session-token', ('session-token.' + $id1), ('session-token.' + $id2))) {
+  $write.Invoke($null, @($clearFolder, $name, ('eyJ.' + [guid]::NewGuid().ToString('N')))) | Out-Null
+}
+[IO.File]::WriteAllText((Join-Path $clearFolder ('session-token.' + $id1 + '.0123.tmp')), 'x')
+[IO.File]::WriteAllText((Join-Path $clearFolder 'session-token.notanid'), 'x')
+$result.clearedAll = [bool]$clearIn.Invoke($null, @($clearFolder))
+$result.clearLeft = @(Get-ChildItem $clearFolder -Force | ForEach-Object { $_.Name } | Sort-Object)
+
 $result.entries = @(Get-ChildItem $Folder -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
 $result.user = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $result | ConvertTo-Json -Compress -Depth 4

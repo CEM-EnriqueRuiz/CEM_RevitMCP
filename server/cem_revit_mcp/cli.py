@@ -14,7 +14,10 @@ port is bound.
 
 `--transport bridge` is what the `cem-revitmcp` and `cem-revitmcp-local` entries run (hub_bridge.py, QA-1): a stdio server
 that forwards each request to the service with the session the Revit add-in wrote, so Claude Code and Codex reach the
-service the same way. CEM_REVITMCP_HUB_URL names the service when it is not production's.
+service the same way. CEM_REVITMCP_HUB_URL names the service when it is not production's; CEM_REVITMCP_SESSION binds
+one of the person's Revit sessions at start (CEMENGAL/CEM_Workspace#59; revit_sessions lists them, revit_use_session binds
+one later). cem-revitmcp-default (stdio) stays one Revit per computer: the add-in's local socket is 127.0.0.1:8080, and
+the first Revit that starts it answers.
 
 Windows only: Revit, its token's ACL (decision 0022) and this server's are Windows ones.
 """
@@ -97,7 +100,8 @@ def _run_bridge() -> None:
         bridge = HubBridge.from_env(os.environ)  # the address checked before anything runs
     except ValueError as error:
         _fail(str(error))
-    print(f"Revit MCP bridge to {bridge.url} (stdio)", file=sys.stderr)
+    bound = f", bound to the Revit session {bridge.bound}" if bridge.bound else ""
+    print(f"Revit MCP bridge to {bridge.url} (stdio){bound}", file=sys.stderr)
     bridge.run()
 
 

@@ -46,5 +46,12 @@ namespace CEM_RevitMCP.UI
             account != null
                 ? $"Connected to the RevitMCP service at {serviceUrl} as {account.Email} (role {account.Role}). {ReadOnlyHere}"
                 : $"Connected to the RevitMCP service at {serviceUrl} with the session of your last sign-in, with that account's role. {ReadOnlyHere}";
+
+        /// <summary>
+        /// The same, naming this Revit as the person's MCP client lists it (CEMENGAL/CEM_Workspace#59): with several Revits
+        /// connected, the client binds one by this label's session.
+        /// </summary>
+        public static string Message(string serviceUrl, ConnectedAccount account, string thisRevit) =>
+            string.IsNullOrEmpty(thisRevit) ? Message(serviceUrl, account) : $"{Message(serviceUrl, account)} This Revit: {thisRevit}.";
     }
 }

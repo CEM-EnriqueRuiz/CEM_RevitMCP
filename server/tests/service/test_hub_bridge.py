@@ -240,3 +240,186 @@ def test_the_bridge_checks_with_the_loopback_owner_by_default():
 async def test_the_bridge_calls_itself_cem_revitmcp(service, session_file):
     async with create_connected_server_and_client_session(bridge_to(service, session_file).server) as client:
         assert (await client.initialize()).serverInfo.name == "cem-revitmcp"
+
+
+# Several Revits per person (CEMENGAL/CEM_Workspace#59): the bridge is one MCP connection, so it holds the binding.
+# revit_use_session checks the id against the service's revit_sessions and binds it; every later request carries it in
+# X-Cem-Revit-Session. CEM_REVITMCP_SESSION binds at start. Each Revit keeps its own session file
+# (session-token.<session id>) beside the shared one, and the bridge reads the newest.
+
+S1, S2 = "a" * 32, "b" * 32
+
+
+def own_session(session_file, session_id: str, token: str, age: float = 0.0) -> None:
+    own = session_file.with_name(f"{session_file.name}.{session_id}")
+    sign_in(own, token)
+    if age:
+        import os
+        import time as clock
+
+        then = clock.time() - age
+        os.utime(own, (then, then))
+
+
+async def test_revit_use_session_is_listed_beside_the_services_tools(service, session_file):
+    sign_in(session_file, "tok-lector")
+    names = {t.name for t in (await through(bridge_to(service, session_file), lambda c: c.list_tools())).tools}
+    assert {"revit_use_session", "revit_sessions", "get_warnings"} <= names
+
+
+async def test_binding_a_session_sends_every_later_call_to_it(service, session_file):
+    sign_in(session_file, "tok-editor")
+    first, second = Revit(service, "tok-editor", "first", session=S1), Revit(service, "tok-editor", "second", session=S2)
+    bridge = bridge_to(service, session_file)
+    try:
+        async def bind_then_call(client):
+            unbound = await client.call_tool("get_warnings", {})
+            bound = await client.call_tool("revit_use_session", {"session": S2})
+            called = await client.call_tool("get_warnings", {})
+            listed = await client.call_tool("revit_sessions", {})
+            return unbound, bound, called, listed
+
+        unbound, bound, called, listed = await through(bridge, bind_then_call)
+        assert unbound.isError and "revit_use_session" in text(unbound)
+        assert not bound.isError and S2 in text(bound)
+        assert "second" in text(called) and first.commands == []
+        assert {s["id"]: s["bound"] for s in __import__("json").loads(text(listed))["sessions"]} == {S1: False, S2: True}
+        assert bridge.bound == S2
+    finally:
+        first.close()
+        second.close()
+
+
+async def test_binding_an_id_that_is_not_one_of_the_callers_sessions_is_refused_and_keeps_the_binding(service, session_file):
+    sign_in(session_file, "tok-editor")
+    mine = Revit(service, "tok-editor", "mine", session=S1)
+    theirs = Revit(service, "tok-editor-b", "theirs", session=S2)
+    bridge = bridge_to(service, session_file)
+    try:
+        async def tries(client):
+            ok = await client.call_tool("revit_use_session", {"session": S1})
+            foreign = await client.call_tool("revit_use_session", {"session": S2})
+            return ok, foreign
+
+        ok, foreign = await through(bridge, tries)
+        assert not ok.isError and foreign.isError and "revit_sessions" in text(foreign)
+        assert bridge.bound == S1 and theirs.commands == []
+    finally:
+        mine.close()
+        theirs.close()
+
+
+@pytest.mark.parametrize("bad", [None, "", "x", "A" * 32, 5])
+async def test_a_malformed_id_is_refused_without_asking_the_service(service, session_file, bad):
+    sign_in(session_file, "tok-editor")
+    bridge = bridge_to(service, session_file)
+    forwarded = []
+    real = bridge._forward
+
+    async def recording(action, **kwargs):
+        forwarded.append(kwargs)
+        return await real(action, **kwargs)
+
+    bridge._forward = recording
+    result = await through(bridge, lambda c: c.call_tool("revit_use_session", {} if bad is None else {"session": bad}))
+    # The client's own tools/list may be forwarded; the service's revit_sessions (forwarded unbound) never is.
+    assert result.isError and bridge.bound is None and {"bound": None} not in forwarded
+
+
+async def test_a_bound_session_that_is_gone_says_so_and_never_falls_to_another(service, session_file):
+    sign_in(session_file, "tok-editor")
+    stays = Revit(service, "tok-editor", "stays", session=S2)
+    bridge = HubBridge(f"{service.base}{RevitMcpService.MCP_PATH}", session_file, bound=S1)
+    try:
+        result = await through(bridge, lambda c: c.call_tool("get_warnings", {}))
+        assert result.isError and S1 in text(result) and "not connected" in text(result)
+        assert stays.commands == []
+    finally:
+        stays.close()
+
+
+def test_cem_revitmcp_session_binds_at_start():
+    assert HubBridge.from_env({"CEM_REVITMCP_SESSION": S1}).bound == S1
+    assert HubBridge.from_env({"CEM_REVITMCP_SESSION": " "}).bound is None
+    assert HubBridge.from_env({}).bound is None
+
+
+@pytest.mark.parametrize("bad", ["x", "A" * 32, "a" * 31, "a b"])
+def test_a_malformed_cem_revitmcp_session_is_refused_at_start(bad):
+    with pytest.raises(ValueError, match="CEM_REVITMCP_SESSION"):
+        HubBridge.from_env({"CEM_REVITMCP_SESSION": bad})
+
+
+async def test_the_bridge_reads_the_newest_session_file_of_any_revit(service, session_file):
+    # Revit B signed in last and closed: its files are gone, Revit A's own file is still there.
+    own_session(session_file, S1, "tok-editor", age=60)
+    own_session(session_file, S2, "tok-admin")
+    names = {t.name for t in (await through(bridge_to(service, session_file), lambda c: c.list_tools())).tools}
+    assert "send_code_to_revit" in names  # tok-admin, the newest
+
+
+async def test_with_only_a_revits_own_session_file_the_bridge_still_reaches_the_service(service, session_file):
+    own_session(session_file, S1, "tok-editor")
+    revit = Revit(service, "tok-editor", "only", session=S1)
+    try:
+        result = await through(bridge_to(service, session_file), lambda c: c.call_tool("get_warnings", {}))
+        assert "only" in text(result)
+    finally:
+        revit.close()
+
+
+async def test_temp_files_and_other_names_beside_it_are_never_read(service, session_file):
+    sign_in(session_file.with_name(f"session-token.{S1}.0123.tmp"), "tok-admin")
+    sign_in(session_file.with_name("session-token.notanid"), "tok-admin")
+    bridge = bridge_to(service, session_file)
+    result = await through(bridge, lambda c: c.call_tool("get_warnings", {}))
+    assert result.isError and "CEM_RevitMCP" in text(result)
+
+
+# #59 fix batch: two Revits of one Windows user may be signed in as different CEM accounts. A bound connection uses its
+# session's own file, so the binding is never sent with the other account's token; the newest file only when it is gone.
+
+
+async def test_a_bound_bridge_uses_its_sessions_own_token_not_the_newest(service, session_file):
+    own_session(session_file, S1, "tok-editor", age=60)
+    own_session(session_file, S2, "tok-editor-b")  # another account, signed in later
+    mine = Revit(service, "tok-editor", "mine", session=S1)
+    theirs = Revit(service, "tok-editor-b", "theirs", session=S2)
+    try:
+        bridge = HubBridge(f"{service.base}{RevitMcpService.MCP_PATH}", session_file, bound=S1)
+        result = await through(bridge, lambda c: c.call_tool("get_warnings", {}))
+        assert not result.isError and "mine" in text(result) and theirs.commands == []
+    finally:
+        mine.close()
+        theirs.close()
+
+
+async def test_binding_a_session_checks_it_with_that_sessions_own_token(service, session_file):
+    own_session(session_file, S1, "tok-editor", age=60)
+    own_session(session_file, S2, "tok-editor-b")
+    mine = Revit(service, "tok-editor", "mine", session=S1)
+    try:
+        bridge = bridge_to(service, session_file)
+        result = await through(bridge, lambda c: c.call_tool("revit_use_session", {"session": S1}))
+        assert not result.isError and bridge.bound == S1
+    finally:
+        mine.close()
+
+
+async def test_a_bound_bridge_whose_own_file_is_gone_falls_back_to_the_newest(service, session_file):
+    own_session(session_file, S2, "tok-editor")
+    revit = Revit(service, "tok-editor", "only", session=S1)
+    try:
+        bridge = HubBridge(f"{service.base}{RevitMcpService.MCP_PATH}", session_file, bound=S1)
+        result = await through(bridge, lambda c: c.call_tool("get_warnings", {}))
+        assert "only" in text(result)
+    finally:
+        revit.close()
+
+
+def test_cem_revitmcp_session_accepts_legacy_and_its_words_say_so():
+    # Doc drift: the words said "32 lowercase hex" while "legacy" (an add-in from before #59) is accepted too.
+    assert HubBridge.session_from_env({"CEM_REVITMCP_SESSION": "legacy"}) == "legacy"
+    assert "legacy" in HubBridge.session_from_env.__doc__
+    with pytest.raises(ValueError, match="legacy"):
+        HubBridge.session_from_env({"CEM_REVITMCP_SESSION": "x"})

@@ -165,6 +165,19 @@ class Gate:
             if isinstance(constant, ast.Constant) and isinstance(constant.value, str) and constant.value.lower().startswith("cf-")
         }
 
+    @staticmethod
+    def _mapping_lookup(call: ast.Call) -> bool:
+        """`x.get("key")` / `x.get("key", default)`: a dict lookup by a plain string key, never an HTTP request (#59
+        fix batch, QA-2). An HTTP get names a URL or a path, which is a variable here (the URL constant check above
+        catches a literal one), or a string with "://" or a leading "/"."""
+        if getattr(call.func, "attr", None) != "get" or not call.args or len(call.args) > 2 or call.keywords:
+            return False
+        key = call.args[0]
+        return (
+            isinstance(key, ast.Constant) and isinstance(key.value, str)
+            and "://" not in key.value and not key.value.startswith("/")
+        )
+
     @classmethod
     def python(cls, sources: dict[str, str]) -> list[str]:
         """sources: file name -> Python text of server/cem_revit_mcp. CEM_API only through cem_api_identity.py, on
@@ -202,7 +215,7 @@ class Gate:
                     if called in cls.CONNECTS and name != CONNECTION:
                         wrong.append(f"{name} opens an outbound connection ({called})")
                     on_env = isinstance(func, ast.Attribute) and getattr(func.value, "id", "") == "env"
-                    if name == BRIDGE and called in cls.REQUESTS and not on_env:
+                    if name == BRIDGE and called in cls.REQUESTS and not on_env and not cls._mapping_lookup(node):
                         wrong.append(f"{name} sends a request of its own ({called})")
         connection = sources.get(CONNECTION, "")
         if not re.search(r'^REVIT_HOST\s*=\s*"127\.0\.0\.1"\s*$', connection, re.M):
@@ -247,16 +260,23 @@ class Gate:
 
     @staticmethod
     def same_user(text: str) -> list[str]:
-        """service.py: a call goes to the registry entry of the caller's CEM_API user id, and nothing else picks a Revit."""
+        """service.py: a call goes to a registry entry of the caller's CEM_API user id, and nothing else picks a Revit.
+        CEMENGAL/CEM_Workspace#59: a user may have several Revits, one per (user id, session id); every lookup still starts
+        from the caller's user id (registry.get(user.id, <session>) or registry.sessions(user.id)), so another user's
+        session is never reached, and the X-Cem-Revit-Session header only picks among the caller's own."""
         code = S.python_code(text)
         wrong = []
-        if re.findall(r"registry\.get\(([^)]*)\)", code) != ["user.id"]:
+        lookups = re.findall(r"registry\.(get|sessions|full)\(([^,)]*)", code)
+        if not lookups or any(first.strip() != "user.id" for _, first in lookups) or re.search(r"registry\.(?!get\(|sessions\(|full\(|attach\(|detach\()\w+\(", code):
             wrong.append("the service picks a Revit by something other than the caller's user id")
-        if not re.search(r"self\._revits\[relay\.user_id\]\s*=\s*relay", code):
+        if not (
+            re.search(r"key\s*=\s*\(relay\.user_id,\s*relay\.session_id\)", code)
+            and re.search(r"self\._revits\[key\]\s*=\s*relay", code)
+        ):
             wrong.append("a Revit is not registered under its own user id")
         if not re.search(r"still\s+is\s+None\s+or\s+still\.id\s*!=\s*user\.id", code):
             wrong.append("the attached Revit's session is not checked against the caller before a call")
-        if re.search(r"request\.client|scope\[.client.\]|\.headers\.get\((?!\"authorization\")", code):
+        if re.search(r"request\.client|scope\[.client.\]|\.headers\.get\((?!\"authorization\"|RevitMcpService\.SESSION_HEADER\))", code):
             wrong.append("the service reads the client address or a header other than Authorization")
         return wrong
 
@@ -487,11 +507,14 @@ class RevitTool:
 GOOD_SERVICE = """
 class RevitRegistry:
     def attach(self, relay):
-        self._revits[relay.user_id] = relay
+        key = (relay.user_id, relay.session_id)
+        self._revits[key] = relay
 class ServiceMcpServer:
+    def bound_session(self):
+        return request.headers.get(RevitMcpService.SESSION_HEADER)
     async def connection_for_call(self, tool):
         user = self.caller()
-        relay = self.service.registry.get(user.id)
+        relay = self.service.registry.get(user.id, self.bound_session()) or self.service.registry.sessions(user.id)[0]
         still = await self.service.identity.whoami(relay.token)
         if still is None or still.id != user.id:
             raise ToolError("expired")
@@ -626,6 +649,9 @@ def test_the_foreign_check_catches_the_service_reached_from_outside():
         {**GOOD_PYTHON, BRIDGE: GOOD_BRIDGE + "API = 'https://localhost:7443'\n"},
         {**GOOD_PYTHON, BRIDGE: GOOD_BRIDGE + "OTHER = 'https://cemengal.app/api/x'\n"},
         {**GOOD_PYTHON, BRIDGE: GOOD_BRIDGE + "async def f(http):\n    await http.post(URL)\n"},
+        {**GOOD_PYTHON, BRIDGE: GOOD_BRIDGE + "async def f(http):\n    await http.get(URL)\n"},
+        {**GOOD_PYTHON, BRIDGE: GOOD_BRIDGE + "async def f(http):\n    await http.get('/auth/me')\n"},
+        {**GOOD_PYTHON, BRIDGE: GOOD_BRIDGE + "async def f(http):\n    await http.get('x', params={'a': 1})\n"},
         {**GOOD_PYTHON, BRIDGE: GOOD_BRIDGE + "import urllib.request\n"},
         {**GOOD_PYTHON, BRIDGE: GOOD_BRIDGE.replace("self.url, http_client", "OTHER, http_client")},
         {**GOOD_PYTHON, IDENTITY: GOOD_IDENTITY.replace('("localhost", "127.0.0.1")', '("localhost", "127.0.0.1", "nes")')},
@@ -644,7 +670,7 @@ def test_the_foreign_check_catches_the_service_reached_from_outside():
     ids=["httpx", "httpx-in-service", "urllib", "mcp-client", "mcp-client-from", "ws-client-in-service", "cem-api-host",
          "auth-route-in-service", "vpn-host", "cem-api-named-in-service", "mcp-token", "oauth-route", "foreign-url",
          "identity-off-loopback-url", "bridge-auth-route", "bridge-cem-api", "bridge-other-url", "bridge-own-request",
-         "bridge-urllib", "bridge-other-address", "identity-loopback-widened", "identity-unchecked", "identity-http-allowed",
+         "bridge-own-get", "bridge-get-a-path", "bridge-get-with-params", "bridge-urllib", "bridge-other-address", "identity-loopback-widened", "identity-unchecked", "identity-http-allowed",
          "cf-header", "forwarded-header", "cf-name-off-the-guards-tuple", "forwarded-in-the-guards-tuple",
          "cf-tuple-off-the-guard", "cf-tuple-off-the-service", "open-connection", "socket-connect", "connection-off-loopback"],
 )
@@ -669,14 +695,18 @@ def test_the_role_check_catches_an_open_default(bad):
 @pytest.mark.parametrize(
     "bad",
     [
-        GOOD_SERVICE.replace("registry.get(user.id)", "registry.get(tool.name)"),
-        GOOD_SERVICE.replace("registry.get(user.id)", "registry.get(user.id) or self.service.registry.get(1)"),
-        GOOD_SERVICE.replace("self._revits[relay.user_id] = relay", "self._revits[len(self._revits)] = relay"),
+        GOOD_SERVICE.replace("registry.get(user.id,", "registry.get(tool.name,"),
+        GOOD_SERVICE.replace("registry.sessions(user.id)[0]", "registry.sessions(user.id)[0] or self.service.registry.get(1, None)"),
+        GOOD_SERVICE.replace("self._revits[key] = relay", "self._revits[len(self._revits)] = relay"),
         GOOD_SERVICE.replace(" or still.id != user.id", ""),
         GOOD_SERVICE + "\ndef who(request):\n    return request.client.host\n",
         GOOD_SERVICE + '\ndef who(request):\n    return request.headers.get("x-user")\n',
+        GOOD_SERVICE.replace("registry.sessions(user.id)", "registry.sessions(bound)"),
+        GOOD_SERVICE.replace("key = (relay.user_id, relay.session_id)", "key = relay.session_id"),
+        GOOD_SERVICE.replace("registry.sessions(user.id)[0]", "registry.everyone()[0]"),
     ],
-    ids=["by-tool", "fallback", "registered-by-count", "session-unchecked", "client-address", "other-header"],
+    ids=["by-tool", "fallback", "registered-by-count", "session-unchecked", "client-address", "other-header",
+         "sessions-of-another", "registered-by-session-only", "any-users-revit"],
 )
 def test_the_routing_check_catches_a_call_to_another_users_revit(bad):
     assert Gate.same_user(bad) != []
@@ -725,3 +755,9 @@ def test_the_vpn_only_check_catches_a_public_request_let_through(bad):
 
 def test_a_docstring_may_name_cem_api_only_code_counts():
     assert Gate.python({**GOOD_PYTHON, "server.py": '"""Unlike CEM_API\'s /mcp, no login here."""\nX = 1\n'}) == []
+
+
+def test_a_dict_lookup_by_a_plain_key_in_the_bridge_is_not_a_request():
+    # #59 fix batch, QA-2: the check is about HTTP requests; a dict's .get("key") is a lookup.
+    lookup = GOOD_BRIDGE + "def f(found):\n    return found.get('machine') or found.get('pid', 0)\n"
+    assert Gate.python({**GOOD_PYTHON, BRIDGE: lookup}) == []

@@ -23,7 +23,7 @@ import pytest
 from ..paths import FIXTURES, REPO, SERVER
 
 DLL = REPO / "plugin" / "bin" / "Debug" / "2024" / "CEM_RevitMCP.dll"
-SOURCES = ["plugin/Security/McpAuthToken.cs", "plugin/Security/ProtectedTokenFile.cs", "plugin/Security/McpSessionToken.cs", "plugin/Utils/Logger.cs", "plugin/Utils/McpLocalFiles.cs", "plugin/Security/LoopbackListenerOwner.cs", "plugin/UI/ConnectedAccount.cs", "plugin/Configuration/ServiceAddress.cs", "plugin/Configuration/ServiceChoice.cs", "plugin/Security/ServiceChoiceFile.cs"]
+SOURCES = ["plugin/Security/McpAuthToken.cs", "plugin/Security/ProtectedTokenFile.cs", "plugin/Security/McpSessionToken.cs", "plugin/Utils/Logger.cs", "plugin/Utils/McpLocalFiles.cs", "plugin/Security/LoopbackListenerOwner.cs", "plugin/UI/ConnectedAccount.cs", "plugin/Configuration/ServiceAddress.cs", "plugin/Configuration/ServiceChoice.cs", "plugin/Security/ServiceChoiceFile.cs", "plugin/Core/ServiceSession.cs"]
 
 pytestmark = pytest.mark.usefixtures("built_plugin")
 

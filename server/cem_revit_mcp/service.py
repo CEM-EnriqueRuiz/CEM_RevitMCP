@@ -11,9 +11,15 @@ person signs in with CEM_API's own login (`POST /auth/token`, from the Revit add
 loopback who each token is (`GET /auth/me`, cem_api_identity.py). Two routes:
 - `/revit/mcp`: the SDK's Streamable HTTP (stateless) with `Authorization: Bearer <token>`. CEM_API's `/auth/me` gives
   the user and role; `tools/list` shows only the tools that role reaches (tools/base.py's Role), `tools/call` refuses
-  the others before anything reaches Revit, and a call goes only to the Revit of the same CEM_API user id.
-- WebSocket `/revit/connect`: the add-in attaches with the same token, after RevitAuth's licence check in Revit. One
-  Revit per user id: a newer one replaces the older. Its token is checked again before each call, so an expired one
+  the others before anything reaches Revit, and a call goes only to a Revit of the same CEM_API user id: the session
+  the `X-Cem-Revit-Session` header binds (the bridge's revit_use_session sets it), else the only one attached; with
+  several and none bound the call lists them and asks to bind, and a bound session that is gone says so, never falling
+  to another. `revit_sessions` lists the caller's own sessions; another user's session id is refused exactly like an
+  unknown one (#59).
+- WebSocket `/revit/connect`: the add-in attaches with the same token, after RevitAuth's licence check in Revit. Several
+  Revits per user id (CEMENGAL/CEM_Workspace#59): one per (user id, session id), the session id the add-in names
+  (`?session=<32 hex>`, one per Revit process; an add-in that names none is the `legacy` session, one per user as
+  before). A reconnect of the same session replaces only that one (4409). Its token is checked again before each call, so an expired one
   is detached and told to sign in again (close code 4401). While CEM_API cannot say (down, or failing), nothing is
   detached: the add-in is closed with 4503 (unavailable: retry) and keeps its session.
 Identity comes only from the bearer token: Caddy's `X-Forwarded-*` and the client address decide nothing (the Cloudflare
@@ -22,6 +28,7 @@ tool; every line the service writes, the SDK's and uvicorn's included, is escape
 text, so no caller text can start a line (SEC-1). Never a token or a password.
 """
 
+import json
 import logging
 from collections.abc import Sequence
 from typing import Any
@@ -122,26 +129,54 @@ class ServiceLog:
 
 
 class RevitRegistry:
-    """CEM_API user id -> that user's attached Revit."""
+    """(CEM_API user id, session id) -> that Revit (CEMENGAL/CEM_Workspace#59). Every lookup starts from the caller's user
+    id, so another user's session is never found: it reads exactly as an unknown one. A user attaches at most
+    MAX_SESSIONS Revits (CWE-770): a session already attached may always be attached again (it replaces itself)."""
+
+    MAX_SESSIONS = 8
 
     def __init__(self):
-        self._revits: dict[int, RelayConnection] = {}
+        self._revits: dict[tuple[int, str], RelayConnection] = {}
 
     def attach(self, relay: RelayConnection) -> RelayConnection | None:
-        previous = self._revits.get(relay.user_id)
-        self._revits[relay.user_id] = relay
+        key = (relay.user_id, relay.session_id)
+        previous = self._revits.get(key)
+        self._revits[key] = relay
         return previous
 
     def detach(self, relay: RelayConnection) -> None:
-        if self._revits.get(relay.user_id) is relay:
-            del self._revits[relay.user_id]
+        key = (relay.user_id, relay.session_id)
+        if self._revits.get(key) is relay:
+            del self._revits[key]
 
-    def get(self, user_id: int) -> RelayConnection | None:
-        return self._revits.get(user_id)
+    def full(self, user_id: int, session_id: str) -> bool:
+        """Whether attaching this session would pass the user's cap: only a new session counts."""
+        if (user_id, session_id) in self._revits:
+            return False
+        return sum(1 for uid, _ in self._revits if uid == user_id) >= self.MAX_SESSIONS
+
+    def get(self, user_id: int, session_id: str) -> RelayConnection | None:
+        return self._revits.get((user_id, session_id))
+
+    def sessions(self, user_id: int) -> list[RelayConnection]:
+        """The user's attached Revits, the oldest first."""
+        return sorted((r for (uid, _), r in self._revits.items() if uid == user_id), key=lambda r: r.attached_at)
 
 
 class ServiceMcpServer(RevitMcpServer):
     """The Revit MCP server as each caller sees it: the tools their role reaches, on their own Revit."""
+
+    # CEMENGAL/CEM_Workspace#59: the service's own tool, never sent to Revit, open to every role (it shows only the
+    # caller's own sessions). The bridge adds revit_use_session, which binds one of them.
+    SESSIONS_TOOL = types.Tool(
+        name="revit_sessions",
+        description=(
+            "CEMENGAL TOOL (RevitMCP sessions, read-only) — the Revits you have connected to the RevitMCP service, one per "
+            "Revit window you signed in with CEM_RevitMCP: id, machine, Revit process id, active document, and which one "
+            "this connection is bound to. With several, bind one with revit_use_session before any other call."
+        ),
+        inputSchema={"type": "object", "properties": {}, "additionalProperties": False},
+    )
 
     def __init__(self, service: "RevitMcpService"):
         super().__init__(log_level="WARNING")
@@ -163,13 +198,51 @@ class ServiceMcpServer(RevitMcpServer):
             return None
         return f"{tool.name} needs the CEM role {tool.role}; {user.email} is {user.role}"
 
+    def bound_session(self) -> str | None:
+        """The session id this call's X-Cem-Revit-Session header binds, or None; a malformed one is refused."""
+        request = self.get_context().request_context.request
+        raw = request.headers.get(RevitMcpService.SESSION_HEADER) if request is not None else None
+        if raw is None or raw.strip() == "":
+            return None
+        bound = raw.strip()
+        if not RelayConnection.is_session_id(bound):
+            raise ToolError("The bound Revit session id is malformed: call revit_sessions, then revit_use_session with one of its ids")
+        return bound
+
+    @staticmethod
+    def describe(relay: RelayConnection) -> str:
+        """One Revit as the caller's model reads it. The machine and the document title are third-party text (a shared
+        model's name): their control characters are flattened as the log flattens them (CWE-74), so a title cannot
+        start a line of its own in the model's text."""
+        label = relay.label()
+        pid = f"pid {label['pid']}" if label["pid"] else "pid ?"
+        machine = CallLog.escape(label["machine"]) if label["machine"] else "?"
+        document = CallLog.escape(label["document"]) if label["document"] else "no document"
+        return f"{relay.session_id}: {machine} · {pid} · {document}"
+
     async def connection_for_call(self, tool: RevitTool) -> Connection:
         user = self.caller()
-        relay = self.service.registry.get(user.id)
-        if relay is None:
-            raise ToolError(
-                f"No Revit is connected for {user.email}: in Revit, press CEM_RevitMCP (Cemengal tab) and sign in"
-            )
+        bound = self.bound_session()
+        if bound is not None:
+            relay = self.service.registry.get(user.id, bound)
+            if relay is None:
+                raise ToolError(
+                    f"The Revit session {bound} this connection is bound to is not connected any more: call revit_sessions "
+                    "to see your connected Revits, then revit_use_session with one of them"
+                )
+        else:
+            attached = self.service.registry.sessions(user.id)
+            if not attached:
+                raise ToolError(
+                    f"No Revit is connected for {user.email}: in Revit, press CEM_RevitMCP (Cemengal tab) and sign in"
+                )
+            if len(attached) > 1:
+                listed = "; ".join(self.describe(r) for r in attached)
+                raise ToolError(
+                    f"{len(attached)} Revits are connected for {user.email}: {listed}. Choose one with revit_use_session "
+                    "(its id) before calling a Revit tool"
+                )
+            relay = attached[0]
         try:
             still = await self.service.identity.whoami(relay.token)
         except IdentityRefused as error:
@@ -181,10 +254,25 @@ class ServiceMcpServer(RevitMcpServer):
             raise ToolError(f"The Revit session of {user.email} has expired: sign in again in Revit (CEM_RevitMCP)")
         return relay
 
+    async def list_tools(self) -> list[types.Tool]:
+        return [*await super().list_tools(), self.SESSIONS_TOOL]
+
+    def sessions(self) -> Sequence[types.ContentBlock]:
+        """revit_sessions: the caller's own attached Revits, never another user's."""
+        user, bound = self.caller(), self.bound_session()
+        listed = [
+            {"id": r.session_id, **r.label(), "attached_at": r.attached_at, "bound": r.session_id == bound}
+            for r in self.service.registry.sessions(user.id)
+        ]
+        return [types.TextContent(type="text", text=json.dumps({"sessions": listed}, ensure_ascii=False))]
+
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> Sequence[types.ContentBlock]:
         user = self.caller()
         try:
-            result = await super().call_tool(name, arguments)
+            if name == self.SESSIONS_TOOL.name:
+                result = self.sessions()
+            else:
+                result = await super().call_tool(name, arguments)
         except ToolError:
             CallLog.call(user, name, "refused")
             raise
@@ -256,7 +344,12 @@ class RevitMcpService(LoopbackListener):
     MCP_PATH = "/revit/mcp"
     CONNECT_PATH = "/revit/connect"
     CLOSE_SIGN_IN = 4401  # the add-in signs in again
-    CLOSE_REPLACED = 4409  # a newer Revit of the same user took over
+    CLOSE_REPLACED = 4409  # a newer link of the same Revit session took over (#59: never another session's)
+    CLOSE_BAD_SESSION = 4400  # the add-in named a malformed session id
+    CLOSE_TOO_MANY = 4429  # the user already has MAX_SESSIONS Revits attached (#59, CWE-770)
+    MAX_SESSIONS = RevitRegistry.MAX_SESSIONS
+    SESSION_HEADER = "x-cem-revit-session"  # the bridge's binding (#59)
+    LEGACY_SESSION = RelayConnection.LEGACY_SESSION
     # CEM_API cannot say now: the add-in keeps its session and retries. An application code (4000-4999): .NET Framework's
     # ClientWebSocket refuses 1013 (Try Again Later) as a protocol error, seen live.
     CLOSE_UNAVAILABLE = 4503
@@ -301,20 +394,39 @@ class RevitMcpService(LoopbackListener):
         if user is None:
             await socket.close(self.CLOSE_SIGN_IN, "Sign in again")
             return
-        relay = RelayConnection(socket.send_text, lambda code, reason: socket.close(code, reason), user.id, token)
+        named = socket.query_params.get("session")
+        # An add-in names a 32-hex id; "legacy" is the service's own name for one that names none, never claimed.
+        if named is not None and (named == self.LEGACY_SESSION or not RelayConnection.is_session_id(named)):
+            await socket.close(self.CLOSE_BAD_SESSION, "Malformed session id")
+            return
+        session_id = named or self.LEGACY_SESSION
+        if self.registry.full(user.id, session_id):
+            await socket.close(
+                self.CLOSE_TOO_MANY,
+                f"Too many Revits connected: at most {self.MAX_SESSIONS}; close one, then press CEM_RevitMCP again",
+            )
+            CallLog.event(f"revit refused session={session_id}: {self.MAX_SESSIONS} already attached", user)
+            return
+        relay = RelayConnection(socket.send_text, lambda code, reason: socket.close(code, reason), user.id, token, session_id)
         previous = self.registry.attach(relay)
         if previous is not None:
-            await previous.close(self.CLOSE_REPLACED, "Replaced by a newer Revit of the same user")
-        CallLog.event("revit attached", user)
+            await previous.close(self.CLOSE_REPLACED, "Replaced by a newer link of the same Revit session")
+        CallLog.event(f"revit attached session={session_id}", user)
         try:
             while True:
-                relay.deliver(await socket.receive_text())
+                if relay.deliver(await socket.receive_text()):
+                    label = relay.label()
+                    CallLog.event(
+                        f"revit label session={session_id} machine={CallLog.escape(label['machine'])} pid={label['pid']} "
+                        f"document={CallLog.escape(label['document'])}",
+                        user,
+                    )
         except (WebSocketDisconnect, RuntimeError):
             pass
         finally:
             relay.disconnected()
             self.registry.detach(relay)
-            CallLog.event("revit detached", user)
+            CallLog.event(f"revit detached session={session_id}", user)
 
     def uvicorn_server(self, port: int | None = None) -> uvicorn.Server:
         """Plain HTTP on 127.0.0.1: TLS ends at Caddy's VPN door, and only a process on this machine reaches the port.

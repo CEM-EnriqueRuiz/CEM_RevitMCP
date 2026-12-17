@@ -455,7 +455,8 @@ class Account:
         wrong = []
         if not re.search(r"LoginWindow\.Ask\([^;]*out account, out token\);", command):
             wrong.append("the command does not keep the account the login returned")
-        if not re.search(r"outcome == ServiceLink\.Outcome\.Connected\s*\?\s*ConnectedAccount\.Message\(serviceUrl, account\)", command):
+        # CEMENGAL/CEM_Workspace#59: the dialog also names this Revit, as the person's MCP client lists it.
+        if not re.search(r"outcome == ServiceLink\.Outcome\.Connected\s*\?\s*ConnectedAccount\.Message\(serviceUrl, account, link\.ThisRevit\)", command):
             wrong.append("the connected dialog does not name the account and role")
         if "read-only on this PC too" in command:
             wrong.append("the ambiguous 'read-only on this PC too' wording is back")
@@ -486,7 +487,8 @@ def test_the_account_pin_catches_a_login_that_does_not_ask_auth_me(old, new):
     "old, new",
     [
         ("out account, out token);", "out _, out token);"),
-        ("ConnectedAccount.Message(serviceUrl, account)", '"Open Server: connected, read-only on this PC too."'),
+        ("ConnectedAccount.Message(serviceUrl, account, link.ThisRevit)", '"Open Server: connected, read-only on this PC too."'),
+        ("ConnectedAccount.Message(serviceUrl, account, link.ThisRevit)", "ConnectedAccount.Message(serviceUrl, account)"),
     ],
 )
 def test_the_account_pin_catches_a_dialog_without_the_account(old, new):
@@ -747,3 +749,48 @@ def test_the_shared_rule_check_catches_a_level_left_out_or_a_copy(span, old, new
     part = S.between(base, *span)
     assert part.count(old) == 1, old
     assert Session.linked(base.replace(part, part.replace(old, new))) != []
+
+
+# CEMENGAL/CEM_Workspace#59: several Revits per person. The link names this Revit's session on connect, so a reconnect
+# replaces only its own; this Revit's own copy of the session is written only when its link attaches, from the gated
+# Start, and goes with the link.
+
+
+class Sessions:
+    @staticmethod
+    def check(relay: str, sources: dict[str, str]) -> list[str]:
+        wrong = []
+        start = S.between(relay, "public Outcome Start(", "public override void Stop()")
+        end = S.between(relay, "private void End(", "private async Task<Link> OpenAsync(")
+        if not re.search(r"_uri = ServiceAddress\.ConnectUri\(serviceUrl, ServiceSession\.Id\);", start):
+            wrong.append("the link does not name this Revit's session")
+        if not re.search(r"HookShutdown\(uiApp\);[\s\S]*McpSessionToken\.SaveOwn\(ServiceSession\.Id, token\);", start):
+            wrong.append("this Revit's own session copy is not written only once its link attached")
+        if not re.search(r"McpSessionToken\.DeleteOwn\(ServiceSession\.Id\);", end):
+            wrong.append("this Revit's own session copy outlives its link")
+        for path, text in sources.items():
+            if path != RELAY and re.search(r"McpSessionToken\.(SaveOwn|DeleteOwn)\(", text):
+                wrong.append(f"{path} writes or deletes a Revit's own session copy")
+        if "another Revit of the same user" in relay:
+            wrong.append("4409 is still worded as another Revit taking over")
+        return wrong
+
+
+def test_the_link_names_its_session_and_keeps_its_own_session_copy_only_while_attached():
+    assert Sessions.check(code(RELAY), plugin()) == []
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda r, s: (r.replace("ServiceAddress.ConnectUri(serviceUrl, ServiceSession.Id)", "ServiceAddress.ConnectUri(serviceUrl)"), s),
+        lambda r, s: (r.replace("                McpSessionToken.SaveOwn(ServiceSession.Id, token);\n", ""), s),
+        lambda r, s: (r.replace("McpSessionToken.DeleteOwn(ServiceSession.Id);", ""), s),
+        lambda r, s: (r, {**s, "plugin/UI/Other.cs": "McpSessionToken.SaveOwn(id, t);"}),
+        lambda r, s: (r + "\n// another Revit of the same user\n", s),
+    ],
+    ids=["no-session", "own-copy-never-written", "own-copy-kept", "own-copy-elsewhere", "4409-wording"],
+)
+def test_the_session_pin_catches_a_link_that_mixes_revits(change):
+    relay, sources = change(code(RELAY), plugin())
+    assert Sessions.check(relay, sources) != []
