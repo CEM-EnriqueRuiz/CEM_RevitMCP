@@ -36,7 +36,7 @@
   "reglas_generales": [
     {"actor": "complemento", "texto": "Sin iniciar sesión, este equipo es solo de lectura: el socket local del complemento solo ejecuta los comandos de lectura y rechaza los demás."},
     {"actor": "servidor", "texto": "Ves y usas solo las herramientas que alcanza tu rol de CEM: lector, las de lectura; editor, también las que cambian el modelo; admin, también la que ejecuta código C# propio en Revit. Una herramienta sin rol es solo de admin."},
-    {"actor": "servidor", "texto": "Cada llamada va solo a tu propio Revit, el del mismo usuario de CEM; un segundo Revit tuyo sustituye al primero."},
+    {"actor": "servidor", "texto": "Cada llamada va solo a un Revit tuyo, del mismo usuario de CEM: cada Revit abierto es una sesión propia (hasta 8), y con varios tu IA elige con cuál trabaja."},
     {"actor": "servidor", "texto": "El servicio RevitMCP solo se alcanza por la VPN: una petición que llega por la puerta pública se rechaza antes de mirar nada más."},
     {"actor": "complemento", "texto": "Los registros y los ficheros de trabajo van a %TEMP%\\Cemengal\\RevitMCP; nada se escribe en ACC ni junto al complemento, y la sesión y el token nunca se escriben en un registro."},
     {"actor": "ia", "texto": "Antes que enviar código C# propio a Revit, una herramienta cem_* de la oficina y, si no la hay, una herramienta concreta del MCP."}
@@ -137,8 +137,8 @@
           "pasa": [
             {"actor": "complemento", "texto": "Con una sesión nueva, guarda el servicio elegido y tu sesión, solo para tu usuario de Windows; una sesión de otro servicio se borra antes."},
             {"actor": "complemento", "texto": "Abre el socket local de solo lectura y se conecta al servicio con tu sesión."},
-            {"actor": "servidor", "texto": "Pregunta a CEM_API quién es esa sesión y engancha tu Revit a tu usuario; si ya había otro Revit tuyo, lo sustituye."},
-            {"actor": "complemento", "texto": "Te dice a qué servicio está conectado, con qué cuenta y con qué rol."}
+            {"actor": "servidor", "texto": "Pregunta a CEM_API quién es esa sesión y engancha este Revit a tu usuario como una sesión propia, junto a tus otros Revit (hasta 8); si este mismo Revit ya estaba enganchado, sustituye su enlace anterior."},
+            {"actor": "complemento", "texto": "Te dice a qué servicio está conectado, con qué cuenta, con qué rol y qué Revit es este (equipo, proceso y documento)."}
           ],
           "detalle": "Si el servicio no responde, Revit queda abierto en solo lectura en este equipo y el aviso lo dice; si rechaza la sesión, la borra y vuelve a abrir la ventana.",
           "sale": "Tu Revit enganchado al servicio, o en solo lectura si el servicio no responde."
@@ -245,10 +245,23 @@
           "titulo": "¿Tu Revit está conectado y tu sesión vale?",
           "decide": [{"actor": "servidor", "texto": "Busca tu Revit y vuelve a preguntar a CEM_API por su sesión antes de cada llamada."}],
           "opciones": [
-            {"respuesta": "sí", "sigue": "ejecutar"},
+            {"respuesta": "sí", "sigue": "que-revit"},
             {"respuesta": "no", "salida": {"tipo": "vuelta", "vuelve_a": "pulsar-boton", "titulo": "Vuelve a conectar Revit", "pasa": [
-              {"actor": "servidor", "texto": "Dice que no hay ningún Revit tuyo conectado o que la sesión caducó; a un Revit con la sesión caducada lo desengancha."},
+              {"actor": "servidor", "texto": "Dice que no hay ningún Revit tuyo conectado, que el Revit elegido ya no lo está o que la sesión caducó; a un Revit con la sesión caducada lo desengancha."},
               {"actor": "usuario", "texto": "Pulsas CEM_RevitMCP y vuelves a iniciar sesión."}
+            ]}}
+          ]
+        },
+        {
+          "clave": "que-revit",
+          "tipo": "rombo",
+          "titulo": "¿Se sabe a qué Revit va?",
+          "decide": [{"actor": "servidor", "texto": "La llamada va al Revit elegido para esta conexión o, si solo tienes uno, a ese."}],
+          "opciones": [
+            {"respuesta": "sí", "sigue": "ejecutar"},
+            {"respuesta": "no", "salida": {"tipo": "vuelta", "vuelve_a": "elegir-herramienta", "titulo": "Elegir el Revit", "pasa": [
+              {"actor": "servidor", "texto": "Con varios Revit tuyos y ninguno elegido, no ejecuta nada y los lista: equipo, proceso y documento de cada uno."},
+              {"actor": "ia", "texto": "Elige el Revit de tu tarea con revit_sessions y revit_use_session, y te pregunta si duda."}
             ]}}
           ]
         },
