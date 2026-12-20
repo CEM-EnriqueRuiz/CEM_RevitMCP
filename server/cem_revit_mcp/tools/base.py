@@ -8,16 +8,13 @@ and the result returned as text (or, for some tools, their own content). A failu
 """
 
 import copy
-from typing import Any, Protocol
+from typing import Any
 
 from jsonschema import Draft7Validator
 from mcp import types
 
-from ..js_json import JsJson
-
-
-class Connection(Protocol):
-    async def call(self, command: str, params: dict | None = None) -> Any: ...
+from cem_mcp_service.js_json import JsJson
+from cem_mcp_service.roles import Connection, Role
 
 
 class InputSchema:
@@ -129,18 +126,9 @@ class Params:
         return {key: value for key, value in params.items() if value is not MISSING}
 
 
-class Role:
-    """CEM_API's user roles, in order (CEMENGAL/CEM_Workspace#21): a lector reads, an editor also changes the model, an
-    admin also runs any C# (send_code_to_revit). A role reaches its own tools and every lower role's; a role CEM_API
-    does not define reaches nothing."""
-
-    NAMES = ("lector", "editor", "admin")
-
-    @classmethod
-    def reaches(cls, user_role: str | None, tool_role: str) -> bool:
-        if user_role not in cls.NAMES or tool_role not in cls.NAMES:
-            return False
-        return cls.NAMES.index(user_role) >= cls.NAMES.index(tool_role)
+# Role (cem_mcp_service/roles.py) is CEM_API's user roles, in order (CEMENGAL/CEM_Workspace#21): a lector reads, an editor
+# also changes the model, an admin also runs any C# (send_code_to_revit). A role reaches its own tools and every lower
+# role's; a role CEM_API does not define reaches nothing.
 
 
 class RevitTool:

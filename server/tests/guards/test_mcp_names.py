@@ -11,6 +11,7 @@
 """
 
 import json
+import re
 
 import pytest
 from mcp.shared.memory import create_connected_server_and_client_session
@@ -36,7 +37,7 @@ async def test_the_server_calls_itself_cem_revitmcp():
 
 
 def test_the_mcp_json_entry_is_cem_revitmcp_local_the_service_on_this_computer():
-    # The same service as NES's, on the add-in's «Este equipo» address (ServiceAddress.ThisComputerServiceUrl) and the same
+    # The same service as NES's, on the add-in's «Este equipo» address (CEM_CSharpExtended's CemServiceChoice.ThisComputer) and the same
     # path (CEMENGAL/CEM_Workspace#47: the person's choice in the sign-in window, no longer a Debug build's).
     text = (REPO / ".mcp.json").read_text(encoding="utf-8")
     servers = json.loads(text)["mcpServers"]
@@ -57,16 +58,32 @@ def test_the_default_entry_is_the_read_only_stdio_server():
     assert entry["args"] == ["-m", "cem_revit_mcp"]
 
 
+LINK = REPO / "plugin" / "Core" / "RevitServiceLink.cs"
+# CEM_CSharpExtended's list of services (CEMENGAL/CEM_Workspace#68): the add-in gives it its route and port.
+CHOICES = REPO.parent.parent / "CEM_CSharpExtended" / "CEM_CSharpExtended.Connection.Service" / "CemServiceChoice.cs"
+
+
+def add_in_app() -> tuple[str, int]:
+    """The route prefix and the local port the add-in gives the library (RevitServiceLink.App)."""
+    found = re.search(r'App = new CemServiceApp\(McpLocalFiles\.App, "(/\w+)", (\d+), "RevitMCP", "Revit"\);', LINK.read_text(encoding="utf-8-sig"))
+    assert found, "RevitServiceLink.App is not the pinned one"
+    return found.group(1), int(found.group(2))
+
+
 def test_the_local_entry_matches_the_add_ins_this_computer_service():
-    settings = (REPO / "plugin" / "Configuration" / "ServiceAddress.cs").read_text(encoding="utf-8")
+    route, port = add_in_app()
     url = json.loads((REPO / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"][ENTRY]["env"][HubBridge.URL_ENV]
-    assert f'ThisComputerServiceUrl = "{url.removesuffix("/revit/mcp")}";' in settings
+    assert url == f"http://localhost:{port}{route}/mcp"
+    # «Este equipo» is the library's: http://localhost:<the application's port>.
+    assert 'app => "http://localhost:" + app.LocalPort.ToString(CultureInfo.InvariantCulture)' in CHOICES.read_text(encoding="utf-8-sig")
 
 
 def test_the_production_entry_matches_the_add_ins_nes_service():
     # CEMENGAL/CEM_Workspace#47: «NES (VPN)» in the add-in is the service the cem-revitmcp bridge reaches by default.
-    settings = (REPO / "plugin" / "Configuration" / "ServiceAddress.cs").read_text(encoding="utf-8")
-    assert f'NesServiceUrl = "{HubBridge.hub_url({}).removesuffix("/revit/mcp")}";' in settings
+    route, _ = add_in_app()
+    origin = HubBridge.hub_url({}).removesuffix(f"{route}/mcp")
+    assert origin == "https://vpn.cemengal.app"
+    assert f'"{origin}"' in CHOICES.read_text(encoding="utf-8-sig")
 
 
 def test_the_http_bearer_realm_is_the_servers_name():

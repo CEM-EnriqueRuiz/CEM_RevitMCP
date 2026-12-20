@@ -9,29 +9,33 @@ runs any C# through send_code_to_revit, and this machine has other local account
 2. a request without the token is refused before CommandExecutor, in constant time, with no detail;
 3. the token never reaches a log, a trace or the commands. The client side is connection/test_auth.py.
 Ported from the TS guards/socket-auth-pins.test.ts, pin for pin.
+
+CEMENGAL/CEM_Workspace#68: the token, its file and the check of each request are CEM_CSharpExtended's (CemLocalToken,
+CemProtectedFolder, CemJsonRpcGate), shared with the other applications' add-ins, and are tested there by running them
+(CEM_CSharpExtended.Tests/Service: CemJsonRpcGateTests, CemServiceFilesTests, and CemLocalSecretGuardTests for the
+generator and the constant-time comparison). What stays here is what is Revit's: the listener (this machine only, its
+port held exclusively), when it issues and revokes the token, that every message goes through the library's gate with
+Revit's folder and nothing else reaches CommandExecutor, Revit's closing, and the add-in's own logs.
 """
 
 import re
 
+import pytest
+
 from ..paths import REPO
 from .source import RepoSource as S
 
-TOKEN = "plugin/Security/McpAuthToken.cs"
-# The file mechanics McpAuthToken shares with the service session (McpSessionToken, CEMENGAL/CEM_Workspace#21).
-TOKEN_BASE = "plugin/Security/ProtectedTokenFile.cs"
 SOCKET = "plugin/Core/SocketService.cs"
 # The JSON-RPC dispatch and the closing hook the socket shares with the service link (CEMENGAL/CEM_Workspace#21).
 ENDPOINT = "plugin/Core/JsonRpcEndpoint.cs"
 ACTIONS = "plugin/Utils/ActionLogger.cs"
+LINK = "plugin/Core/RevitServiceLink.cs"
+# The library's gate, in the sibling repo: only the two codes the Python client tells apart are read from it.
+GATE = REPO.parent.parent / "CEM_CSharpExtended" / "CEM_CSharpExtended.Connection.Service" / "CemJsonRpcGate.cs"
 
 
 def code(path: str) -> str:
     return S.code(S.read(path))
-
-
-def token_code() -> str:
-    """McpAuthToken and the parent class whose file mechanics it uses: the token file's whole code."""
-    return code(TOKEN) + "\n" + code(TOKEN_BASE)
 
 
 def search(pattern: str, text: str) -> bool:
@@ -41,100 +45,14 @@ def search(pattern: str, text: str) -> bool:
 # 0022: the token file
 
 
-def test_is_32_bytes_from_a_csprng_issued_at_each_listener_start():
-    token = token_code()
-    assert search(r"new byte\[TokenBytes\]", token)
-    assert search(r"const int TokenBytes = 32;", token)
-    assert search(r"RandomNumberGenerator\.Create\(\)[\s\S]*?\.GetBytes\(bytes\)", token)
-    assert not search(r"new Random\(|Guid\.NewGuid\(\)\.ToString\(\)\s*;", token)
-
-
-def test_lives_in_localappdata_never_temp_cemtempfolder_or_acc():
-    token = token_code()
-    assert search(
-        r"Path\.Combine\(\s*Environment\.GetFolderPath\(\s*Environment\.SpecialFolder\.LocalApplicationData\s*\),\s*\"Cemengal\",\s*McpLocalFiles\.App\s*\)",
-        token,
-    )
-    assert search(r"Path\.Combine\(\s*Folder,\s*\"token\"\s*\)", token)
-    assert not search(r"GetTempPath|CemTempFolder|ACCDocs", token)
-
-
-def test_the_folder_and_the_file_allow_the_user_and_system_only_with_inheritance_off():
-    token = token_code()
-    # Two protected security descriptors (folder, file), with nothing inherited.
-    assert len(re.findall(r"SetAccessRuleProtection\(\s*true,\s*false\s*\)", token)) == 2
-    # The only identities granted: the current user's SID and LocalSystem.
-    assert search(
-        r"return new\[\] \{ user\.User, new SecurityIdentifier\(WellKnownSidType\.LocalSystemSid, null\) \};",
-        S.between(token, "private static SecurityIdentifier[] AllowedAccounts(", "[DllImport"),
-    )
-    assert re.findall(r"AddAccessRule\(new FileSystemAccessRule\((\w+),", token) == ["sid", "sid"]
-    assert len(re.findall(r"foreach \(var sid in AllowedAccounts\(\)\)", token)) == 2
-    assert not search(r"NTAccount|\"Everyone\"|\"Users\"|BuiltinUsersSid|WorldSid|AuthenticatedUserSid", token)
-    assert search(r"new DirectoryInfo\(\s*folder\s*\)\.SetAccessControl\(", token)
-    assert search(r"new FileInfo\(\s*temp\s*\)\.SetAccessControl\(\s*ProtectedFile\(\)\s*\)", token)
-
-
-def test_is_written_atomically_a_new_temp_file_its_acl_before_its_content_then_one_replacing_move():
-    write = S.between(token_code(), "protected static void Write(", "private static ")
-    assert search(
-        r"new FileStream\(\s*temp,\s*FileMode\.CreateNew,[\s\S]*?new FileInfo\(\s*temp\s*\)\.SetAccessControl\([\s\S]*?new FileStream\(\s*temp,\s*FileMode\.Open,[\s\S]*?stream\.Write\([\s\S]*?ReplaceWithRetry\(\s*temp,\s*file\s*\)",
-        write,
-    )
-    # Only Issue writes, and only to the token folder; Write takes the folder so the runtime test can use a scratch one.
-    assert search(r"Write\(Folder, hex\.ToString\(\)\);", S.between(token_code(), "public static void Issue(", "public static void Revoke("))
-    assert search(r"string file = Path\.Combine\(folder, name\);", write)
-    assert search(r"private static void Write\(string folder, string token\) => Write\(folder, \"token\", token\);", code(TOKEN))
-
-
-def test_a_reader_holding_the_file_delays_the_replacing_move_within_a_bound_it_never_makes_the_write_fail():
-    # MoveFileEx(REPLACE_EXISTING) fails with ERROR_ACCESS_DENIED or ERROR_SHARING_VIOLATION while another handle (the
-    # client's read, an antivirus scan) has the token open. Proven at runtime in plugin/test_runtime.py.
-    replace = S.between(token_code(), "private static void ReplaceWithRetry(", "private static ")
-    # A POSIX-semantics rename first (it replaces a file a delete-sharing reader holds), MoveFileEx where unsupported.
-    assert search(r"ReplacePosix\(temp, file\)[\s\S]*?if \(error == PosixUnsupported\)\s*error = MoveFileEx\(", replace)
-    assert search(
-        r"FileRenameFlagReplaceIfExists \| FileRenameFlagPosixSemantics[\s\S]*?SetFileInformationByHandle\(handle, FileRenameInfoEx,",
-        S.between(token_code(), "private static int ReplacePosix(", "private static "),
-    )
-    assert search(r"MoveFileEx\(\s*temp,\s*file,\s*MoveFileReplaceExisting \| MoveFileWriteThrough\s*\)", replace)
-    assert search(r"error != ErrorAccessDenied && error != ErrorSharingViolation", replace)
-    assert search(r"attempt >= ReplaceBackoffMs\.Length", replace)
-    assert search(r"throw new IOException\(", replace)
-    assert search(r"const int ErrorAccessDenied = 5;[\s\S]*?const int ErrorSharingViolation = 32;", token_code())
-
-
-def test_never_through_a_junction_or_link_the_folders_and_the_file_are_checked_before_and_after_the_write():
-    write = S.between(token_code(), "protected static void Write(", "private static ")
-    assert search(
-        r"RefuseLinkedPath\(\s*file\s*\)[\s\S]*?Directory\.CreateDirectory\(\s*folder\s*\)[\s\S]*?RefuseLinkedPath\(\s*file\s*\)[\s\S]*?ReplaceWithRetry[\s\S]*?RefuseLinkedPath\(\s*file\s*\)",
-        write,
-    )
-    # The rule Write, ReadAccepted and DeleteAny share (CEMENGAL/CEM_Workspace#47, QA-8): the parent, the folder, the file.
-    assert search(
-        r"string folder = Path\.GetDirectoryName\(file\);\s*McpLocalFiles\.RefuseReparsePoint\(Path\.GetDirectoryName\(folder\), folder, file\);",
-        S.between(token_code(), "private static void RefuseLinkedPath(", "protected static "),
-    )
-    local = code("plugin/Utils/McpLocalFiles.cs")
-    assert search(r"FileAttributes\.ReparsePoint", local)
-    assert search(r"throw new CemTempFolderUnsafeException\(path\)", local)
-
-
-def test_a_token_folder_another_account_owns_is_refused():
-    write = S.between(token_code(), "protected static void Write(", "private static ")
-    assert search(r"RefuseForeignOwner\(folder\);\s*new DirectoryInfo\(folder\)\.SetAccessControl\(", write)
-    owner = S.between(token_code(), "private static void RefuseForeignOwner(", "private static ")
-    assert search(r"GetOwner\(typeof\(SecurityIdentifier\)\)", owner)
-    assert search(r"throw new UnauthorizedAccessException\(", owner)
-
-
 def test_the_listener_issues_the_token_once_the_port_is_bound_and_before_it_accepts_a_client_and_revokes_it_on_stop():
     socket = code(SOCKET)
     assert search(
-        r"_listener\.Start\(\)[\s\S]*?McpAuthToken\.Issue\(\)[\s\S]*?_listenerThread\.Start\(\)",
+        r"_listener\.Start\(\)[\s\S]*?_token\.Issue\(\)[\s\S]*?_listenerThread\.Start\(\)",
         S.between(socket, "public void Start()", "public override void Stop()"),
     )
-    assert search(r"McpAuthToken\.Revoke\(\)", S.between(socket, "public override void Stop()", "private void ListenForClients"))
+    assert search(r"_token\.Revoke\(\)", S.between(socket, "public override void Stop()", "private void ListenForClients"))
+    assert len(re.findall(r"_token\.Issue\(\)", socket)) == 1
 
 
 def test_revits_closing_stops_the_listener_and_revokes_the_token_whether_or_not_the_host_calls_on_shutdown():
@@ -157,7 +75,7 @@ def test_revits_closing_stops_the_listener_and_revokes_the_token_whether_or_not_
 def test_the_closing_handler_is_removed_on_stop_from_the_instance_it_was_added_to_and_stop_stays_idempotent():
     socket, endpoint = code(SOCKET), code(ENDPOINT)
     assert search(
-        r"UnhookShutdown\(\);\s*if \(!_isRunning\) return;[\s\S]*?McpAuthToken\.Revoke\(\)",
+        r"UnhookShutdown\(\);\s*if \(!_isRunning\) return;[\s\S]*?_token\.Revoke\(\)",
         S.between(socket, "public override void Stop()", "private void ListenForClients("),
     )
     assert search(
@@ -179,52 +97,91 @@ def test_a_token_that_cannot_be_written_stops_the_listener_and_says_so():
 # 0022: the plugin refuses a request without the token
 
 
-def process_request() -> str:
-    """The socket's Authorize (the token check), then the parent's dispatch, in the order they run."""
-    authorize = S.between(code(SOCKET), "protected override string Authorize(", "private static string Shorten(")
-    dispatch = S.between(code(ENDPOINT), "protected string ProcessJsonRPCRequest(", "protected void HookShutdown(")
-    return authorize + "\n" + dispatch
+class Gate:
+    """The local socket's way in: every message through the library's gate, built with Revit's own values."""
+
+    @staticmethod
+    def socket(text: str, link: str, local: str) -> list[str]:
+        wrong = []
+        if not re.search(r"_token = new CemLocalToken\(new CemProtectedFolder\(RevitServiceLink\.App\.Folder\)\);", text):
+            wrong.append("the token is not the library's, in Revit's own folder under its default name")
+        if not re.search(r"App = new CemServiceApp\(McpLocalFiles\.App,", link) or not re.search(r'const string App = "RevitMCP";', local):
+            wrong.append("Revit's folder is not RevitMCP")
+        if not re.search(
+            r"_gate = new CemJsonRpcGate\(\s*\(request, stop\) => Task\.FromResult\(Dispatch\(request\)\),\s*_token,\s*"
+            r"ReadOnlyCommands\.All,\s*ReadOnlyCommands\.Refusal,",
+            text,
+        ):
+            wrong.append("the gate is not built with the listener's token and the read-only list")
+        if len(re.findall(r"new CemJsonRpcGate\(", text)) != 1 or len(re.findall(r"\b_gate\s*=(?!=)", text)) != 1:
+            wrong.append("the socket has more than one gate")
+        handler = S.between(text, "private void HandleClientCommunication(", None) if "private void HandleClientCommunication(" in text else ""
+        if not re.search(r"string response = _gate\.ProcessAsync\(message\)\.GetAwaiter\(\)\.GetResult\(\);", handler):
+            wrong.append("a client's message is not answered by the gate")
+        if len(re.findall(r"\bDispatch\(", text)) != 1 or re.search(r"ExecuteCommand\(|JsonConvert|JObject\.Parse", text):
+            wrong.append("the socket reads or runs a request outside the gate")
+        return wrong
+
+    @staticmethod
+    def dispatch(endpoint: str) -> list[str]:
+        """The parent's dispatch runs what a gate handed over and nothing decides there any more."""
+        wrong = []
+        body = S.between(endpoint, "protected string Dispatch(", "protected void HookShutdown(") if "protected string Dispatch(" in endpoint else ""
+        if not re.search(r"return _commandExecutor\.ExecuteCommand\(request\);", body):
+            wrong.append("Dispatch does not run through CommandExecutor")
+        if re.search(r"\bpublic\b[^;{]*\bDispatch\(|\binternal\b[^;{]*\bDispatch\(", endpoint):
+            wrong.append("Dispatch can be called from outside an endpoint")
+        return wrong
 
 
-def test_checks_the_token_before_command_executor_and_strips_it_before_the_command_and_the_action_log_see_the_params():
-    assert search(
-        r"!McpAuthToken\.Matches\([\s\S]*?return CreateErrorResponse\([\s\S]*?\.Remove\(\s*McpAuthToken\.Param\s*\)[\s\S]*?_commandExecutor\.ExecuteCommand\(request\)",
-        process_request(),
-    )
-    # The parent runs Authorize before CommandExecutor, and returns its refusal instead of dispatching.
-    assert search(
-        r"string refused = Authorize\(request\);\s*if \(refused != null\) return refused;[\s\S]*?return _commandExecutor\.ExecuteCommand\(request\);",
-        S.between(code(ENDPOINT), "protected string ProcessJsonRPCRequest(", "protected void HookShutdown("),
-    )
-    # The only dispatch: nothing else in the plugin calls CommandExecutor.
-    callers = sorted(
-        S.rel(f) for f in S.csharp("plugin") if re.search(r"_commandExecutor\.ExecuteCommand\(", S.code(f.read_text(encoding="utf-8-sig")))
-    )
-    assert callers == [ENDPOINT]
+def test_every_message_of_the_local_socket_goes_through_the_librarys_gate_with_revits_token_and_list():
+    assert Gate.socket(code(SOCKET), code(LINK), code("plugin/Utils/McpLocalFiles.cs")) == []
+    assert Gate.dispatch(code(ENDPOINT)) == []
+    # The only dispatch: nothing else in the plugin calls CommandExecutor, and only the two endpoints' gates reach it.
+    sources = {S.rel(f): S.code(f.read_text(encoding="utf-8-sig")) for f in S.csharp("plugin")}
+    assert sorted(name for name, text in sources.items() if re.search(r"_commandExecutor\.ExecuteCommand\(", text)) == [ENDPOINT]
+    assert sorted(name for name, text in sources.items() if re.search(r"(?<!string )\bDispatch\(", text)) == [LINK, SOCKET]
 
 
-def test_answers_the_sdks_unauthorized_code_with_no_detail_and_the_requests_id():
-    assert search(
-        r"CreateErrorResponse\(\s*request\.Id,\s*JsonRPCErrorCodes\.Unauthorized,\s*\"Unauthorized\"\s*\)", process_request()
-    )
+@pytest.mark.parametrize(
+    "old, new",
+    [
+        ("new CemLocalToken(new CemProtectedFolder(RevitServiceLink.App.Folder))", 'new CemLocalToken(new CemProtectedFolder("Shared"))'),
+        ("new CemLocalToken(new CemProtectedFolder(RevitServiceLink.App.Folder))", 'new CemLocalToken(new CemProtectedFolder(RevitServiceLink.App.Folder), "token.txt")'),
+        ("                _token,\n", "                new CemLocalToken(null),\n"),
+        ("ReadOnlyCommands.All,", "AllCommands(),"),
+        ("string response = _gate.ProcessAsync(message).GetAwaiter().GetResult();", "string response = Dispatch(message);"),
+        ("string response = _gate.ProcessAsync(message).GetAwaiter().GetResult();", "string response = _commandExecutor.ExecuteCommand(JsonConvert.DeserializeObject<JsonRPCRequest>(message));"),
+        ("_isRunning = true;", "_isRunning = true; _gate = new CemJsonRpcGate((request, stop) => Task.FromResult(Dispatch(request)));"),
+    ],
+    ids=["another-folder", "another-file", "another-token", "any-command", "no-gate", "straight-to-the-executor", "a-second-gate"],
+)
+def test_the_gate_pin_catches_a_socket_that_lets_a_request_in_another_way(old, new):
+    text = code(SOCKET)
+    assert old in text, old
+    assert Gate.socket(text.replace(old, new, 1), code(LINK), code("plugin/Utils/McpLocalFiles.cs")) != []
 
 
-def test_compares_in_constant_time_no_early_exit_no_string_equality():
-    compare = S.between(token_code(), "protected static bool FixedTimeEquals(", "protected static void Write(")
-    assert search(r"for \(int i = 0; i < wanted\.Length; i\+\+\)[\s\S]*?diff \|=", compare)
-    assert not search(
-        r"for \([\s\S]*return false;|\bbreak;|string\.Equals|==\s*(expected|wanted)\b|\.SequenceEqual\(", compare
-    )
-    assert search(r"return diff == 0;", compare)
+def test_the_gate_pin_catches_another_folder_and_a_dispatch_anyone_can_call():
+    link, local = code(LINK), code("plugin/Utils/McpLocalFiles.cs")
+    assert Gate.socket(code(SOCKET), link.replace("new CemServiceApp(McpLocalFiles.App,", 'new CemServiceApp("Other",'), local) != []
+    assert Gate.socket(code(SOCKET), link, local.replace('App = "RevitMCP"', 'App = "Other"')) != []
+    endpoint = code(ENDPOINT)
+    assert "protected string Dispatch(" in endpoint
+    assert Gate.dispatch(endpoint.replace("protected string Dispatch(", "public string Dispatch(")) != []
+    assert Gate.dispatch(endpoint.replace("return _commandExecutor.ExecuteCommand(request);", "return null;")) != []
 
 
-def test_refuses_everything_once_the_listener_stopped():
-    token = token_code()
-    assert search(r"_current = null;", S.between(token, "public static void Revoke(", "public static "))
-    assert search(
-        r"if \(candidate == null \|\| expected == null\) return false;",
-        S.between(token, "protected static bool FixedTimeEquals(", "protected static void Write("),
-    )
+def test_the_librarys_gate_answers_the_two_codes_the_python_client_tells_apart():
+    # connection.py reads the token again and retries on -33200 only; -33201 is the read-only refusal (found live).
+    gate = S.code(GATE.read_text(encoding="utf-8-sig"))
+    assert search(r"public const int Unauthorized = -33200;", gate)
+    assert search(r"public const int NotAllowed = -33201;", gate)
+    assert search(r"public const int ErrorCode = -33201;", code("plugin/Security/ReadOnlyCommands.cs"))
+
+
+def test_a_refusal_of_the_gate_goes_to_the_add_ins_log_as_an_escaped_argument():
+    assert search(r"line => _logger\.Warning\(\"\{0\}\", line\)\);", code(SOCKET))
 
 
 def test_stays_loopback_only_0021():
@@ -256,10 +213,6 @@ def test_the_socket_no_longer_traces_the_raw_request_which_carries_the_token():
     assert not search(r"Trace\.WriteLine\([^;]*\{message\}", code(SOCKET))
 
 
-def test_the_rejection_is_logged_with_the_method_only():
-    assert re.search(r"_logger\.Warning\([^;]*Unauthorized[^;]*,\s*Shorten\(request\.Method\)\s*\)", process_request(), re.I)
-
-
 def test_caller_text_cannot_forge_mcp_log_lines_every_format_argument_is_escaped():
     # The format strings are the plugin's own; the arguments can carry CR/LF from a caller (CWE-117). The escaping
     # itself is checked at runtime in plugin/test_runtime.py.
@@ -272,10 +225,6 @@ def test_caller_text_cannot_forge_mcp_log_lines_every_format_argument_is_escaped
         S.rel(f) for f in S.csharp("plugin") if re.search(r"(_logger|Logger)\.\w+\(\s*\$\"", S.code(f.read_text(encoding="utf-8-sig")))
     ]
     assert interpolated == []
-
-
-def test_the_refused_method_is_escaped_before_it_is_shortened():
-    assert search(r"private static string Shorten\(string method\)[\s\S]*?method\.EscapeForLog\(\)", code(SOCKET))
 
 
 def test_the_plugin_keeps_no_escaper_of_its_own_log_text_is_gone():

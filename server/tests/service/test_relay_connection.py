@@ -174,9 +174,15 @@ def test_is_session_id_is_32_lowercase_hex_or_legacy(value, ok):
 
 
 def test_the_service_and_the_bridge_use_the_relays_rule():
+    # CEMENGAL/CEM_Workspace#68: the service and the bridge are the shared core's (cem_mcp_service), and Revit's relay is
+    # the core's with Revit's profile. The one rule is still the relay's: no module of either package has its own copy.
+    from cem_mcp_service import hub_bridge as core_bridge, relay_connection as core_relay, service as core_service
     from cem_revit_mcp import hub_bridge, service
 
-    assert service.RelayConnection is RelayConnection and hub_bridge.RelayConnection is RelayConnection
-    assert not hasattr(service.RevitMcpService, "is_session_id") and not hasattr(hub_bridge.HubBridge, "is_session_id")
-    for module in (service, hub_bridge):
+    assert core_service.RelayConnection is core_relay.RelayConnection and core_bridge.RelayConnection is core_relay.RelayConnection
+    assert service.RelayConnection is RelayConnection and issubclass(RelayConnection, core_relay.RelayConnection)
+    assert RelayConnection.is_session_id.__func__ is core_relay.RelayConnection.is_session_id.__func__
+    for owner in (service.RevitMcpService, hub_bridge.HubBridge, core_service.McpService, core_bridge.HubBridge):
+        assert not hasattr(owner, "is_session_id")
+    for module in (service, hub_bridge, core_service, core_bridge):
         assert "[0-9a-f]{32}" not in open(module.__file__, encoding="utf-8").read()

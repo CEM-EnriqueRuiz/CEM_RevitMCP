@@ -6,55 +6,29 @@ protocol, stdio, Streamable HTTP and its DNS-rebinding protection) is the SDK's.
 (cli.py); a later step can add one without touching a tool.
 """
 
-from collections.abc import Sequence
 from typing import Any
 
-from mcp import types
-from mcp.server.fastmcp import FastMCP
-from mcp.server.fastmcp.exceptions import ToolError
+from cem_mcp_service.roles import Connection, Role
+from cem_mcp_service.tool_server import ToolServer
 
 from . import __version__
 from .connection import RevitConnection
+from .profile import REVIT
 from .tools import ALL_TOOLS
-from .tools.base import Connection, RevitTool, Role
+from .tools.base import RevitTool
 
 
-class RevitMcpServer(FastMCP):
-    NAME = "cem-revitmcp"
+class RevitMcpServer(ToolServer):
+    """Listing and calling the tools, and the three hooks of the caller's view (shows, refusal, connection_for_call),
+    are the shared core's ToolServer: every tool here; a lector's in the default mode (ReadOnlyMcpServer, below); the
+    signed-in person's role on the RevitMCP service (service.py, the core's ServiceMcpServer)."""
+
+    NAME = REVIT.server_name
 
     def __init__(self, tools: list[RevitTool] | None = None, connection: Connection | None = None, **settings: Any):
-        super().__init__(name=self.NAME, **settings)
-        self._mcp_server.version = __version__
-        self.revit_tools = {tool.name: tool for tool in (tools if tools is not None else ALL_TOOLS)}
+        super().__init__(self.NAME, __version__, tools if tools is not None else ALL_TOOLS, **settings)
         # One connection, and so one lock: never two Revit calls at once.
         self.connection = connection or RevitConnection()
-
-    async def list_tools(self) -> list[types.Tool]:
-        return [self.revit_tools[name].definition() for name in sorted(self.revit_tools) if self.shows(self.revit_tools[name])]
-
-    async def call_tool(self, name: str, arguments: dict[str, Any]) -> Sequence[types.ContentBlock]:
-        tool = self.revit_tools.get(name)
-        if tool is None:
-            raise ToolError(f"Tool {name} not found")
-        refused = self.refusal(tool)
-        if refused:
-            raise ToolError(refused)
-        connection = await self.connection_for_call(tool)
-        try:
-            return await tool.run(connection, arguments)
-        except ValueError as error:  # input the schema refuses: an error result, nothing sent to Revit
-            raise ToolError(str(error)) from None
-
-    # The caller's view: every tool here; a lector's in the default mode (ReadOnlyMcpServer, below); the signed-in
-    # person's role on the RevitMCP service (service.py).
-
-    def shows(self, tool: RevitTool) -> bool:
-        """Whether the caller sees this tool in tools/list."""
-        return True
-
-    def refusal(self, tool: RevitTool) -> str | None:
-        """Why the caller may not call this tool, or None: checked before anything reaches Revit."""
-        return None
 
     async def connection_for_call(self, tool: RevitTool) -> Connection:
         """The Revit this call goes to."""
@@ -77,3 +51,8 @@ class ReadOnlyMcpServer(RevitMcpServer):
 
     def refusal(self, tool: RevitTool) -> str | None:
         return None if self.shows(tool) else self.REFUSAL.format(name=tool.name)
+
+    def refusal_for(self, tool: RevitTool, arguments: dict[str, Any]) -> str | None:
+        """A tool whose arguments ask for more than a lector's role (its `role_for`, the core's roles.py) is refused as
+        one that is not read-only. No Revit tool has that hook today."""
+        return None if Role.reaches(self.ROLE, Role.for_call(tool, arguments).role) else self.REFUSAL.format(name=tool.name)

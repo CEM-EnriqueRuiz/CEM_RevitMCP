@@ -4,9 +4,13 @@ The built net48 CEM_RevitMCP.dll is loaded into Windows PowerShell by fixtures/p
 Revit-bound C# that is only pinned in its source (0016). It checks:
 1. the Logger escapes what a caller controls (CR, LF, the other C0 and C1 controls, U+2028/U+2029) before mcp-*.log,
    with CEM_CSharpExtended's EscapeForLog under its own EscapeArgs policy (CEMENGAL/CEM_AutocadAPI#4);
-2. McpAuthToken.Write survives readers holding the file: 200 writes all succeed while an antivirus-like .NET reader and
-   the Python client's own read (fixtures/token_reader.py, RevitTokenFile.read_text) keep opening it, and every read
-   is a whole token.
+2. the local socket's token file survives readers holding it: 200 writes all succeed while an antivirus-like .NET
+   reader and the Python client's own read (fixtures/token_reader.py, RevitTokenFile.read_text) keep opening it, and
+   every read is a whole token. Since CEMENGAL/CEM_Workspace#68 the writer is CEM_CSharpExtended's CemProtectedFolder
+   (what CemLocalToken.Issue calls), from the DLL the add-in ships beside its own; the library tests its own side, and
+   this is the contract between that writer and this repo's Python reader, in the folder the add-in names;
+3. the add-in's values for the library (RevitServiceLink.App, ConcurrentCalls), read from the built DLL, are the
+   service's own profile's.
 The DLL must be built from the current source (plugin Debug R24): conftest.py's built_plugin builds a missing or stale
 one, never deploying (CEMENGAL/CEM_Workspace#47, QA-7). Ported from the TS plugin/runtime.test.ts; the Node reader became
 the Python client's.
@@ -17,13 +21,15 @@ import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
 from ..paths import FIXTURES, REPO, SERVER
 
 DLL = REPO / "plugin" / "bin" / "Debug" / "2024" / "CEM_RevitMCP.dll"
-SOURCES = ["plugin/Security/McpAuthToken.cs", "plugin/Security/ProtectedTokenFile.cs", "plugin/Security/McpSessionToken.cs", "plugin/Utils/Logger.cs", "plugin/Utils/McpLocalFiles.cs", "plugin/Security/LoopbackListenerOwner.cs", "plugin/UI/ConnectedAccount.cs", "plugin/Configuration/ServiceAddress.cs", "plugin/Configuration/ServiceChoice.cs", "plugin/Security/ServiceChoiceFile.cs", "plugin/Core/ServiceSession.cs"]
+LIBRARY = DLL.with_name("CEM_CSharpExtended.Connection.Service.dll")
+SOURCES = ["plugin/Utils/Logger.cs", "plugin/Utils/McpLocalFiles.cs", "plugin/Core/RevitServiceLink.cs", "plugin/Core/SocketService.cs", "plugin/Core/JsonRpcEndpoint.cs", "plugin/Core/MCPServiceConnection.cs", "plugin/Security/ReadOnlyCommands.cs"]
 
 pytestmark = pytest.mark.usefixtures("built_plugin")
 
@@ -31,7 +37,7 @@ pytestmark = pytest.mark.usefixtures("built_plugin")
 @pytest.fixture(scope="module")
 def run(tmp_path_factory):
     scratch = tmp_path_factory.mktemp("cem-revitmcp-runtime-")
-    folder = scratch / "RevitMCP"
+    folder = scratch / "Cemengal" / "RevitMCP"  # where the library puts the add-in's folder under its root
     stop = scratch / "stop"
     env = {**os.environ, "PYTHONPATH": str(SERVER)}
     reader = subprocess.Popen(
@@ -43,7 +49,7 @@ def run(tmp_path_factory):
     ps = subprocess.run(
         [
             "powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(FIXTURES / "plugin-runtime.ps1"),
-            "-Dll", str(DLL), "-Folder", str(folder), "-StopFile", str(stop), "-Issues", "200",
+            "-Dll", str(DLL), "-Root", str(scratch), "-StopFile", str(stop), "-Issues", "200",
         ],
         capture_output=True,
         text=True,
@@ -52,7 +58,9 @@ def run(tmp_path_factory):
     reader_out, _ = reader.communicate(timeout=30)
     lines = ps.stdout.strip().splitlines()
     assert lines and lines[-1].startswith("{"), ps.stderr
-    return json.loads(lines[-1]), json.loads(reader_out.strip())
+    runtime = json.loads(lines[-1])
+    assert Path(runtime["folder"]) == folder, "the add-in's folder is not the one the Python reader was given"
+    return runtime, json.loads(reader_out.strip())
 
 
 def test_the_dll_is_built_from_the_current_source():
@@ -113,3 +121,16 @@ def test_every_read_is_a_whole_token_the_file_never_vanishes_once_written_and_th
     assert runtime["protected"] is True
     assert sorted(runtime["identities"]) == sorted([runtime["user"], "S-1-5-18"])
     assert runtime["entries"] == ["token"]
+
+
+def test_the_built_add_in_ships_the_shared_library_and_gives_it_the_services_own_values(run):
+    from cem_revit_mcp.profile import REVIT
+
+    runtime, _ = run
+    assert LIBRARY.is_file(), "CEM_CSharpExtended.Connection.Service.dll is not beside the add-in's DLL"
+    app = runtime["app"]
+    assert ("Cemengal", app["folder"]) == REVIT.user_folder
+    assert (app["route"], app["port"]) == (REVIT.path_prefix, REVIT.default_port)
+    assert (app["product"], app["application"]) == (REVIT.service_label, REVIT.app)
+    # More than one: Revit queues its own commands, so the link must not refuse the next request (the user, #68).
+    assert runtime["calls"] == 64

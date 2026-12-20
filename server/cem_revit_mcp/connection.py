@@ -19,7 +19,11 @@ import weakref
 from pathlib import Path
 from typing import Any
 
-from .js_json import JsJson
+from cem_mcp_service.errors import SoftwareError
+from cem_mcp_service.js_json import JsJson
+from cem_mcp_service.protected_file import ProtectedFile
+
+from .profile import REVIT
 
 # CEM divergence from upstream ("localhost"): the plugin listens on IPv4 loopback only (SocketService.BindAddress).
 REVIT_HOST = "127.0.0.1"
@@ -30,8 +34,9 @@ AUTH_PARAM = "auth"
 UNAUTHORIZED = -33200
 
 
-class RevitError(Exception):
-    """A call that did not get a result from Revit: the message is what the tool reports after its own prefix."""
+# A call that did not get a result from Revit: the message is what the tool reports after its own prefix. It is the
+# shared core's one error (cem_mcp_service/errors.py), which the relay raises too, under its name here.
+RevitError = SoftwareError
 
 
 class RevitTokenFile:
@@ -49,8 +54,7 @@ class RevitTokenFile:
 
     @staticmethod
     def default_path() -> Path:
-        local = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
-        return Path(local, "Cemengal", "RevitMCP", "token")
+        return REVIT.user_dir(os.environ) / "token"
 
     def read(self, fresh: bool = False) -> str:
         cached = self._tokens.get(self.path)
@@ -82,27 +86,7 @@ class RevitTokenFile:
     def read_text(cls, path: Path) -> str:
         """The file's text, trimmed. It is opened sharing read, write AND delete, as Node's readFileSync did: the
         plugin's POSIX-semantics rename can then replace the file while this read holds it (0022 §3)."""
-        return cls._read_sharing_delete(path).decode("utf-8-sig", errors="replace").strip()
-
-    @staticmethod
-    def _read_sharing_delete(path: Path) -> bytes:
-        import ctypes
-        import msvcrt
-        from ctypes import wintypes
-
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel32.CreateFileW.argtypes = [
-            wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
-        ]
-        kernel32.CreateFileW.restype = wintypes.HANDLE
-        generic_read, share_all, open_existing = 0x80000000, 0x1 | 0x2 | 0x4, 3
-        handle = kernel32.CreateFileW(str(path), generic_read, share_all, None, open_existing, 0, None)
-        if handle in (None, wintypes.HANDLE(-1).value):
-            code = ctypes.get_last_error()
-            raise OSError(None, ctypes.FormatError(code).strip(), str(path), code)
-        descriptor = msvcrt.open_osfhandle(handle, os.O_RDONLY)
-        with os.fdopen(descriptor, "rb") as file:
-            return file.read()
+        return ProtectedFile.read_text(path)  # the shared core's read, which the bridge uses too
 
     @classmethod
     def error_code(cls, error: OSError) -> str:

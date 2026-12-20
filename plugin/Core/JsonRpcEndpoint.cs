@@ -10,11 +10,13 @@ namespace CEM_RevitMCP.Core
 {
     /// <summary>
     /// What the two ways into this Revit share: the local socket (<see cref="SocketService"/>, the Python server on this
-    /// machine) and the service link (<see cref="ServiceLink"/>, the NES service, CEMENGAL/CEM_Workspace#21). Each request is
-    /// the same JSON-RPC 2.0 message, parsed and validated here, let through by the endpoint's own
-    /// <see cref="Authorize"/>, and only then dispatched through the one <see cref="CommandExecutor"/> (the audited
-    /// chokepoint), so a tool behaves the same whichever way it came. Revit's closing stops the endpoint whatever the
-    /// host does (decision 0022).
+    /// machine) and the service link (<see cref="RevitServiceLink"/>, the RevitMCP service, CEMENGAL/CEM_Workspace#21).
+    /// Each request was read, checked and let through by CEM_CSharpExtended's <c>CemJsonRpcGate</c>
+    /// (CEMENGAL/CEM_Workspace#68: the local socket's asks for its token and runs only the read-only commands; the
+    /// link's lets everything through, the service having identified the person), which hands over the envelope it
+    /// wrote again from what it read, never the text received. Here it is only dispatched, through the one
+    /// <see cref="CommandExecutor"/> (the audited chokepoint), so a tool behaves the same whichever way it came.
+    /// Revit's closing stops the endpoint whatever the host does (decision 0022).
     /// </summary>
     public abstract class JsonRpcEndpoint
     {
@@ -27,65 +29,26 @@ namespace CEM_RevitMCP.Core
         public abstract void Stop();
 
         /// <summary>
-        /// Null to run the request, else the JSON-RPC error response to send instead. Called before
-        /// <see cref="CommandExecutor"/>; it may remove params that must not reach a command or a log.
+        /// Runs one request a gate let through and gives its whole JSON-RPC response. A failure here throws: the gate
+        /// answers it as an error with the request's id.
         /// </summary>
-        protected abstract string Authorize(JsonRPCRequest request);
-
-        protected string ProcessJsonRPCRequest(string requestJson)
+        protected string Dispatch(string requestJson)
         {
-            JsonRPCRequest request;
-
-            try
+            JsonRPCRequest request = JsonConvert.DeserializeObject<JsonRPCRequest>(requestJson);
+            if (request == null || !request.IsValid())
             {
-                // 解析JSON-RPC请求
-                // Parse JSON-RPC requests.
-                request = JsonConvert.DeserializeObject<JsonRPCRequest>(requestJson);
-
-                // 验证请求格式是否有效
-                // Verify that the request format is valid.
-                if (request == null || !request.IsValid())
-                {
-                    return CreateErrorResponse(
-                        null,
-                        JsonRPCErrorCodes.InvalidRequest,
-                        "Invalid JSON-RPC request"
-                    );
-                }
-
-                string refused = Authorize(request);
-                if (refused != null) return refused;
-
-                // CEM divergence: dispatch through CommandExecutor (the single chokepoint) so every
-                // call, including send_code_to_revit, reaches the ActionLogger audit log. Upstream
-                // executed the command directly here, which bypassed the log.
-                return _commandExecutor.ExecuteCommand(request);
+                return CreateErrorResponse(null, JsonRPCErrorCodes.InvalidRequest, "Invalid JSON-RPC request");
             }
-            catch (JsonException)
-            {
-                // JSON解析错误
-                // JSON parsing error.
-                return CreateErrorResponse(
-                    null,
-                    JsonRPCErrorCodes.ParseError,
-                    "Invalid JSON"
-                );
-            }
-            catch (Exception ex)
-            {
-                // 处理请求时的其他错误
-                // Catch other errors produced when processing requests.
-                return CreateErrorResponse(
-                    null,
-                    JsonRPCErrorCodes.InternalError,
-                    $"Internal error: {ex.Message}"
-                );
-            }
+            // CEM divergence: dispatch through CommandExecutor (the single chokepoint) so every
+            // call, including send_code_to_revit, reaches the ActionLogger audit log. Upstream
+            // executed the command directly here, which bypassed the log.
+            return _commandExecutor.ExecuteCommand(request);
         }
 
         // CEM (decision 0022): the host may never call the plugin's OnShutdown (CEM_RibbonUI has none), which left the
         // token file behind after Revit closed. Revit's own closing event stops the endpoint whatever the host does;
-        // the OnShutdown path then finds it stopped. One subscription at a time, removed on Stop.
+        // the OnShutdown path then finds it stopped. One subscription at a time: the socket removes its own on Stop, always
+        // on Revit's thread; the service link, which may end on another, keeps it.
         protected void HookShutdown(UIApplication uiApp)
         {
             if (_closingSource != null) return;

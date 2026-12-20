@@ -12,13 +12,14 @@ become a way around that, so:
 """
 
 import hmac
-import socket
 
 import uvicorn
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.datastructures import Headers
 from starlette.responses import Response
 from starlette.types import ASGIApp, Receive, Scope, Send
+
+from cem_mcp_service.listener import LoopbackListener
 
 from .server import RevitMcpServer
 
@@ -45,35 +46,6 @@ class BearerTokenGuard:
     def _authorised(self, scope: Scope) -> bool:
         scheme, _, presented = Headers(scope=scope).get("authorization", "").partition(" ")
         return scheme.lower() == "bearer" and hmac.compare_digest(presented.strip().encode("utf-8"), self._expected)
-
-
-class LoopbackListener:
-    """What every HTTP service of this package shares: it listens on 127.0.0.1 only, on a port bound exclusively.
-
-    The loopback transport below and the service (service.py) are its two services; anything reaching them from outside this
-    machine comes through a local process (CEM_APIProxy's Caddy on the VPN, for the service), never a bind on another
-    address."""
-
-    HOST = "127.0.0.1"
-
-    @classmethod
-    def bind(cls, port: int) -> socket.socket:
-        """The listening socket on 127.0.0.1:port, bound exclusively (as the plugin binds 8080): no other process can
-        bind the same port, even with SO_REUSEADDR. Raises OSError when the port is taken."""
-        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        try:
-            listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-            listener.bind((cls.HOST, port))
-            listener.listen(2048)
-        except BaseException:
-            listener.close()
-            raise
-        return listener
-
-    @classmethod
-    def check_host(cls, host: str) -> None:
-        if host != cls.HOST:
-            raise ValueError(f"The HTTP transport binds 127.0.0.1 only; refusing to start on {host!r}")
 
 
 class LoopbackHttpTransport(LoopbackListener):

@@ -6,13 +6,15 @@ reads %LOCALAPPDATA%\\Cemengal\\RevitMCP\\session-token on each request and forw
 service with the MCP SDK's own client. Run here against the real service on an ephemeral loopback port.
 """
 
+import json
 import socket
 
 import pytest
 from mcp.shared.memory import create_connected_server_and_client_session
 
+from cem_mcp_service.hub_bridge import BridgeError
 from cem_revit_mcp.hub_bridge import HubBridge
-from cem_revit_mcp.loopback_owner import ListenerNotOwned, LoopbackListenerOwner
+from cem_mcp_service.loopback_owner import ListenerNotOwned, LoopbackListenerOwner
 from cem_revit_mcp.service import RevitMcpService
 
 from .test_service import Revit, Service, text
@@ -423,3 +425,85 @@ def test_cem_revitmcp_session_accepts_legacy_and_its_words_say_so():
     assert "legacy" in HubBridge.session_from_env.__doc__
     with pytest.raises(ValueError, match="legacy"):
         HubBridge.session_from_env({"CEM_REVITMCP_SESSION": "x"})
+
+
+# The session of one service never goes to the other (CEMENGAL/CEM_Workspace#68)
+#
+# The add-in's sign-in writes which «Servicio» it was for beside the session (service.json, #47). The shared session
+# (session-token) is sent only to that service; a Revit's own copy (session-token.<session id>) is not judged by it; and
+# without a valid service.json the session goes as it always did. Revit's two services: «NES», the default address
+# through the VPN, and «Este equipo», this machine at Revit's port 7445.
+
+LOCAL_URL = "http://localhost:7445/revit/mcp"
+
+
+def choose(session_file, content: str) -> None:
+    session_file.parent.mkdir(parents=True, exist_ok=True)
+    session_file.with_name("service.json").write_text(content, encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "saved_for, url",
+    [("nes", LOCAL_URL), ("nes", "http://127.0.0.1:7445/revit/mcp"), ("local", HubBridge.DEFAULT_URL)],
+    ids=["nes-session-to-this-machine", "nes-session-to-127", "local-session-to-nes"],
+)
+async def test_the_shared_session_of_one_service_is_never_sent_to_the_other(session_file, saved_for, url):
+    sign_in(session_file, "tok-editor-secret")
+    choose(session_file, json.dumps({"service": saved_for}))
+    owner = Refusing()
+    bridge = HubBridge(url, session_file, owner=owner)
+    result = await through(bridge, lambda c: c.call_tool("get_warnings", {}))
+    listed = await list_error(bridge)
+    assert owner.ports == []  # refused before the listener is even looked at: nothing left this process
+    for said in (text(result), listed):
+        assert "was not sent" in said and "«Servicio»" in said and bridge.url in said
+        assert "tok-editor-secret" not in said
+    assert result.isError
+
+
+@pytest.mark.parametrize("saved_for, url", [("local", LOCAL_URL), ("nes", HubBridge.DEFAULT_URL)], ids=["local", "nes"])
+def test_the_shared_session_goes_to_the_service_it_was_signed_in_to(session_file, saved_for, url):
+    sign_in(session_file, "tok-editor")
+    choose(session_file, json.dumps({"service": saved_for}))
+    assert HubBridge(url, session_file)._session_token() == "tok-editor"
+
+
+@pytest.mark.parametrize(
+    "content",
+    [None, "", "not json", '{"service":"other"}', '{"service":"nes","more":1}', '["nes"]', '{"service":"nes","service":"local"}'],
+    ids=["no-file", "empty", "not-json", "unknown-service", "another-key", "not-an-object", "twice"],
+)
+def test_without_a_valid_service_json_the_shared_session_goes_as_it_always_did(session_file, content):
+    sign_in(session_file, "tok-editor")
+    if content is not None:
+        choose(session_file, content)
+    for url in (LOCAL_URL, HubBridge.DEFAULT_URL):
+        assert HubBridge(url, session_file)._session_token() == "tok-editor"
+
+
+def test_a_revits_own_copy_is_not_judged_by_service_json(session_file):
+    # The copy is for the service that Revit is attached to, and service.json may have changed since.
+    choose(session_file, json.dumps({"service": "nes"}))
+    own_session(session_file, S1, "tok-own")
+    assert HubBridge(LOCAL_URL, session_file)._session_token() == "tok-own"  # the newest file, and the only one
+    sign_in(session_file, "tok-shared")
+    own_session(session_file, S1, "tok-own", age=60)
+    assert HubBridge(LOCAL_URL, session_file)._session_token(S1) == "tok-own"  # a bound bridge: that Revit's own
+    with pytest.raises(BridgeError):
+        HubBridge(LOCAL_URL, session_file)._session_token()  # unbound, the shared one is the newest: refused
+
+
+async def test_a_session_for_this_service_reaches_the_owner_check_and_no_further_than_the_rule_allows(session_file):
+    sign_in(session_file, "tok-editor")
+    choose(session_file, json.dumps({"service": "local"}))
+    owner = Refusing()
+    await through(HubBridge(LOCAL_URL, session_file, owner=owner), lambda c: c.call_tool("get_warnings", {}))
+    assert owner.ports == [7445]
+
+
+async def test_an_address_that_is_neither_service_is_not_judged(service, session_file):
+    # A test's address, or another port of this machine: nothing says which service it is, as before #68.
+    sign_in(session_file, "tok-lector")
+    choose(session_file, json.dumps({"service": "nes"}))
+    listed = await through(bridge_to(service, session_file), lambda c: c.list_tools())
+    assert "revit_sessions" in [t.name for t in listed.tools]

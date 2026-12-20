@@ -1,17 +1,19 @@
-"""Pins the Revit add-in's link to the RevitMCP service (CEMENGAL/CEM_Workspace#21) in its C# source.
+"""Pins what is Revit's own in the add-in's link to the RevitMCP service (CEMENGAL/CEM_Workspace#21), in its C# source.
 
-The C# runs only inside Revit (exempt, 0016), so these pins read the source:
-1. the service's address: https:// for any host, plain http:// (and so ws://) only for this machine (localhost, 127.0.0.1).
-   Since CEMENGAL/CEM_Workspace#47 the person chooses it in the sign-in window, from a fixed list of two, whatever the
-   build: «NES (VPN)», the default, the service over https through the VPN (https://vpn.cemengal.app,
-   CEMENGAL/CEM_Workspace#41) with its sign-in at https://cemengal.app; «Este equipo», the service on this machine with
-   its sign-in at this machine's CEM_API. No build symbol, no CemConnection.props stamp and no typed address choose them;
-2. the link starts only from the RevitAuth-gated command, after the licence, and so does the login dialog; the
-   session token and the choice are saved only there, from that dialog, and the dialog signs in with CEM_API's own login
-   (CemApiClient.LoginAsync, root 0023) at the chosen entry's sign-in address, the remembered choice's service then
-   carrying that session;
-3. the session file goes with the link: deleted when it ends (Stop, an expired session, Revit closing), and the
-   token never reaches a log.
+Since CEMENGAL/CEM_Workspace#68 the link, the sign-in window, the per-user files and the list of services are
+CEM_CSharpExtended's (CEM_CSharpExtended.Connection.Service), shared with the other applications' add-ins and tested
+there by running them (CEM_CSharpExtended.Tests/Service: CemServiceLinkTests, CemServiceAppTests, CemServiceFilesTests,
+CemServiceLoginDialogTests): https or this machine only, the listener's owner, the close codes, the reconnects, a session
+only beside its service, the junctions, the fixed list. The add-in's C# runs only inside Revit (exempt, 0016), so these
+pins read its source and hold what the library cannot know:
+1. Revit's values for the library: its folder, its route, its port and its two names, the same as the service's own
+   profile (server/cem_revit_mcp/profile.py), and 64 calls at once, so Revit keeps queuing its own commands;
+2. one session for this Revit process, and the words a person reads for each way the link ends;
+3. the link starts only from the RevitAuth-gated command, after the licence, and so does the sign-in window; the
+   session is saved only there, the one that window returned, and the link goes to the service it was issued for;
+4. only 'Close Server' closes; the connected dialog names the account; Revit's closing ends the link, and the link's
+   handlers in Revit are added once and stay (QA-8 of #68);
+5. no build symbol and no CemConnection.props stamp choose a service.
 Each check is a function over text; the tests at the end prove each one catches a violation on a synthetic snippet.
 """
 
@@ -21,12 +23,24 @@ import pytest
 
 from .source import RepoSource as S
 
-SETTINGS = "plugin/Configuration/ServiceAddress.cs"
-CHOICE = "plugin/Configuration/ServiceChoice.cs"
 PROJECT = "plugin/CEM_RevitMCP.csproj"
-RELAY = "plugin/Core/ServiceLink.cs"
+LINK = "plugin/Core/RevitServiceLink.cs"
+SOCKET = "plugin/Core/SocketService.cs"
 COMMAND = "plugin/Core/MCPServiceConnection.cs"
-LOGIN = "plugin/UI/LoginWindow.cs"
+LIBRARY = r"..\..\..\CEM_CSharpExtended\CEM_CSharpExtended.Connection.Service\CEM_CSharpExtended.Connection.Service.csproj"
+# What the library replaced (#68): none of these comes back as a second copy in the add-in.
+RETIRED = (
+    "plugin/Core/ServiceLink.cs", "plugin/Core/ServiceSession.cs", "plugin/Security/ProtectedTokenFile.cs",
+    "plugin/Security/McpSessionToken.cs", "plugin/Security/McpAuthToken.cs", "plugin/Security/ServiceChoiceFile.cs",
+    "plugin/Security/LoopbackListenerOwner.cs", "plugin/Configuration/ServiceAddress.cs",
+    "plugin/Configuration/ServiceChoice.cs", "plugin/UI/LoginWindow.cs", "plugin/UI/ConnectedAccount.cs",
+)
+ENDS = {
+    "Stopped": "stopped",
+    "SignedInAgain": "replaced by a new sign-in",
+    "SessionExpired": "the CEM session expired: press CEM_RevitMCP and sign in again",
+    "Replaced": "this Revit's session was attached again by a newer link to the service",
+}
 
 
 def code(path: str) -> str:
@@ -39,52 +53,89 @@ def plugin() -> dict[str, str]:
 
 class Link:
     @staticmethod
-    def addresses(text: str) -> list[str]:
+    def values(link: str) -> list[str]:
+        """Revit's values for the library, and how many calls it takes at once."""
         wrong = []
-        # CEMENGAL/CEM_Workspace#41: NES through the VPN only (CEM_APIProxy's Caddy); no old public address kept.
-        if not re.search(r'NesServiceUrl = "https://vpn\.cemengal\.app";', text):
-            wrong.append("NES's service is not https://vpn.cemengal.app")
-        # CEMENGAL/CEM_Workspace#47 (the user, 2026-12-09): NES signs in at CEM_API's own address, the same CEM_APIAuth
-        # whose /auth/me the NES service asks.
-        if not re.search(r'NesSignInUrl = "https://cemengal\.app";', text):
-            wrong.append("NES's sign-in is not https://cemengal.app")
-        if not re.search(r'ThisComputerServiceUrl = "http://(?:localhost|127\.0\.0\.1):\d+";', text):
-            wrong.append("this computer's service is not this machine")
-        if not re.search(r'ThisComputerSignInUrl = "https://(?:localhost|127\.0\.0\.1)(?::\d+)?";', text):
-            wrong.append("this computer's sign-in is not this machine's CEM_API over https")
-        if re.search(r"#if\b|#else\b", text):
-            wrong.append("a build symbol chooses an address")
-        if not re.search(
-            r"uri\.Scheme == Uri\.UriSchemeHttps \|\| uri\.Scheme == Uri\.UriSchemeHttp && IsThisMachine\(uri\)", text
-        ):
-            wrong.append("plain http is allowed off this machine")
-        if not re.search(r'string\.Equals\(uri\.Host, "localhost", StringComparison\.OrdinalIgnoreCase\) \|\| uri\.Host == "127\.0\.0\.1";', text):
-            wrong.append("this machine is not exactly localhost or 127.0.0.1")
-        if not re.search(r'Scheme = uri\.Scheme == Uri\.UriSchemeHttps \? "wss" : "ws"', text):
-            wrong.append("https does not become wss")
-        if not re.search(r"var uri = new Uri\(Require\(serviceUrl\)\);", text):
-            wrong.append("the WebSocket address is not checked")
+        if not re.search(r'App = new CemServiceApp\(McpLocalFiles\.App, "/revit", 7445, "RevitMCP", "Revit"\);', link):
+            wrong.append("Revit's folder, route, port or names are not the ones of the day before")
+        if len(re.findall(r"new CemServiceApp\(", link)) != 1:
+            wrong.append("there is more than one description of this application")
+        if not re.search(r"public const int ConcurrentCalls = 64;", link):
+            wrong.append("the link does not take 64 calls at once")
+        if not re.search(r"new CemServiceLinkOptions\(RunAsync\)\s*\{\s*ConcurrentCalls = ConcurrentCalls,", link):
+            wrong.append("the link is not given Revit's number of calls at once")
+        if re.search(r"MaxMessageBytes\s*=", link):
+            wrong.append("the add-in changes the largest message, which must be the service's")
         return wrong
 
     @staticmethod
-    def choices(text: str) -> list[str]:
-        """CEMENGAL/CEM_Workspace#47: a fixed list of two, each service paired with the CEM_API that signs in for it."""
+    def session(link: str) -> list[str]:
+        """One session and one link for the whole Revit process, the files of Revit's own folder, and Revit's words."""
         wrong = []
-        entries = re.findall(r"new ServiceChoice\(([^;]*?)\);", text)
-        expected = [
-            '"nes", "NES (VPN)", ServiceAddress.NesServiceUrl, ServiceAddress.NesSignInUrl',
-            '"local", "Este equipo", ServiceAddress.ThisComputerServiceUrl, ServiceAddress.ThisComputerSignInUrl',
-        ]
-        if [" ".join(e.split()) for e in entries] != expected:
-            wrong.append(f"the list is not NES (VPN) then Este equipo, each with its own sign-in: {entries}")
-        if not re.search(r"private ServiceChoice\(", text):
-            wrong.append("an entry can be made outside the list")
-        if not re.search(r"Choices = Array\.AsReadOnly\(new\[\] \{ Nes, ThisComputer \}\);", text):
-            wrong.append("the list is not exactly the two entries, read-only")
-        if not re.search(r"public static ServiceChoice Default => Nes;", text):
-            wrong.append("the default is not NES")
-        if not re.search(r"ServiceUrl = ServiceAddress\.Require\(serviceUrl\);", text):
-            wrong.append("an entry's service address is not checked")
+        if not re.search(r"private RevitServiceLink\(\)", link) or re.search(r"public RevitServiceLink\(", link):
+            wrong.append("a second link can be made")
+        if not re.search(r"Instance => _instance \?\? \(_instance = new RevitServiceLink\(\)\);", link):
+            wrong.append("the link is not one per process")
+        if len(re.findall(r"new CemServiceSession\(", link)) != 1 or not re.search(
+            r"_link = new CemServiceLink\(App, new CemServiceSession\(\), Files, new CemServiceLinkOptions\(", link
+        ):
+            wrong.append("this Revit's session is not made once, with the link")
+        if not re.search(r"Files = new CemServiceFiles\(App\);", link):
+            wrong.append("the person's files are not in Revit's folder")
+        words = dict(re.findall(r'case CemServiceLinkEnd\.(\w+): return "([^"]*)";', link))
+        if words != ENDS:
+            wrong.append(f"the words of the link's ends changed: {words}")
+        if not re.search(r"EndedBecause => Words\(_link\.EndedBecause\);", link):
+            wrong.append("the command is not told why the link ended in Revit's words")
+        return wrong
+
+    @staticmethod
+    def running(link: str) -> list[str]:
+        """Each request through the shared dispatch; the document as the label; Revit's closing and Stop end the link."""
+        wrong = []
+        if not re.search(r"RunAsync\(string request, CancellationToken stop\) => Task\.FromResult\(Dispatch\(request\)\);", link):
+            wrong.append("a request of the service does not run through the shared dispatch")
+        start = S.between(link, "public CemServiceLinkOutcome Start(", "public override void Stop()") if "public CemServiceLinkOutcome Start(" in link else ""
+        if not re.search(r"_commandExecutor = executor \?\? throw new ArgumentNullException\(nameof\(executor\)\);", start):
+            wrong.append("the link can start without the audited executor")
+        if not re.search(
+            r"_link\.SetDocumentAsync\(ActiveDocument\(uiApp\)\)[^;]*;\s*CemServiceLinkOutcome outcome = _link\.StartAsync\(signIn\)\.GetAwaiter\(\)\.GetResult\(\);\s*"
+            r"if \(outcome != CemServiceLinkOutcome\.Connected\) return outcome;\s*HookShutdown\(uiApp\);\s*HookLabel\(uiApp\);",
+            start,
+        ):
+            wrong.append("Start does not attach with the sign-in it was given, then hook Revit's closing and its documents")
+        if not re.search(r"public override void Stop\(\) => _link\.StopAsync\(\)\.GetAwaiter\(\)\.GetResult\(\);", link):
+            wrong.append("Stop does not end the link")
+        if not re.search(r"class RevitServiceLink : JsonRpcEndpoint\b", link):
+            wrong.append("Revit's closing does not stop the link (the parent's hook)")
+        if not re.search(r"OnViewActivated\([^)]*\) =>\s*_ = _link\.SetDocumentAsync\(e\.Document\?\.Title\);", link) or not re.search(
+            r"OnDocumentClosed\([^)]*\) =>\s*_ = _link\.SetDocumentAsync\(ActiveDocument\(_labelSource\)\);", link
+        ):
+            wrong.append("the service is not told the active document when it changes")
+        if re.search(r"\.Token\b|Authorization|Bearer", link):
+            wrong.append("the add-in handles the session itself")
+        if re.search(r"Dispatcher|TaskDialog|MessageBox", link):
+            wrong.append("the link touches the interface, and its end comes on another thread")
+        return wrong
+
+    @staticmethod
+    def hooks(link: str) -> list[str]:
+        """The link's handlers in Revit are added once per Revit session and stay: the link may end on a thread where Revit
+        refuses to remove them, and one forgotten there is added again at the next sign-in (QA-8). The closing handler's
+        own «once» is the parent's HookShutdown (test_socket_auth_pins.py)."""
+        wrong = []
+        if not re.search(
+            r"private void HookLabel\(UIApplication uiApp\)\s*\{\s*if \(_labelSource != null\) return;\s*"
+            r"uiApp\.ViewActivated \+= OnViewActivated;\s*uiApp\.Application\.DocumentClosed \+= OnDocumentClosed;\s*_labelSource = uiApp;\s*\}",
+            link,
+        ):
+            wrong.append("the document handlers are not added only when they are not there yet")
+        if sorted(re.findall(r"\.(ViewActivated|DocumentClosed|ApplicationClosing) \+=", link)) != ["DocumentClosed", "ViewActivated"]:
+            wrong.append("a handler of Revit is added in more than one place")
+        if len(re.findall(r"_labelSource\s*=(?!=)", link)) != 1:
+            wrong.append("the link forgets that its document handlers are there")
+        if re.search(r"-=|\bUnhook\w*\(", link):
+            wrong.append("the link removes a handler, which Revit refuses on the thread where a link ends")
         return wrong
 
     @staticmethod
@@ -98,62 +149,53 @@ class Link:
         stamped = sorted(p for p, t in sources.items() if re.search(r"ConnectionSettings\.(Resolve|BuiltInBaseUrl)\(", t))
         if stamped:
             wrong.append(f"an address comes from ConnectionSettings' build stamp: {stamped}")
+        if any(re.search(r"#if\b|#else\b", sources.get(p, "")) for p in (LINK, COMMAND, SOCKET)):
+            wrong.append("a build symbol chooses how the add-in links")
+        if f'<ProjectReference Include="{LIBRARY}"' not in project:
+            wrong.append("the add-in does not reference the shared service library")
+        back = sorted(p for p in RETIRED if p in sources)
+        if back:
+            wrong.append(f"a copy of what the library gives is back: {back}")
+        own = sorted(p for p, t in sources.items() if re.search(r"ClientWebSocket|new CemApiClient\(|HttpClient|WebRequest", t))
+        if own:
+            wrong.append(f"the add-in has a link or a request layer of its own: {own}")
         return wrong
 
     @staticmethod
     def starters(sources: dict[str, str]) -> list[str]:
         wrong = []
         for name, pattern in (
-            ("ServiceLink.Start", r"\.Start\(\s*base\.Application,\s*local\.Executor"),
-            ("LoginWindow.Ask", r"LoginWindow\.Ask\("),
-            ("McpSessionToken.Save", r"McpSessionToken\.Save\("),
-            ("McpSessionToken.Clear", r"McpSessionToken\.Clear\("),
-            ("ServiceChoiceFile.Save", r"ServiceChoiceFile\.Save\("),
+            ("RevitServiceLink.Start", r"\.Start\(\s*base\.Application,\s*local\.Executor"),
+            ("CemServiceLoginDialog", r"CemServiceLoginDialog\b"),
+            ("SaveSignIn", r"\.SaveSignIn\("),
+            ("ReadSignIn", r"\.ReadSignIn\("),
         ):
             sites = sorted(p for p, t in sources.items() if re.search(pattern, t))
             if sites != [COMMAND]:
-                wrong.append(f"{name} is called from {sites}, not only from {COMMAND}")
-        relay_users = sorted(p for p, t in sources.items() if re.search(r"\bServiceLink\b", t) and p != RELAY)
-        if relay_users != [COMMAND]:
-            wrong.append(f"ServiceLink is named outside its command: {relay_users}")
+                wrong.append(f"{name} is used in {sites}, not only in {COMMAND}")
+        for name, pattern in (("CemServiceFiles' Clear, Delete, SaveOwn or DeleteOwn", r"[Ff]iles\.(Clear|SaveOwn|DeleteOwn|Delete)\("), ("StartAsync", r"\.StartAsync\(")):
+            sites = sorted(p for p, t in sources.items() if re.search(pattern, t) and p != LINK)
+            if sites:
+                wrong.append(f"{name} is called from {sites}")
+        # The link itself, beyond its command: the local socket reads only the application's folder from it.
+        users = sorted(p for p, t in sources.items() if re.search(r"\bRevitServiceLink\.Instance\b", t) and p != LINK)
+        if users != [COMMAND]:
+            wrong.append(f"the link is reached outside its command: {users}")
+        socket = sources.get(SOCKET, "")
+        if re.findall(r"RevitServiceLink\.(\w+(?:\.\w+)?)", socket) != ["App.Folder"]:
+            wrong.append("the local socket uses more of the link than its folder")
         command = sources.get(COMMAND, "")
         at = command.find("protected override void ExecuteAuthorized()")
-        if at < 0 or any(m.start() < at for m in re.finditer(r"local\.Start\(|LoginWindow\.Ask\(", command)):
+        if at < 0 or any(m.start() < at for m in re.finditer(r"local\.Start\(|link\.Start\(|CemServiceLoginDialog\.Ask\(", command)):
             wrong.append("the service link or the login runs outside ExecuteAuthorized")
-        if not re.search(r"LoginWindow\.Answer login = LoginWindow\.Ask\([^;]*out ServiceChoice chosen, [^;]*out token\);[\s\S]*?if \(login == LoginWindow\.Answer\.ReadOnly\) break;[\s\S]*?ServiceChoiceFile\.Save\(chosen\);\s*remembered = service = chosen;\s*McpSessionToken\.Save\(token\);", command):
-            wrong.append("the saved session and choice are not the ones the login dialog returned, the choice first")
-        login = sources.get(LOGIN, "")
-        if not re.search(r"ServiceChoice service = Selected;[\s\S]*?new CemApiClient\(service\.SignInUrl\)[\s\S]*?\.LoginAsync\(email, _password\.Password\)[\s\S]*?Token = client\.AccessToken;[\s\S]*?Chosen = service;", login):
-            wrong.append("the login dialog does not sign in with CemApiClient.LoginAsync at the chosen entry's sign-in")
-        if re.search(r"HttpClient|WebRequest|ClientWebSocket", login):
-            wrong.append("the login dialog has a request layer of its own")
-        return wrong
-
-    @staticmethod
-    def session(relay: str) -> list[str]:
-        wrong = []
-        end = S.between(relay, "private void End(", "private async Task<Link> OpenAsync(")
-        if not re.search(r"McpSessionToken\.Delete\(token\);", end):
-            wrong.append("the session file outlives the link")
-        if not re.search(r"public override void Stop\(\)\s*\{\s*UnhookShutdown\(\);\s*End\(", relay):
-            wrong.append("Stop does not end the link")
-        if not re.search(r"HookShutdown\(uiApp\);", S.between(relay, "public Outcome Start(", "public override void Stop()")):
-            wrong.append("Revit's closing does not end the link")
-        if not re.search(r"received\.CloseCode == CloseSignIn\)\s*\{\s*End\(", relay):
-            wrong.append("an expired session does not end the link")
-        if not re.search(r"public const int CloseSignIn = 4401;", relay):
-            wrong.append("the service's sign-in close code is not 4401")
-        for call in re.findall(r"_logger\.\w+\(([^;]*)\);", relay):
-            if re.search(r"\btoken\b|_token", call):
-                wrong.append(f"a log line names the session token: {call[:60]}")
-        if not re.search(r'SetRequestHeader\("Authorization", "Bearer " \+ token\)', relay):
-            wrong.append("the link is not opened with the session as a bearer")
-        # Found live: Start called Stop first, which deleted the very session file it then reconnected with.
-        start = S.between(relay, "public Outcome Start(", "public override void Stop()")
-        if re.search(r"\bStop\(\);", start) or not re.search(r"End\([^;]*,\s*token\);", start):
-            wrong.append("restarting the link deletes the session it restarts with")
-        if not re.search(r"if \(token != keep\) McpSessionToken\.Delete\(token\);", end):
-            wrong.append("ending the link for a new sign-in deletes the new session")
+        if not re.search(r"class MCPServiceConnection : AuthenticatedExternalCommand\b", command):
+            wrong.append("the command is not behind the RevitAuth licence")
+        if not re.search(
+            r"if \(login\.Answer == CemServiceLoginAnswer\.ReadOnly\) break;\s*signIn = login\.SignIn;\s*account = login\.Account;\s*"
+            r"try\s*\{\s*files\.SaveSignIn\(signIn\);\s*\}",
+            command,
+        ):
+            wrong.append("the saved session is not the one the sign-in window returned")
         return wrong
 
     @staticmethod
@@ -167,20 +209,91 @@ class Link:
             wrong.append("the server closes on something other than 'Close Server'")
         if not re.search(r"if \(picked != TaskDialogResult\.CommandLink1\) return;", command):
             wrong.append("a dismissed choice does not leave things as they are")
-        if not re.search(r"if \(login == LoginWindow\.Answer\.Cancel\)\s*\{\s*if \(startedHere\) local\.Stop\(\);\s*return;\s*\}", command):
+        if not re.search(r"if \(login\.Answer == CemServiceLoginAnswer\.Cancel\)\s*\{\s*if \(startedHere\) local\.Stop\(\);\s*return;\s*\}", command):
             wrong.append("a cancelled login does not leave things as they were")
+        if not re.search(r"MainContent = link\.EndedBecause \?\? \"\",", command):
+            wrong.append("the choice does not say why the link ended")
+        return wrong
+
+    @staticmethod
+    def service(command: str) -> list[str]:
+        """The command uses the remembered service; 'Sign in' always reaches the window; a session of another service
+        stops the command with a message (CEMENGAL/CEM_Workspace#47 and its fix batch)."""
+        wrong = []
+        if not re.search(
+            r"CemServiceSignIn signIn = files\.ReadSignIn\(\);\s*CemServiceChoice service = files\.ReadChoice\(\) \?\? CemServiceChoice\.Default;", command
+        ):
+            wrong.append("the command does not start from the saved sign-in and the remembered service, or NES")
+        if re.findall(r"link\.Start\(base\.Application, local\.Executor, ([^)]+)\)", command) != ["signIn", "signIn"]:
+            wrong.append("the link does not go to the service of the sign-in")
+        if not re.search(r"if \(signIn != null && startedHere\)\s*\{\s*StartLocal\(\);\s*outcome = link\.Start\(", command):
+            wrong.append("'Sign in' reconnects with the saved session instead of opening the window")
+        if not re.search(r"CemServiceLoginDialog\.Ask\(base\.Application\.MainWindowHandle, RevitServiceLink\.App, service, detail\);", command):
+            wrong.append("the window does not open on the remembered service, with why the person signs in again")
+        if not re.search(
+            r"catch \(CemSavedSessionInUseException ex\)\s*\{\s*TaskDialog\.Show\(\"revitMCP\",[^;]*No se ha conectado[^;]*ex\.Path[^;]*\);\s*"
+            r"if \(startedHere\) local\.Stop\(\);\s*return;\s*\}\s*service = signIn\.Service;\s*StartLocal\(\);\s*outcome = link\.Start\(",
+            command,
+        ):
+            wrong.append("a session of another service that cannot be deleted does not stop the command with its message")
+        if re.search(r"CemServiceChoice\.(Nes|ThisComputer|All|FromKey)\b", command):
+            wrong.append("the command names a service of its own instead of the person's choice")
+        return wrong
+
+    @staticmethod
+    def dialog(command: str) -> list[str]:
+        wrong = []
+        # CEMENGAL/CEM_Workspace#59: the dialog also names this Revit, as the person's MCP client lists it.
+        if not re.search(
+            r"outcome == CemServiceLinkOutcome\.Connected\s*\?\s*CemConnectedAccount\.Message\(RevitServiceLink\.App, serviceUrl, account, link\.ThisRevit\)", command
+        ):
+            wrong.append("the connected dialog does not name the account, its role and this Revit")
+        if not re.search(r"string serviceUrl = service\.ServiceUrl\(RevitServiceLink\.App\);", command):
+            wrong.append("the dialogs do not name the service's own address")
+        if "read-only on this PC too" in command:
+            wrong.append("the ambiguous 'read-only on this PC too' wording is back")
+        for said in (
+            "The MCP is on, read-only on this PC; this Revit is not connected to the RevitMCP service.",
+            "Sign in and connect to the service",
+            "Close Server",
+            "Servidor abierto, solo lectura en este equipo: el servicio RevitMCP de {serviceUrl} no responde ({detail}). "
+            "Vuelve a pulsar el botón para iniciar sesión o para elegir otro servicio.",
+            "Open Server, read-only on this PC (default mode, not signed in).",
+        ):
+            if said not in command:
+                wrong.append(f"a text the person reads changed: {said}")
         return wrong
 
 
-def test_the_service_is_https_or_this_machine_only_and_each_choice_has_its_fixed_address():
-    assert Link.addresses(code(SETTINGS)) == []
+def test_revit_gives_the_library_its_own_folder_route_port_and_names_and_64_calls_at_once():
+    assert Link.values(code(LINK)) == []
 
 
-def test_the_choice_is_a_fixed_list_of_two_nes_first_each_service_with_its_sign_in():
-    assert Link.choices(code(CHOICE)) == []
+def test_revits_values_are_the_services_own_profiles():
+    from cem_revit_mcp.profile import REVIT
+
+    folder, route, port, product, application = re.search(
+        r'App = new CemServiceApp\(McpLocalFiles\.(\w+), "([^"]+)", (\d+), "([^"]+)", "([^"]+)"\);', code(LINK)
+    ).groups()
+    assert re.search(r'const string App = "RevitMCP";', code("plugin/Utils/McpLocalFiles.cs")) and folder == "App"
+    assert REVIT.user_folder == ("Cemengal", "RevitMCP")
+    assert (route, int(port)) == (REVIT.path_prefix, REVIT.default_port)
+    assert (product, application) == (REVIT.service_label, REVIT.app)
 
 
-def test_the_build_chooses_neither_the_service_nor_its_sign_in():
+def test_this_revit_is_one_session_and_each_end_of_the_link_keeps_its_words():
+    assert Link.session(code(LINK)) == []
+
+
+def test_a_request_runs_through_the_shared_dispatch_and_revits_closing_ends_the_link():
+    assert Link.running(code(LINK)) == []
+
+
+def test_the_links_handlers_in_revit_are_added_once_and_stay():
+    assert Link.hooks(code(LINK)) == []
+
+
+def test_the_build_chooses_neither_the_service_nor_its_sign_in_and_the_library_is_the_only_link():
     assert Link.build(S.read(PROJECT), plugin()) == []
 
 
@@ -188,79 +301,117 @@ def test_only_the_gated_command_signs_in_saves_the_session_and_starts_the_link()
     assert Link.starters(plugin()) == []
 
 
-def test_the_session_file_goes_with_the_link_and_never_reaches_a_log():
-    assert Link.session(code(RELAY)) == []
-
-
 def test_only_close_server_closes_and_a_dismissed_choice_changes_nothing():
     assert Link.choice(code(COMMAND)) == []
 
 
-@pytest.mark.parametrize(
-    "old, new",
-    [
-        ("if (picked != TaskDialogResult.CommandLink1) return;", ""),
-        ("if (picked == TaskDialogResult.CommandLink2)", "if (picked != TaskDialogResult.CommandLink1)"),
-        ("if (startedHere) local.Stop();", ""),
-    ],
-    ids=["dismissal-signs-in", "dismissal-closes", "cancel-goes-on"],
-)
-def test_the_choice_check_catches_a_dismissal_that_acts(old, new):
-    text = code(COMMAND)
-    assert old in text
-    assert Link.choice(text.replace(old, new)) != []
+def test_the_command_uses_the_remembered_service_and_sign_in_always_reaches_the_window():
+    assert Link.service(code(COMMAND)) == []
+
+
+def test_the_connected_dialog_names_the_account_and_the_texts_are_the_ones_of_the_day_before():
+    assert Link.dialog(code(COMMAND)) == []
+
+
+def test_the_add_ins_close_codes_are_the_services():
+    # The library's link reads the service's close codes; both sides are the shared ones, so they are read here once.
+    from pathlib import Path
+
+    from cem_revit_mcp.service import RevitMcpService
+
+    from ..paths import REPO
+
+    link = S.code((Path(REPO).parent.parent / "CEM_CSharpExtended" / "CEM_CSharpExtended.Connection.Service" / "CemServiceLink.cs").read_text(encoding="utf-8-sig"))
+    assert f"public const int CloseSignIn = {RevitMcpService.CLOSE_SIGN_IN};" in link
+    assert f"public const int CloseReplaced = {RevitMcpService.CLOSE_REPLACED};" in link
+    assert f"public const int CloseTooMany = {RevitMcpService.CLOSE_TOO_MANY};" in link
+    assert f"public const int CloseTryAgain = {RevitMcpService.CLOSE_UNAVAILABLE};" in link
 
 
 # Each check catches a violation (synthetic snippets; no repo file is changed)
 
 
-def test_the_repo_sources_are_what_the_synthetic_cases_start_from():
-    assert Link.addresses(code(SETTINGS)) == [] and Link.session(code(RELAY)) == []
-
-
 @pytest.mark.parametrize(
     "old, new",
     [
-        ('"https://vpn.cemengal.app"', '"http://vpn.cemengal.app"'),
-        ('"https://vpn.cemengal.app"', '"https://cemengal.app/revit"'),
-        ('NesSignInUrl = "https://cemengal.app"', 'NesSignInUrl = "https://vpn.cemengal.app"'),
-        ('"http://localhost:7445"', '"http://nes:7445"'),
-        ('"https://localhost:443"', '"http://localhost:443"'),
-        ('"https://localhost:443"', '"https://dev.example.com"'),
-        ('public const string NesServiceUrl = "https://vpn.cemengal.app";',
-         '#if DEBUG\n        public const string NesServiceUrl = "http://localhost:7445";\n#else\n        public const string NesServiceUrl = "https://vpn.cemengal.app";\n#endif'),
-        ("uri.Scheme == Uri.UriSchemeHttp && IsThisMachine(uri)", "uri.Scheme == Uri.UriSchemeHttp"),
-        ('|| uri.Host == "127.0.0.1";', '|| uri.Host.StartsWith("127.");'),
-        ('? "wss" : "ws"', '? "ws" : "ws"'),
-        ("var uri = new Uri(Require(serviceUrl));", "var uri = new Uri(serviceUrl);"),
+        ('McpLocalFiles.App, "/revit"', '"Revit", "/revit"'),
+        ('"/revit", 7445', '"/revitmcp", 7445'),
+        ('"/revit", 7445', '"/revit", 7446'),
+        ('"RevitMCP", "Revit");', '"Revit MCP", "Revit");'),
+        ('"RevitMCP", "Revit");', '"RevitMCP", "Autodesk Revit");'),
+        ("public static readonly CemServiceApp App", "public static readonly CemServiceApp Other = new CemServiceApp(\"X\", \"/x\", 1, \"X\", \"X\");\n        public static readonly CemServiceApp App"),
+        ("ConcurrentCalls = 64;", "ConcurrentCalls = 1;"),
+        ("ConcurrentCalls = ConcurrentCalls,", ""),
+        ("ConcurrentCalls = ConcurrentCalls,", "ConcurrentCalls = ConcurrentCalls, MaxMessageBytes = int.MaxValue,"),
     ],
-    ids=["nes-http", "nes-public-door", "nes-sign-in-moved", "local-off-machine", "local-sign-in-http", "local-sign-in-off-machine",
-         "build-chooses", "http-anywhere", "loopback-widened", "no-wss", "uri-unchecked"],
+    ids=["folder", "route", "port", "product", "application", "second-app", "one-call", "default-calls", "any-size"],
 )
-def test_the_address_check_catches_a_service_reached_in_the_clear(old, new):
-    text = code(SETTINGS)
-    assert old in text
-    assert Link.addresses(text.replace(old, new)) != []
-
-
-@pytest.mark.parametrize(
-    "old, new",
-    [
-        ("ServiceAddress.NesServiceUrl, ServiceAddress.NesSignInUrl", "ServiceAddress.NesServiceUrl, ServiceAddress.ThisComputerSignInUrl"),
-        ("ServiceAddress.ThisComputerServiceUrl, ServiceAddress.ThisComputerSignInUrl", "ServiceAddress.ThisComputerServiceUrl, ServiceAddress.NesSignInUrl"),
-        ("new[] { Nes, ThisComputer }", "new[] { ThisComputer, Nes }"),
-        ("new[] { Nes, ThisComputer }", "new[] { Nes, ThisComputer, new ServiceChoice(\"typed\", \"Otro\", url, url) }"),
-        ("public static ServiceChoice Default => Nes;", "public static ServiceChoice Default => ThisComputer;"),
-        ("private ServiceChoice(", "public ServiceChoice("),
-        ("ServiceUrl = ServiceAddress.Require(serviceUrl);", "ServiceUrl = serviceUrl;"),
-    ],
-    ids=["nes-signs-in-locally", "local-signs-in-at-nes", "local-first", "typed-entry", "default-local", "open-constructor",
-         "service-unchecked"],
-)
-def test_the_choice_check_catches_a_list_that_is_not_the_fixed_pairs(old, new):
-    text = code(CHOICE)
+def test_the_values_check_catches_another_application_or_a_link_that_refuses_revits_queue(old, new):
+    text = code(LINK)
     assert old in text, old
-    assert Link.choices(text.replace(old, new)) != []
+    assert Link.values(text.replace(old, new)) != []
+
+
+@pytest.mark.parametrize(
+    "old, new",
+    [
+        ("private RevitServiceLink()", "public RevitServiceLink()"),
+        ("_instance ?? (_instance = new RevitServiceLink())", "new RevitServiceLink()"),
+        ("new CemServiceLink(App, new CemServiceSession(), Files,", "new CemServiceLink(App, Session(), Files,"),
+        ("Files = new CemServiceFiles(App);", 'Files = new CemServiceFiles(new CemServiceApp("X", "/x", 1, "X", "X"));'),
+        ('return "stopped";', 'return "closed";'),
+        ('case CemServiceLinkEnd.SessionExpired: return "the CEM session expired: press CEM_RevitMCP and sign in again";', ""),
+        ("EndedBecause => Words(_link.EndedBecause);", "EndedBecause => _link.EndedBecause?.ToString();"),
+    ],
+    ids=["public-constructor", "a-link-per-use", "session-per-start", "another-folder", "other-words", "an-end-without-words", "the-enums-name"],
+)
+def test_the_session_check_catches_a_second_session_or_other_words(old, new):
+    text = code(LINK)
+    assert old in text, old
+    assert Link.session(text.replace(old, new)) != []
+
+
+@pytest.mark.parametrize(
+    "old, new",
+    [
+        ("Task.FromResult(Dispatch(request));", "Task.FromResult(_commandExecutor.ExecuteCommand(null));"),
+        ("_commandExecutor = executor ?? throw new ArgumentNullException(nameof(executor));", "_commandExecutor = executor;"),
+        ("            HookShutdown(uiApp);\n", ""),
+        ("            HookLabel(uiApp);\n", ""),
+        ("_link.StartAsync(signIn)", "_link.StartAsync(Files.ReadSignIn())"),
+        ("public override void Stop() => _link.StopAsync().GetAwaiter().GetResult();", "public override void Stop() { }"),
+        ("class RevitServiceLink : JsonRpcEndpoint", "class RevitServiceLink"),
+        ("_ = _link.SetDocumentAsync(e.Document?.Title);", "_ = Task.CompletedTask;"),
+        ("public bool IsRunning => _link.IsRunning;", 'public bool IsRunning => _link.IsRunning;\n        public string Session => Files.ReadSignIn().Token;'),
+        ("Files = new CemServiceFiles(App);", 'Files = new CemServiceFiles(App);\n            _link.Ended += because => TaskDialog.Show("revitMCP", Words(because));'),
+    ],
+    ids=["own-dispatch", "no-executor", "closing-ignored", "documents-ignored", "another-sign-in", "stop-keeps-link",
+         "no-closing-hook", "label-not-sent", "reads-the-session", "interface-from-another-thread"],
+)
+def test_the_running_check_catches_a_link_that_does_not_end_or_runs_elsewhere(old, new):
+    text = code(LINK)
+    assert old in text, old
+    assert Link.running(text.replace(old, new)) != []
+
+
+@pytest.mark.parametrize(
+    "old, new",
+    [
+        ("            if (_labelSource != null) return;\n", ""),
+        ("            _labelSource = uiApp;\n", ""),
+        ("HookLabel(uiApp);\n            return outcome;", "HookLabel(uiApp);\n            uiApp.ViewActivated += OnViewActivated;\n            return outcome;"),
+        ("HookLabel(uiApp);\n            return outcome;", "_labelSource = null;\n            HookLabel(uiApp);\n            return outcome;"),
+        ("Files = new CemServiceFiles(App);", "Files = new CemServiceFiles(App);\n            _link.Ended += because => _labelSource = null;"),
+        ("Files = new CemServiceFiles(App);", "Files = new CemServiceFiles(App);\n            _link.Ended += because => UnhookShutdown();"),
+        ("public override void Stop() => _link", "public override void Stop() { _labelSource.ViewActivated -= OnViewActivated; } private void End() => _link"),
+    ],
+    ids=["added-each-time", "never-marked", "a-second-place", "forgotten-at-start", "forgotten-at-the-end",
+         "closing-removed-at-the-end", "removed-on-stop"],
+)
+def test_the_hooks_check_catches_a_handler_added_again_or_removed(old, new):
+    text = code(LINK)
+    assert old in text, old
+    assert Link.hooks(text.replace(old, new)) != []
 
 
 @pytest.mark.parametrize(
@@ -268,12 +419,19 @@ def test_the_choice_check_catches_a_list_that_is_not_the_fixed_pairs(old, new):
     [
         lambda p, s: (p.replace("</Project>", "<PropertyGroup><DefineConstants>$(DefineConstants);CEM_SERVICE_DEVELOPMENT</DefineConstants></PropertyGroup></Project>"), s),
         lambda p, s: (p.replace("</Project>", '<Import Project="..\\..\\..\\CEM_CSharpExtended\\build\\CemConnection.props"/></Project>'), s),
-        lambda p, s: (p, {**s, LOGIN: s[LOGIN] + "\nvar u = ConnectionSettings.Resolve(typeof(LoginWindow).Assembly, null);"}),
-        lambda p, s: (p, {**s, SETTINGS: s[SETTINGS] + "\n#if CEM_SERVICE_DEVELOPMENT\n#endif"}),
+        lambda p, s: (p, {**s, COMMAND: s[COMMAND] + "\nvar u = ConnectionSettings.Resolve(typeof(MCPServiceConnection).Assembly, null);"}),
+        lambda p, s: (p, {**s, LINK: s[LINK] + "\n#if CEM_SERVICE_DEVELOPMENT\n#endif"}),
+        lambda p, s: (p, {**s, LINK: s[LINK] + "\n#if DEBUG\n#endif"}),
+        lambda p, s: (p.replace("CEM_CSharpExtended.Connection.Service.csproj", "CEM_CSharpExtended.Connection.Other.csproj"), s),
+        lambda p, s: (p, {**s, "plugin/Core/ServiceLink.cs": "class ServiceLink {}"}),
+        lambda p, s: (p, {**s, "plugin/UI/LoginWindow.cs": "class LoginWindow {}"}),
+        lambda p, s: (p, {**s, "plugin/Core/Other.cs": "var socket = new ClientWebSocket();"}),
+        lambda p, s: (p, {**s, "plugin/UI/Other.cs": "var client = new CemApiClient(url);"}),
     ],
-    ids=["build-symbol", "stamp-imported", "stamp-read", "symbol-in-source"],
+    ids=["build-symbol", "stamp-imported", "stamp-read", "symbol-in-source", "debug-in-source", "library-not-referenced",
+         "own-link-back", "own-window-back", "own-websocket", "own-sign-in"],
 )
-def test_the_build_check_catches_a_build_that_chooses_an_address(change):
+def test_the_build_check_catches_a_build_that_chooses_an_address_or_a_second_link(change):
     project, sources = change(S.read(PROJECT), plugin())
     assert Link.build(project, sources) != []
 
@@ -281,22 +439,20 @@ def test_the_build_check_catches_a_build_that_chooses_an_address(change):
 @pytest.mark.parametrize(
     "change",
     [
-        lambda s: {**s, "plugin/Core/Application.cs": s["plugin/Core/Application.cs"] + "\nvoid X() { ServiceLink.Instance.Start(base.Application, local.Executor, u, t, out d); }"},
-        lambda s: {**s, "plugin/UI/Other.cs": "var a = LoginWindow.Ask(u, r, out t);"},
-        lambda s: {**s, "plugin/UI/Other.cs": "McpSessionToken.Save(t);"},
-        lambda s: {**s, COMMAND: s[COMMAND].replace("McpSessionToken.Save(token);", "McpSessionToken.Save(other);")},
-        lambda s: {**s, LOGIN: s[LOGIN].replace(".LoginAsync(email, _password.Password)", ".PostStringAsync(\"/auth/token\", body)")},
-        lambda s: {**s, LOGIN: s[LOGIN] + "\nvar h = new HttpClient();"},
-        lambda s: {**s, LOGIN: s[LOGIN].replace("new CemApiClient(service.SignInUrl)", "new CemApiClient(ServiceChoice.Nes.SignInUrl)")},
-        lambda s: {**s, LOGIN: s[LOGIN].replace("Chosen = service;", "Chosen = Selected;")},
-        lambda s: {**s, "plugin/UI/Other.cs": "ServiceChoiceFile.Save(ServiceChoice.ThisComputer);"},
-        lambda s: {**s, COMMAND: s[COMMAND].replace("ServiceChoiceFile.Save(chosen);\n", "")},
-        lambda s: {**s, COMMAND: s[COMMAND].replace("remembered = service = chosen;", "remembered = chosen;")},
-        lambda s: {**s, "plugin/UI/Other.cs": "McpSessionToken.Clear();"},
+        lambda s: {**s, "plugin/Core/Application.cs": s["plugin/Core/Application.cs"] + "\nvoid X() { RevitServiceLink.Instance.Start(base.Application, local.Executor, s); }"},
+        lambda s: {**s, "plugin/Core/Application.cs": s["plugin/Core/Application.cs"] + "\nvoid X() { var up = RevitServiceLink.Instance.IsRunning; }"},
+        lambda s: {**s, "plugin/UI/Other.cs": "var a = CemServiceLoginDialog.Ask(owner, app);"},
+        lambda s: {**s, "plugin/UI/Other.cs": "files.SaveSignIn(s);"},
+        lambda s: {**s, "plugin/UI/Other.cs": "var s = files.ReadSignIn();"},
+        lambda s: {**s, "plugin/UI/Other.cs": "files.Clear();"},
+        lambda s: {**s, "plugin/UI/Other.cs": "link.StartAsync(s);"},
+        lambda s: {**s, SOCKET: s[SOCKET].replace("RevitServiceLink.App.Folder", "RevitServiceLink.Instance.Files.Folder")},
+        lambda s: {**s, COMMAND: s[COMMAND].replace("signIn = login.SignIn;", "signIn = files.ReadSignIn();")},
+        lambda s: {**s, COMMAND: s[COMMAND].replace("files.SaveSignIn(signIn);", "files.SaveSignIn(other);")},
+        lambda s: {**s, COMMAND: s[COMMAND].replace("class MCPServiceConnection : AuthenticatedExternalCommand", "class MCPServiceConnection : ExternalCommand")},
     ],
-    ids=["start-at-start-up", "login-elsewhere", "save-elsewhere", "save-other-token", "login-not-cem-api", "own-http",
-         "sign-in-fixed", "chosen-reread", "choice-saved-elsewhere", "choice-not-saved", "choice-not-kept",
-         "session-cleared-elsewhere"],
+    ids=["start-at-start-up", "link-elsewhere", "login-elsewhere", "save-elsewhere", "read-elsewhere", "cleared-elsewhere",
+         "started-under-the-adapter", "socket-holds-the-link", "saved-session-reread", "save-other-sign-in", "no-licence"],
 )
 def test_the_starter_check_catches_a_link_off_the_gated_path(change):
     assert Link.starters(change(plugin())) != []
@@ -305,492 +461,59 @@ def test_the_starter_check_catches_a_link_off_the_gated_path(change):
 @pytest.mark.parametrize(
     "old, new",
     [
-        ("McpSessionToken.Delete(token);\n            _logger.Info", "_logger.Info"),
-        ("UnhookShutdown();\n            End(", "UnhookShutdown();\n            Noop("),
-        ("            HookShutdown(uiApp);\n", ""),
-        ('_logger.Info("Attached to the RevitMCP service at {0}", _uri);', '_logger.Info("Attached with {0}", _token);'),
-        ("public const int CloseSignIn = 4401;", "public const int CloseSignIn = 4000;"),
-        ("if (token != keep) McpSessionToken.Delete(token);", "McpSessionToken.Delete(token);"),
+        ("if (picked != TaskDialogResult.CommandLink1) return;", ""),
+        ("if (picked == TaskDialogResult.CommandLink2)", "if (picked != TaskDialogResult.CommandLink1)"),
+        ("if (startedHere) local.Stop();\n                        return;\n                    }\n                    if (login.Answer == CemServiceLoginAnswer.ReadOnly)",
+         "return;\n                    }\n                    if (login.Answer == CemServiceLoginAnswer.ReadOnly)"),
+        ('MainContent = link.EndedBecause ?? "",', 'MainContent = "",'),
     ],
-    ids=["file-kept", "stop-keeps-link", "closing-ignored", "token-logged", "close-code", "restart-deletes-new"],
+    ids=["dismissal-signs-in", "dismissal-closes", "cancel-goes-on", "no-reason"],
 )
-def test_the_session_check_catches_a_session_left_behind(old, new):
-    text = code(RELAY)
-    assert old in text, old
-    assert Link.session(text.replace(old, new)) != []
-
-
-# SEC-3 and QA-3 (fix batch 1): the session goes in the clear only to this user's own listener, and the sign-in service
-# being unavailable never costs the session.
-
-
-class Batch1:
-    @staticmethod
-    def owner_check(relay: str) -> list[str]:
-        wrong = []
-        opening = S.between(relay, "private async Task<Link> OpenAsync(", "private async Task RunAsync(")
-        check = re.search(r'if \(uri\.Scheme == "ws"\) LoopbackListenerOwner\.RequireCurrentUser\(uri\.Port\);', opening)
-        header = opening.find('SetRequestHeader("Authorization"')
-        if check is None:
-            wrong.append("a ws:// link sends the session without checking who listens")
-        elif header < 0 or check.start() > header:
-            wrong.append("the listener's owner is checked after the session is set")
-        return wrong
-
-    @staticmethod
-    def owner_rule(owner: str) -> list[str]:
-        wrong = []
-        check = S.between(owner, "public static void Check(", "public static ICollection<int> ListenerProcesses(")
-        for pattern, why in (
-            (r"if \(pids\.Count == 0\)\s*throw new InvalidOperationException", "no listener is not refused"),
-            (r"if \(owner == null\)\s*throw new InvalidOperationException", "an owner that cannot be read is not refused"),
-            (r"if \(!owner\.Equals\(me\)\)\s*throw new InvalidOperationException", "another user's listener is not refused"),
-        ):
-            if not re.search(pattern, check):
-                wrong.append(why)
-        if not re.search(r"RequireCurrentUser\(int port\) =>\s*Check\(port, ListenerProcesses\(port\), ProcessUser, WindowsIdentity\.GetCurrent\(\)\.User\);", owner):
-            wrong.append("the check is not made against the current Windows user")
-        return wrong
-
-    @staticmethod
-    def keeps_session(relay: str) -> list[str]:
-        wrong = []
-        if not re.search(r"if \(tried\.Refused && !EndsTheSession\(tried\.CloseCode\)\)\s*\{\s*_logger\.Warning\([^\n]*\);\s*continue;\s*\}\s*again = tried;", relay):
-            wrong.append("a reconnect refused for another reason than 4401/4409 ends the link")
-        if not re.search(r"private static bool EndsTheSession\(int\? closeCode\) => closeCode == CloseSignIn \|\| closeCode == CloseReplaced;", relay):
-            wrong.append("something other than 4401 and 4409 ends the session")
-        if not re.search(r"public const int CloseTryAgain = 4503;", relay):
-            wrong.append("the service's try-again close code is not 4503")
-        return wrong
-
-
-OWNER = "plugin/Security/LoopbackListenerOwner.cs"
-
-
-def test_a_plain_ws_link_sends_the_session_only_to_this_users_listener():
-    assert Batch1.owner_check(code(RELAY)) == []
-    assert Batch1.owner_rule(code(OWNER)) == []
-
-
-def test_the_sign_in_service_unavailable_keeps_the_session_and_retries():
-    assert Batch1.keeps_session(code(RELAY)) == []
-
-
-def test_the_add_ins_try_again_code_is_the_services():
-    from cem_revit_mcp.service import RevitMcpService
-
-    assert f"public const int CloseTryAgain = {RevitMcpService.CLOSE_UNAVAILABLE};" in code(RELAY)
-    assert f"public const int CloseSignIn = {RevitMcpService.CLOSE_SIGN_IN};" in code(RELAY)
-
-
-@pytest.mark.parametrize(
-    "old, new",
-    [
-        ('            if (uri.Scheme == "ws") LoopbackListenerOwner.RequireCurrentUser(uri.Port);\n', ""),
-        ('if (uri.Scheme == "ws") LoopbackListenerOwner', 'if (uri.Scheme == "wss") LoopbackListenerOwner'),
-    ],
-    ids=["no-check", "wrong-scheme"],
-)
-def test_the_owner_pin_catches_a_session_sent_unchecked(old, new):
-    text = code(RELAY)
-    assert old in text
-    assert Batch1.owner_check(text.replace(old, new)) != []
-
-
-def test_the_owner_pin_catches_the_check_after_the_header():
-    text = code(RELAY)
-    line = '            if (uri.Scheme == "ws") LoopbackListenerOwner.RequireCurrentUser(uri.Port);\n'
-    moved = text.replace(line, "").replace("socket.Options.KeepAliveInterval", line.strip() + "\n            socket.Options.KeepAliveInterval")
-    assert Batch1.owner_check(moved) != []
-
-
-@pytest.mark.parametrize(
-    "old, new",
-    [
-        ("if (!owner.Equals(me))", "if (owner == null && !owner.Equals(me))"),
-        ("if (pids.Count == 0)", "if (pids.Count < 0)"),
-        ("if (owner == null)\n", "if (false)\n"),
-        ("WindowsIdentity.GetCurrent().User", "new SecurityIdentifier(\"S-1-5-18\")"),
-    ],
-    ids=["any-owner", "no-listener-ok", "unreadable-ok", "not-current-user"],
-)
-def test_the_owner_rule_pin_catches_a_loosened_rule(old, new):
-    text = code(OWNER)
-    assert old in text, old
-    assert Batch1.owner_rule(text.replace(old, new)) != []
-
-
-@pytest.mark.parametrize(
-    "old, new",
-    [
-        ("continue;\n                        }\n                        again = tried;", "}\n                        again = tried;"),
-        ("closeCode == CloseSignIn || closeCode == CloseReplaced;", "closeCode != null;"),
-        ("public const int CloseTryAgain = 4503;", "public const int CloseTryAgain = 1011;"),
-    ],
-    ids=["refusal-ends", "any-close-ends", "code-changed"],
-)
-def test_the_keep_pin_catches_a_session_lost_to_an_outage(old, new):
-    text = code(RELAY)
-    assert old in text, old
-    assert Batch1.keeps_session(text.replace(old, new)) != []
-
-
-# The "connected" dialog names the account and its role (found live 2026-12-01: an admin read the old wording as
-# read-only). The role comes from CEM_API's /auth/me through CemApiClient, after the login, never from the add-in alone.
-# The login spells no CEM_API route: it calls CemApiClient.GetMeAsync (root 0023, CEMENGAL/CEM_Workspace#21).
-
-
-class Account:
-    @staticmethod
-    def login(login: str) -> list[str]:
-        wrong = []
-        if not re.search(r"Token = client\.AccessToken;\s*Account = await MeAsync\(client\);", login):
-            wrong.append("the login does not ask /auth/me for the account right after signing in")
-        if not re.search(r"ConnectedAccount\.FromMe\(await client\.GetMeAsync\(\)\)", login):
-            wrong.append("the account is not read from CEM_API's /auth/me through CemApiClient.GetMeAsync")
-        return wrong
-
-    @staticmethod
-    def dialog(command: str) -> list[str]:
-        wrong = []
-        if not re.search(r"LoginWindow\.Ask\([^;]*out account, out token\);", command):
-            wrong.append("the command does not keep the account the login returned")
-        # CEMENGAL/CEM_Workspace#59: the dialog also names this Revit, as the person's MCP client lists it.
-        if not re.search(r"outcome == ServiceLink\.Outcome\.Connected\s*\?\s*ConnectedAccount\.Message\(serviceUrl, account, link\.ThisRevit\)", command):
-            wrong.append("the connected dialog does not name the account and role")
-        if "read-only on this PC too" in command:
-            wrong.append("the ambiguous 'read-only on this PC too' wording is back")
-        return wrong
-
-
-def test_the_connected_dialog_names_the_account_and_role_from_auth_me():
-    assert Account.login(code(LOGIN)) == []
-    assert Account.dialog(code(COMMAND)) == []
-
-
-@pytest.mark.parametrize(
-    "old, new",
-    [
-        ("Account = await MeAsync(client);", ""),
-        ("client.GetMeAsync()", 'client.GetStringAsync("/auth/whoami")'),
-        ("client.GetMeAsync()", 'client.GetStringAsync("/auth/me")'),
-    ],
-    ids=["no-ask", "other-route", "route-spelled"],
-)
-def test_the_account_pin_catches_a_login_that_does_not_ask_auth_me(old, new):
-    text = code(LOGIN)
-    assert old in text
-    assert Account.login(text.replace(old, new)) != []
-
-
-@pytest.mark.parametrize(
-    "old, new",
-    [
-        ("out account, out token);", "out _, out token);"),
-        ("ConnectedAccount.Message(serviceUrl, account, link.ThisRevit)", '"Open Server: connected, read-only on this PC too."'),
-        ("ConnectedAccount.Message(serviceUrl, account, link.ThisRevit)", "ConnectedAccount.Message(serviceUrl, account)"),
-    ],
-)
-def test_the_account_pin_catches_a_dialog_without_the_account(old, new):
-    text = code(COMMAND)
-    assert old in text
-    assert Account.dialog(text.replace(old, new)) != []
-
-
-# CEMENGAL/CEM_Workspace#47: the sign-in window's «Servicio» choice, a fixed list never typed, held while the sign-in
-# runs; the command uses the remembered choice, and 'Sign in' always reaches the window, where the choice is.
-
-
-class Choice:
-    @staticmethod
-    def window(login: str) -> list[str]:
-        wrong = []
-        if not re.search(r"_service = new ComboBox \{ IsEditable = false, ItemsSource = ServiceChoice\.All,", login):
-            wrong.append("the «Servicio» list is not the fixed list, or it can be typed in")
-        if re.findall(r"new TextBox\b", login) != ["new TextBox"] or not re.search(r"_email = new TextBox\b", login):
-            wrong.append("the window has a text box other than the email (a typed address)")
-        if not re.search(r"_service\.SelectedItem = service \?\? ServiceChoice\.Default;", login):
-            wrong.append("the window does not open on the remembered choice, or NES")
-        sign_in = S.between(login, "private async void OnSignIn(")
-        if not re.search(r"ServiceChoice service = Selected;\s*_signIn\.IsEnabled = false;\s*_service\.IsEnabled = false;", sign_in):
-            wrong.append("the choice can change while the sign-in runs")
-        if not re.search(r"public static Answer Ask\(ServiceChoice service, string reason, out ServiceChoice chosen, out ConnectedAccount account, out string token\)", login):
-            wrong.append("the window does not return the choice it signed in for")
-        if not re.search(r"chosen = answer == Answer\.SignedIn \? window\.Chosen : null;", login):
-            wrong.append("a choice is returned without a sign-in")
-        return wrong
-
-    @staticmethod
-    def command(command: str) -> list[str]:
-        wrong = []
-        if not re.search(r"ServiceChoice remembered = ServiceChoiceFile\.Read\(\);\s*ServiceChoice service = remembered \?\? ServiceChoice\.Default;", command):
-            wrong.append("the command does not start from the remembered choice, or NES")
-        starts = re.findall(r"link\.Start\(base\.Application, local\.Executor, ([^,]+), token, out detail\)", command)
-        if not starts or any(s != "service.ServiceUrl" for s in starts):
-            wrong.append(f"the link does not go to the chosen service: {starts}")
-        if not re.search(r"LoginWindow\.Ask\(service, detail, out ServiceChoice chosen, out account, out token\);", command):
-            wrong.append("the window does not open on the remembered choice")
-        if not re.search(r"if \(token != null && startedHere\)\s*\{\s*StartLocal\(\);\s*outcome = link\.Start\(", command):
-            wrong.append("'Sign in' reconnects with the saved session instead of opening the window")
-        if re.search(r"ServiceAddress\.(Nes|ThisComputer)\w*Url|ServiceChoice\.(Nes|ThisComputer)\b", command):
-            wrong.append("the command names a service of its own instead of the person's choice")
-        return wrong
-
-
-def test_the_window_offers_the_fixed_list_never_a_typed_address_and_holds_the_choice_while_signing_in():
-    assert Choice.window(code(LOGIN)) == []
-
-
-def test_the_command_uses_the_remembered_choice_and_sign_in_always_reaches_the_window():
-    assert Choice.command(code(COMMAND)) == []
-
-
-@pytest.mark.parametrize(
-    "old, new",
-    [
-        ("new ComboBox { IsEditable = false,", "new ComboBox { IsEditable = true,"),
-        ("ItemsSource = ServiceChoice.All,", "ItemsSource = new[] { ServiceChoice.Nes },"),
-        ("private readonly TextBox _email", "private readonly TextBox _address = new TextBox();\n        private readonly TextBox _email"),
-        ("_service.SelectedItem = service ?? ServiceChoice.Default;", "_service.SelectedItem = ServiceChoice.ThisComputer;"),
-        ("_service.IsEnabled = false;\n", ""),
-        ("chosen = answer == Answer.SignedIn ? window.Chosen : null;", "chosen = window.Selected;"),
-    ],
-    ids=["typed", "other-list", "address-box", "not-remembered", "changes-mid-sign-in", "chosen-without-sign-in"],
-)
-def test_the_window_check_catches_a_choice_that_is_not_the_fixed_one(old, new):
-    text = code(LOGIN)
-    assert old in text, old
-    assert Choice.window(text.replace(old, new)) != []
-
-
-@pytest.mark.parametrize(
-    "old, new",
-    [
-        ("ServiceChoice service = remembered ?? ServiceChoice.Default;", "ServiceChoice service = ServiceChoice.Default;"),
-        ("local.Executor, service.ServiceUrl, token, out detail);\n                }\n                while",
-         "local.Executor, ServiceAddress.NesServiceUrl, token, out detail);\n                }\n                while"),
-        ("LoginWindow.Ask(service, detail,", "LoginWindow.Ask(ServiceChoice.Default, detail,"),
-        ("if (token != null && startedHere)", "if (token != null)"),
-    ],
-    ids=["choice-ignored", "service-fixed", "window-not-remembered", "sign-in-reconnects"],
-)
-def test_the_command_check_catches_a_service_that_is_not_the_persons_choice(old, new):
+def test_the_choice_check_catches_a_dismissal_that_acts(old, new):
     text = code(COMMAND)
     assert old in text, old
-    assert Choice.command(text.replace(old, new)) != []
-
-
-# CEMENGAL/CEM_Workspace#47 fix batch (QA-1, QA-4, SEC-1, I-2): a saved session only ever sits beside the entry it was
-# issued for. It is reused only when service.json names an entry; with none (a session saved before #47, or an unreadable
-# file) it is deleted, unsent. After a sign-in for another entry (or with none remembered), it goes first, and the
-# command stops with a message while it cannot; then the choice, then the new session. The bridge's reading of the
-# session file is unchanged. The primitives (McpSessionToken.Clear, ProtectedTokenFile.DeleteAny) run in
-# tests/plugin/test_service_choice.py.
-# Fix batch (QA-2, SEC-2): a protected file is read only through the path its writer accepts: ServiceChoiceFile reads
-# through ProtectedTokenFile.ReadAccepted, which refuses what Write refuses (a reparse point at Cemengal, RevitMCP or the
-# file, before and after the read; a folder of another owner) and bounds the size. Its junction cases run in
-# tests/plugin/test_service_choice.py; the owner check, which needs another account, is pinned here.
-# Last fix (QA-8, SEC-3): the delete too. The three-level rule is one private check, RefuseLinkedPath, which Write,
-# ReadAccepted and DeleteAny all call, before and after; no copy of it anywhere else in ProtectedTokenFile.
-
-MEMORY = "plugin/Security/ServiceChoiceFile.cs"
-TOKEN_BASE = "plugin/Security/ProtectedTokenFile.cs"
-ACCEPTED = ("protected static string ReadAccepted(", "protected static bool FixedTimeEquals(")
-DELETE = ("protected static bool DeleteAny(", "protected static string ReadAccepted(")
-LINKED = ("private static void RefuseLinkedPath(", "protected static bool DeleteAny(")
-
-
-class Session:
-    @staticmethod
-    def rule(command: str) -> list[str]:
-        wrong = []
-        if not re.search(
-            r"ServiceChoice remembered = ServiceChoiceFile\.Read\(\);\s*ServiceChoice service = remembered \?\? ServiceChoice\.Default;\s*"
-            r"if \(remembered == null\) McpSessionToken\.Clear\(\);\s*string token = remembered != null \? McpSessionToken\.Read\(\) : null;",
-            command,
-        ):
-            wrong.append("a saved session is reused, or kept, with no remembered entry beside it")
-        if len(re.findall(r"McpSessionToken\.Read\(", command)) != 1:
-            wrong.append("the command reads the saved session elsewhere")
-        if not re.search(
-            r"if \(login == LoginWindow\.Answer\.ReadOnly\) break;\s*"
-            r"if \(chosen != remembered && !McpSessionToken\.Clear\(\)\)\s*\{\s*TaskDialog\.Show\(\"revitMCP\",[^;]*\);\s*"
-            r"if \(startedHere\) local\.Stop\(\);\s*return;\s*\}\s*"
-            r"ServiceChoiceFile\.Save\(chosen\);\s*remembered = service = chosen;\s*McpSessionToken\.Save\(token\);",
-            command,
-        ):
-            wrong.append("a session of another entry is not gone, or the command goes on silently, before the new entry and its session are saved")
-        return wrong
-
-    @staticmethod
-    def reader(memory: str, base: str) -> list[str]:
-        wrong = []
-        if not re.search(r"internal static ServiceChoice Read\(string folder\) => Parse\(ReadAccepted\(folder, FileName, MaxBytes\)\);", memory):
-            wrong.append("the remembered file is not read through the path its writer accepts")
-        if re.search(r"\bFile\.|\bFileInfo\b|\bDirectory\.|McpLocalFiles\.", memory):
-            wrong.append("the remembered file is read by a path of its own")
-        accepted = S.between(base, *ACCEPTED)
-        if not re.search(
-            r"string file = Path\.Combine\(folder, name\);\s*RefuseLinkedPath\(file\);\s*"
-            r"if \(!File\.Exists\(file\) \|\| new FileInfo\(file\)\.Length > maxBytes\) return null;\s*"
-            r"RefuseForeignOwner\(folder\);\s*string text = File\.ReadAllText\(file\);\s*"
-            r"RefuseLinkedPath\(file\);\s*return text;",
-            accepted,
-        ):
-            wrong.append("the reader does not refuse what the writer refuses (a reparse point at each level, a foreign owner) or read a bounded file")
-        if len(re.findall(r"File\.ReadAllText\(", accepted)) != 1 or not re.search(r"catch\s*\{\s*return null;\s*\}", accepted):
-            wrong.append("the reader reads twice, or an error escapes it")
-        return wrong
-
-    @staticmethod
-    def linked(base: str) -> list[str]:
-        wrong = []
-        if not re.search(
-            r"private static void RefuseLinkedPath\(string file\)\s*\{\s*string folder = Path\.GetDirectoryName\(file\);\s*"
-            r"McpLocalFiles\.RefuseReparsePoint\(Path\.GetDirectoryName\(folder\), folder, file\);\s*\}",
-            base,
-        ):
-            wrong.append("the protected path's rule does not refuse a reparse point at Cemengal, RevitMCP and the file")
-        if len(re.findall(r"McpLocalFiles\.RefuseReparsePoint\(", base)) != 1:
-            wrong.append("the protected path's rule is copied instead of called")
-        delete = S.between(base, *DELETE)
-        if not re.search(
-            r"try\s*\{\s*RefuseLinkedPath\(file\);\s*if \(File\.Exists\(file\)\) File\.Delete\(file\);\s*"
-            r"RefuseLinkedPath\(file\);\s*return !File\.Exists\(file\);\s*\}\s*catch\s*\{\s*return false;\s*\}",
-            delete,
-        ):
-            wrong.append("the delete does not go only through the path the writer accepts, or answers true when refused")
-        write = S.between(base, "protected static void Write(", "private static ")
-        if not re.search(
-            r"RefuseLinkedPath\(file\);\s*Directory\.CreateDirectory\(folder\);\s*RefuseLinkedPath\(file\);[\s\S]*?ReplaceWithRetry[\s\S]*?RefuseLinkedPath\(file\);",
-            write,
-        ):
-            wrong.append("the writer does not apply the protected path's rule before and after")
-        return wrong
-
-
-def test_a_saved_session_only_ever_sits_beside_the_entry_it_was_issued_for():
-    assert Session.rule(code(COMMAND)) == []
-
-
-def test_the_remembered_choice_is_read_only_through_the_path_its_writer_accepts():
-    assert Session.reader(code(MEMORY), code(TOKEN_BASE)) == []
-
-
-def test_write_read_and_delete_share_one_rule_for_the_protected_path():
-    assert Session.linked(code(TOKEN_BASE)) == []
+    assert Link.choice(text.replace(old, new)) != []
 
 
 @pytest.mark.parametrize(
     "old, new",
     [
-        ("string token = remembered != null ? McpSessionToken.Read() : null;", "string token = McpSessionToken.Read();"),
-        ("if (remembered == null) McpSessionToken.Clear();\n", ""),
-        ("McpSessionToken.Save(token);\n                    StartLocal();", "McpSessionToken.Save(token);\n                    token = McpSessionToken.Read();\n                    StartLocal();"),
-        ("if (chosen != remembered && !McpSessionToken.Clear())", "McpSessionToken.Clear();\n                    if (false)"),
-        ("if (chosen != remembered && !McpSessionToken.Clear())", "if (chosen == null && !McpSessionToken.Clear())"),
-        ("if (login == LoginWindow.Answer.ReadOnly) break;", "if (login == LoginWindow.Answer.ReadOnly) break;\n                    ServiceChoiceFile.Save(chosen);"),
-        ("TaskDialog.Show(\"revitMCP\",\n                            $\"No se ha conectado", "_logger.Info(\n                            $\"No se ha conectado"),
-        ("if (startedHere) local.Stop();\n                        return;\n                    }\n                    ServiceChoiceFile", "if (startedHere) local.Stop();\n                    }\n                    ServiceChoiceFile"),
-        ("ServiceChoiceFile.Save(chosen);\n                    remembered = service = chosen;\n                    McpSessionToken.Save(token);",
-         "McpSessionToken.Save(token);\n                    ServiceChoiceFile.Save(chosen);\n                    remembered = service = chosen;"),
-        ("remembered = service = chosen;", "service = chosen;"),
+        ("CemServiceChoice service = files.ReadChoice() ?? CemServiceChoice.Default;", "CemServiceChoice service = CemServiceChoice.Default;"),
+        ("outcome = link.Start(base.Application, local.Executor, signIn);\n                    detail = link.Detail;\n                }\n                while",
+         "outcome = link.Start(base.Application, local.Executor, files.ReadSignIn());\n                    detail = link.Detail;\n                }\n                while"),
+        ("RevitServiceLink.App, service, detail);", "RevitServiceLink.App, CemServiceChoice.Default, detail);"),
+        ("RevitServiceLink.App, service, detail);", "RevitServiceLink.App, service, null);"),
+        ("if (signIn != null && startedHere)", "if (signIn != null)"),
+        ("catch (CemSavedSessionInUseException ex)", "catch (System.IO.FileNotFoundException ex)"),
+        ('TaskDialog.Show("revitMCP",\n                            $"No se ha conectado', '_logger.Info(\n                            $"No se ha conectado'),
+        ("if (startedHere) local.Stop();\n                        return;\n                    }\n                    service = signIn.Service;",
+         "if (startedHere) local.Stop();\n                    }\n                    service = signIn.Service;"),
+        ("service = signIn.Service;\n", ""),
+        ("service = signIn.Service;", "service = CemServiceChoice.ThisComputer;"),
     ],
-    ids=["reused-without-entry", "kept-without-entry", "read-elsewhere", "clear-not-checked", "same-entry-assumed",
-         "choice-before-clear", "goes-on-silently", "goes-on-after-message", "session-before-choice", "remembered-stale"],
+    ids=["choice-ignored", "another-sign-in", "window-not-remembered", "no-reason", "sign-in-reconnects", "another-failure",
+         "goes-on-silently", "goes-on-after-message", "service-stale", "service-fixed"],
 )
-def test_the_session_check_catches_a_session_beside_another_entry(old, new):
+def test_the_service_check_catches_a_service_that_is_not_the_persons_choice(old, new):
     text = code(COMMAND)
     assert old in text, old
-    assert Session.rule(text.replace(old, new)) != []
+    assert Link.service(text.replace(old, new)) != []
 
 
 @pytest.mark.parametrize(
-    "path, old, new",
+    "old, new",
     [
-        (MEMORY, "Parse(ReadAccepted(folder, FileName, MaxBytes))", "Parse(File.ReadAllText(Path.Combine(folder, FileName)))"),
-        (MEMORY, "private ServiceChoiceFile() { }", "private ServiceChoiceFile() { }\n        private static bool Linked(string f) => McpLocalFiles.IsReparsePoint(f);"),
-        (TOKEN_BASE, "RefuseLinkedPath(file);\n                if", "McpLocalFiles.RefuseReparsePoint(file);\n                if"),
-        (TOKEN_BASE, "RefuseLinkedPath(file);\n                return text;", "return text;"),
-        (TOKEN_BASE, "RefuseForeignOwner(folder);\n                string text", "string text"),
-        (TOKEN_BASE, " || new FileInfo(file).Length > maxBytes", ""),
-        (TOKEN_BASE, "string text = File.ReadAllText(file);", "string text = File.ReadAllText(file); text = File.ReadAllText(file);"),
-        (TOKEN_BASE, "catch\n            {\n                return null;", "catch (IOException)\n            {\n                return null;"),
+        ("CemConnectedAccount.Message(RevitServiceLink.App, serviceUrl, account, link.ThisRevit)", '"Open Server: connected, read-only on this PC too."'),
+        ("CemConnectedAccount.Message(RevitServiceLink.App, serviceUrl, account, link.ThisRevit)", "CemConnectedAccount.Message(RevitServiceLink.App, serviceUrl, account)"),
+        ("CemConnectedAccount.Message(RevitServiceLink.App, serviceUrl, account, link.ThisRevit)", "CemConnectedAccount.Message(RevitServiceLink.App, serviceUrl, null, link.ThisRevit)"),
+        ("service.ServiceUrl(RevitServiceLink.App);", 'service.Label;'),
+        ("Close Server", "Server closed"),
+        ("no responde ({detail})", "no responde"),
+        ("(default mode, not signed in)", "(default)"),
     ],
-    ids=["own-read", "own-check", "parent-not-checked", "not-checked-after", "owner-not-checked", "unbounded", "read-twice",
-         "error-escapes"],
+    ids=["old-wording", "this-revit-missing", "account-missing", "no-address", "close-text", "unreachable-text", "default-text"],
 )
-def test_the_reader_check_catches_a_read_the_writer_would_refuse(path, old, new):
-    texts = {MEMORY: code(MEMORY), TOKEN_BASE: code(TOKEN_BASE)}
-    span = S.between(texts[TOKEN_BASE], *ACCEPTED) if path == TOKEN_BASE else texts[MEMORY]
-    assert span.count(old) == 1, old
-    texts[path] = texts[path].replace(span, span.replace(old, new))
-    assert Session.reader(texts[MEMORY], texts[TOKEN_BASE]) != []
-
-
-@pytest.mark.parametrize(
-    "span, old, new",
-    [
-        (LINKED, "McpLocalFiles.RefuseReparsePoint(Path.GetDirectoryName(folder), folder, file);", "McpLocalFiles.RefuseReparsePoint(folder, file);"),
-        (LINKED, "McpLocalFiles.RefuseReparsePoint(Path.GetDirectoryName(folder), folder, file);", "McpLocalFiles.RefuseReparsePoint(file);"),
-        (DELETE, "RefuseLinkedPath(file);\n                if (File.Exists", "McpLocalFiles.RefuseReparsePoint(file);\n                if (File.Exists"),
-        (DELETE, "RefuseLinkedPath(file);\n                if (File.Exists",
-         "McpLocalFiles.RefuseReparsePoint(Path.GetDirectoryName(Path.GetDirectoryName(file)), Path.GetDirectoryName(file), file);\n                if (File.Exists"),
-        (DELETE, "RefuseLinkedPath(file);\n                if (File.Exists", "if (File.Exists"),
-        (DELETE, "RefuseLinkedPath(file);\n                return", "return"),
-        (DELETE, "catch\n            {\n                return false;", "catch\n            {\n                return true;"),
-        (("protected static void Write(", "private static "), "RefuseLinkedPath(file);\n            Directory.CreateDirectory", "Directory.CreateDirectory"),
-    ],
-    ids=["folder-and-file-only", "file-only", "delete-file-only", "delete-own-copy", "delete-unchecked", "delete-not-rechecked",
-         "delete-refusal-true", "write-unchecked-before"],
-)
-def test_the_shared_rule_check_catches_a_level_left_out_or_a_copy(span, old, new):
-    base = code(TOKEN_BASE)
-    part = S.between(base, *span)
-    assert part.count(old) == 1, old
-    assert Session.linked(base.replace(part, part.replace(old, new))) != []
-
-
-# CEMENGAL/CEM_Workspace#59: several Revits per person. The link names this Revit's session on connect, so a reconnect
-# replaces only its own; this Revit's own copy of the session is written only when its link attaches, from the gated
-# Start, and goes with the link.
-
-
-class Sessions:
-    @staticmethod
-    def check(relay: str, sources: dict[str, str]) -> list[str]:
-        wrong = []
-        start = S.between(relay, "public Outcome Start(", "public override void Stop()")
-        end = S.between(relay, "private void End(", "private async Task<Link> OpenAsync(")
-        if not re.search(r"_uri = ServiceAddress\.ConnectUri\(serviceUrl, ServiceSession\.Id\);", start):
-            wrong.append("the link does not name this Revit's session")
-        if not re.search(r"HookShutdown\(uiApp\);[\s\S]*McpSessionToken\.SaveOwn\(ServiceSession\.Id, token\);", start):
-            wrong.append("this Revit's own session copy is not written only once its link attached")
-        if not re.search(r"McpSessionToken\.DeleteOwn\(ServiceSession\.Id\);", end):
-            wrong.append("this Revit's own session copy outlives its link")
-        for path, text in sources.items():
-            if path != RELAY and re.search(r"McpSessionToken\.(SaveOwn|DeleteOwn)\(", text):
-                wrong.append(f"{path} writes or deletes a Revit's own session copy")
-        if "another Revit of the same user" in relay:
-            wrong.append("4409 is still worded as another Revit taking over")
-        return wrong
-
-
-def test_the_link_names_its_session_and_keeps_its_own_session_copy_only_while_attached():
-    assert Sessions.check(code(RELAY), plugin()) == []
-
-
-@pytest.mark.parametrize(
-    "change",
-    [
-        lambda r, s: (r.replace("ServiceAddress.ConnectUri(serviceUrl, ServiceSession.Id)", "ServiceAddress.ConnectUri(serviceUrl)"), s),
-        lambda r, s: (r.replace("                McpSessionToken.SaveOwn(ServiceSession.Id, token);\n", ""), s),
-        lambda r, s: (r.replace("McpSessionToken.DeleteOwn(ServiceSession.Id);", ""), s),
-        lambda r, s: (r, {**s, "plugin/UI/Other.cs": "McpSessionToken.SaveOwn(id, t);"}),
-        lambda r, s: (r + "\n// another Revit of the same user\n", s),
-    ],
-    ids=["no-session", "own-copy-never-written", "own-copy-kept", "own-copy-elsewhere", "4409-wording"],
-)
-def test_the_session_pin_catches_a_link_that_mixes_revits(change):
-    relay, sources = change(code(RELAY), plugin())
-    assert Sessions.check(relay, sources) != []
+def test_the_dialog_check_catches_a_dialog_without_the_account_or_another_text(old, new):
+    text = code(COMMAND)
+    assert old in text, old
+    assert Link.dialog(text.replace(old, new)) != []

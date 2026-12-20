@@ -1,8 +1,6 @@
 using Autodesk.Revit.Attributes;
 using Autodesk.Revit.UI;
-using CEM_RevitMCP.Configuration;
-using CEM_RevitMCP.Security;
-using CEM_RevitMCP.UI;
+using CEM_CSharpExtended.Connection.Service;
 using CEM_RevitAuth;
 using System;
 
@@ -29,13 +27,18 @@ namespace CEM_RevitMCP.Core
         // A saved session reconnects without asking, to the remembered service. Pressed again, the command closes both,
         // or offers to sign in when the service link is not on (the default mode, an expired session, or a service that
         // was not reachable): that sign-in opens the window, where the service can be changed.
+        //
+        // CEMENGAL/CEM_Workspace#68: the window, the files and the link are CEM_CSharpExtended's, shared with the other
+        // applications (CemServiceLoginDialog, CemServiceFiles, CemServiceLink through RevitServiceLink). The licence
+        // gate, the order of the steps and every text here are Revit's, unchanged.
         protected override void ExecuteAuthorized()
         {
             try
             {
                 // 获取socket服务 / Obtain socket service.
                 SocketService local = SocketService.Instance;
-                ServiceLink link = ServiceLink.Instance;
+                RevitServiceLink link = RevitServiceLink.Instance;
+                CemServiceFiles files = link.Files;
                 // The local socket, once: the default mode's way in, and the command dispatch the service link runs
                 // through. base.Application (the inherited UIApplication) — qualified to avoid the sibling
                 // CEM_RevitMCP.Core.Application IExternalApplication type.
@@ -76,54 +79,59 @@ namespace CEM_RevitMCP.Core
                 }
 
                 // A saved session is reused only beside the entry it was issued for (CEMENGAL/CEM_Workspace#47): with no
-                // remembered entry (a session saved before #47, or a service.json that cannot be read) it goes, unsent,
-                // and the window opens on NES.
-                ServiceChoice remembered = ServiceChoiceFile.Read();
-                ServiceChoice service = remembered ?? ServiceChoice.Default;
-                if (remembered == null) McpSessionToken.Clear();
-                string token = remembered != null ? McpSessionToken.Read() : null;
+                // remembered entry (a session saved before #47, or a service.json that cannot be read) it is neither used
+                // nor sent, and the window opens on NES. ReadSignIn deletes nothing (CEMENGAL/CEM_Workspace#68): that
+                // session stays in its file until the next sign-in, whose SaveSignIn deletes it before saving the new one.
+                CemServiceSignIn signIn = files.ReadSignIn();
+                CemServiceChoice service = files.ReadChoice() ?? CemServiceChoice.Default;
                 string detail = null;
-                ConnectedAccount account = null;
-                ServiceLink.Outcome outcome = ServiceLink.Outcome.SignInNeeded;
+                CemConnectedAccount account = null;
+                CemServiceLinkOutcome outcome = CemServiceLinkOutcome.SignInNeeded;
                 // Only the first press reconnects with the saved session. 'Sign in' opens the window: a saved session whose
                 // service is not reachable would otherwise hide the «Servicio» choice for good (CEMENGAL/CEM_Workspace#47).
-                if (token != null && startedHere)
+                if (signIn != null && startedHere)
                 {
                     StartLocal();
-                    outcome = link.Start(base.Application, local.Executor, service.ServiceUrl, token, out detail);
+                    outcome = link.Start(base.Application, local.Executor, signIn);
+                    detail = link.Detail;
                 }
-                while (outcome == ServiceLink.Outcome.SignInNeeded)
+                while (outcome == CemServiceLinkOutcome.SignInNeeded)
                 {
-                    LoginWindow.Answer login = LoginWindow.Ask(service, detail, out ServiceChoice chosen, out account, out token);
-                    if (login == LoginWindow.Answer.Cancel)
+                    CemServiceLoginResult login = CemServiceLoginDialog.Ask(base.Application.MainWindowHandle, RevitServiceLink.App, service, detail);
+                    if (login.Answer == CemServiceLoginAnswer.Cancel)
                     {
                         if (startedHere) local.Stop();
                         return;
                     }
-                    if (login == LoginWindow.Answer.ReadOnly) break;
+                    if (login.Answer == CemServiceLoginAnswer.ReadOnly) break;
+                    signIn = login.SignIn;
+                    account = login.Account;
                     // A session of another entry (or of none) goes first, and nothing is saved while it cannot; then the
                     // choice, then its session: a session only ever sits beside the entry it was issued for.
-                    if (chosen != remembered && !McpSessionToken.Clear())
+                    try
+                    {
+                        files.SaveSignIn(signIn);
+                    }
+                    catch (CemSavedSessionInUseException ex)
                     {
                         TaskDialog.Show("revitMCP",
-                            $"No se ha conectado: la sesión guardada de otro servicio no se ha podido borrar ({McpSessionToken.FilePath}). " +
+                            $"No se ha conectado: la sesión guardada de otro servicio no se ha podido borrar ({ex.Path}). " +
                             "Cierra el programa que la tenga abierta y vuelve a pulsar el botón.");
                         if (startedHere) local.Stop();
                         return;
                     }
-                    ServiceChoiceFile.Save(chosen);
-                    remembered = service = chosen;
-                    McpSessionToken.Save(token);
+                    service = signIn.Service;
                     StartLocal();
-                    outcome = link.Start(base.Application, local.Executor, service.ServiceUrl, token, out detail);
+                    outcome = link.Start(base.Application, local.Executor, signIn);
+                    detail = link.Detail;
                 }
                 StartLocal();
 
-                string serviceUrl = service.ServiceUrl;
+                string serviceUrl = service.ServiceUrl(RevitServiceLink.App);
 
-                TaskDialog.Show("revitMCP", outcome == ServiceLink.Outcome.Connected
-                    ? ConnectedAccount.Message(serviceUrl, account, link.ThisRevit)
-                    : outcome == ServiceLink.Outcome.Unreachable
+                TaskDialog.Show("revitMCP", outcome == CemServiceLinkOutcome.Connected
+                    ? CemConnectedAccount.Message(RevitServiceLink.App, serviceUrl, account, link.ThisRevit)
+                    : outcome == CemServiceLinkOutcome.Unreachable
                         ? $"Servidor abierto, solo lectura en este equipo: el servicio RevitMCP de {serviceUrl} no responde ({detail}). Vuelve a pulsar el botón para iniciar sesión o para elegir otro servicio."
                         : "Open Server, read-only on this PC (default mode, not signed in).");
             }

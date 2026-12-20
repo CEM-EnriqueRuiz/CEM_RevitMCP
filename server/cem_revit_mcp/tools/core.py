@@ -8,7 +8,7 @@ from typing import Any
 
 from mcp import types
 
-from ..js_json import JsJson
+from cem_mcp_service.js_json import JsJson
 from .base import Arg, ArgOr, ArgOrIfFalsy, Params, RevitTool, js_truthy
 
 

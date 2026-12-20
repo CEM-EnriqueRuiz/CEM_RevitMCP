@@ -4,13 +4,10 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using Autodesk.Revit.UI;
-using Autodesk.Revit.UI.Events;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
-using RevitMCPSDK.API.Models.JsonRPC;
 using RevitMCPSDK.API.Interfaces;
-using CEM_CSharpExtended;
+using CEM_CSharpExtended.Connection.Service;
 using CEM_RevitMCP.Configuration;
 using CEM_RevitMCP.Security;
 using CEM_RevitMCP.Utils;
@@ -25,7 +22,7 @@ namespace CEM_RevitMCP.Core
         /// the network. The Python server connects to 127.0.0.1 explicitly
         /// (server/cem_revit_mcp/connection.py) so it does not depend on how 'localhost' resolves.
         /// Other local accounts can still reach it; each request must carry the listener's token
-        /// (decision 0022, <see cref="McpAuthToken"/>).
+        /// (decision 0022, CEM_CSharpExtended's <see cref="CemLocalToken"/>).
         /// </summary>
         public static readonly IPAddress BindAddress = IPAddress.Loopback;
 
@@ -36,6 +33,13 @@ namespace CEM_RevitMCP.Core
         private int _port = 8080;
         private UIApplication _uiApp;
         private ICommandRegistry _commandRegistry;
+        // CEM (decision 0022): this listener's secret, %LOCALAPPDATA%\Cemengal\RevitMCP\token, where the Python client
+        // reads it (server/cem_revit_mcp/connection.py). The library writes it for this user and SYSTEM only.
+        private readonly CemLocalToken _token;
+        // CEM (decision 0022, SEC-5; CEMENGAL/CEM_Workspace#21): the way in. Only a request with this listener's token
+        // runs, and only a read-only command (the default mode); the token is removed before the dispatch, so no
+        // command, log or audit line ever holds it. A refusal is logged by its method only, escaped and short.
+        private readonly CemJsonRpcGate _gate;
 
         public static SocketService Instance
         {
@@ -57,11 +61,18 @@ namespace CEM_RevitMCP.Core
         {
             _commandRegistry = new RevitCommandRegistry();
             _logger = new Logger();
+            _token = new CemLocalToken(new CemProtectedFolder(RevitServiceLink.App.Folder));
+            _gate = new CemJsonRpcGate(
+                (request, stop) => Task.FromResult(Dispatch(request)),
+                _token,
+                ReadOnlyCommands.All,
+                ReadOnlyCommands.Refusal,
+                line => _logger.Warning("{0}", line));
         }
 
         public bool IsRunning => _isRunning;
 
-        /// <summary>The command dispatch Initialize built: the service link (<see cref="ServiceLink"/>) runs its requests through it too.</summary>
+        /// <summary>The command dispatch Initialize built: the service link (<see cref="RevitServiceLink"/>) runs its requests through it too.</summary>
         public CommandExecutor Executor => _commandExecutor;
 
         public int Port
@@ -140,7 +151,7 @@ namespace CEM_RevitMCP.Core
             // call, so the listener stops and says why.
             try
             {
-                McpAuthToken.Issue();
+                _token.Issue();
             }
             catch (Exception ex)
             {
@@ -149,7 +160,7 @@ namespace CEM_RevitMCP.Core
                 _listener = null;
                 _logger.Error("The MCP token file could not be written ({0}); the server is not started.", ex.Message);
                 throw new InvalidOperationException(
-                    $"The MCP server did not start: its token file {McpAuthToken.FilePath} could not be written ({ex.Message}).", ex);
+                    $"The MCP server did not start: its token file {_token.FilePath} could not be written ({ex.Message}).", ex);
             }
 
             _listenerThread = new Thread(ListenForClients)
@@ -172,7 +183,7 @@ namespace CEM_RevitMCP.Core
                 _listener = null;
 
                 // CEM (decision 0022): every request is refused from now on, and the file goes.
-                McpAuthToken.Revoke();
+                _token.Revoke();
 
                 if(_listenerThread!=null && _listenerThread.IsAlive)
                 {
@@ -247,7 +258,7 @@ namespace CEM_RevitMCP.Core
                     // CEM: the size only; the request carries the token (decision 0022).
                     System.Diagnostics.Trace.WriteLine($"收到消息 / Received message: {bytesRead} bytes");
 
-                    string response = ProcessJsonRPCRequest(message);
+                    string response = _gate.ProcessAsync(message).GetAwaiter().GetResult();
 
                     // 发送响应
                     // Send response.
@@ -263,37 +274,6 @@ namespace CEM_RevitMCP.Core
             {
                 tcpClient.Close();
             }
-        }
-
-        // CEM divergence (decision 0022, SEC-5): only a request with this listener's token runs. A missing or wrong one
-        // gets Unauthorized with no detail, and is logged by method only. The token is then removed, so no command, log
-        // or audit line ever holds it. The parent runs it before CommandExecutor.
-        protected override string Authorize(JsonRPCRequest request)
-        {
-            var parameters = request.Params as JObject;
-            var presented = parameters?[McpAuthToken.Param] as JValue;
-            if (!McpAuthToken.Matches(presented?.Value as string))
-            {
-                _logger.Warning("Unauthorized request refused (missing or wrong token): {0}", Shorten(request.Method));
-                return CreateErrorResponse(request.Id, JsonRPCErrorCodes.Unauthorized, "Unauthorized");
-            }
-            parameters.Remove(McpAuthToken.Param);
-            // The default mode (CEMENGAL/CEM_Workspace#21): this socket runs only the read-only commands.
-            if (!ReadOnlyCommands.Allows(request.Method))
-            {
-                _logger.Warning("A command that is not read-only refused on the local socket: {0}", Shorten(request.Method));
-                return CreateErrorResponse(request.Id, ReadOnlyCommands.ErrorCode, ReadOnlyCommands.Refusal);
-            }
-            return null;
-        }
-
-        // A refused caller's method name: escaped first (caller text, CWE-117; the Logger escapes it too), then kept
-        // short for the log.
-        private static string Shorten(string method)
-        {
-            if (method == null) return "(none)";
-            string escaped = method.EscapeForLog();
-            return escaped.Length <= 80 ? escaped : escaped.Substring(0, 80) + "…";
         }
     }
 }

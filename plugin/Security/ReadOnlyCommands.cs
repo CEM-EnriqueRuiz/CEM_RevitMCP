@@ -15,12 +15,16 @@ namespace CEM_RevitMCP.Security
     {
         /// <summary>
         /// The refusal's JSON-RPC code: its own, never Unauthorized (-33200), which the Python client reads as a token
-        /// mismatch and retries (found live).
+        /// mismatch and retries (found live). It is the code CEM_CSharpExtended's gate answers with
+        /// (<c>CemJsonRpcGate.NotAllowed</c>, CEMENGAL/CEM_Workspace#68), which the local socket refuses through.
         /// </summary>
         public const int ErrorCode = -33201;
 
         public const string Refusal =
             "Read-only on this PC: this command changes the model. In Revit, press CEM_RevitMCP (Cemengal tab) and sign in with your CEM account; your role's tools are then on the RevitMCP service.";
+
+        /// <summary>The list, for the local socket's gate (<see cref="Core.SocketService"/>), which compares exactly.</summary>
+        public static IEnumerable<string> All => Names;
 
         private static readonly HashSet<string> Names = new HashSet<string>(StringComparer.Ordinal)
         {

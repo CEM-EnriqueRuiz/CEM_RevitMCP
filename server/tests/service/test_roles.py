@@ -8,8 +8,10 @@ import ast
 
 import pytest
 
+from cem_mcp_service.roles import Role
+
 from cem_revit_mcp.tools import ALL_TOOLS
-from cem_revit_mcp.tools.base import Role, RevitTool
+from cem_revit_mcp.tools.base import RevitTool
 
 from ..paths import SERVER
 

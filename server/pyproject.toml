@@ -24,7 +24,10 @@ dev = ["pytest>=8"]
 [project.scripts]
 cem-revit-mcp = "cem_revit_mcp.cli:main"
 
-# Only the package ships; tests/ stays out of the wheel
+# Only the package ships; tests/ stays out of the wheel. The shared service core, cem_mcp_service, is its own
+# distribution (cem-mcp-service, CEM_PythonExtended/software_mcp, CEMENGAL/CEM_Workspace#68). It is not on PyPI and is
+# never named in `dependencies` above, or pip could fetch a stranger's package of that name: it is installed beside this
+# one (README.md), and cem_revit_mcp/__init__.py stops with one line when it is missing.
 [tool.hatch.build.targets.wheel]
 packages = ["cem_revit_mcp"]
 

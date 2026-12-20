@@ -1,9 +1,12 @@
-# Runtime checks of two plugin classes that never touch Revit (decision 0022), for tests/plugin/runtime.test.ts:
-# the Logger's escaping of caller text, and McpAuthToken's write while other handles keep reading the file. Loads the
-# built net48 DLL into Windows PowerShell and prints one JSON object. The tokens are random and never printed.
+# Runtime checks of plugin code that never touches Revit (decision 0022), for tests/plugin/test_runtime.py: the Logger's
+# escaping of caller text, and the write of the local socket's token while other handles keep reading the file. Since
+# CEMENGAL/CEM_Workspace#68 the token's file is written by CEM_CSharpExtended.Connection.Service.dll, which the add-in
+# ships beside its own DLL: it is loaded from there, as Revit loads it, and writes under a scratch folder
+# (<Root>\Cemengal\RevitMCP, the folder the add-in names). Loads the built net48 DLLs into Windows PowerShell and prints
+# one JSON object. The tokens are random and never printed.
 param(
   [Parameter(Mandatory = $true)][string]$Dll,
-  [Parameter(Mandatory = $true)][string]$Folder,
+  [Parameter(Mandatory = $true)][string]$Root,
   [Parameter(Mandatory = $true)][string]$StopFile,
   [int]$Issues = 200
 )
@@ -41,7 +44,7 @@ if ($escapeArgs) {
   $result.formatted = [string]::Format([Globalization.CultureInfo]::InvariantCulture, '{0}|{1:N1}|{2:yyyy-MM-dd}', $formatArgs)
 }
 
-# --- McpAuthToken.Write(folder, token) under two readers:
+# --- The token file's write (CemProtectedFolder.Write, what CemLocalToken.Issue calls) under two readers:
 # - the Python client's own read (token_reader.py, RevitTokenFile.read_text) in a tight loop, in its own process
 #   (it shares delete, as Node's readFileSync did): the POSIX rename's case;
 # - here, a scanner-like .NET reader that does NOT share delete (FileShare.Read), holding each open for about 2 ms
@@ -77,9 +80,19 @@ public static class TokenReader
     }
 }
 "@
-$tokenType = $asm.GetType('CEM_RevitMCP.Security.McpAuthToken')
-$write = $tokenType.GetMethod('Write', $static, $null, [type[]]@([string], [string]), $null)
+# The add-in's own values: the folder name comes from its RevitServiceLink.App, never spelt here.
+$library = [Reflection.Assembly]::LoadFrom((Join-Path (Split-Path $Dll) 'CEM_CSharpExtended.Connection.Service.dll'))
+$app = $asm.GetType('CEM_RevitMCP.Core.RevitServiceLink').GetField('App', $static).GetValue($null)
+$result.app = [ordered]@{ folder = $app.Folder; route = $app.RoutePrefix; port = $app.LocalPort; product = $app.Product; application = $app.Application }
+$result.calls = $asm.GetType('CEM_RevitMCP.Core.RevitServiceLink').GetField('ConcurrentCalls', $static).GetValue($null)
+$folderType = $library.GetType('CEM_CSharpExtended.Connection.Service.CemProtectedFolder')
+$instance = [Reflection.BindingFlags]'NonPublic, Public, Instance'
+$scratch = $folderType.GetConstructor($instance, $null, [type[]]@([string], [string]), $null)
+$protected = if ($scratch) { $scratch.Invoke(@($Root, $app.Folder)) }
+$write = if ($protected) { $folderType.GetMethod('Write', $instance, $null, [type[]]@([string], [string]), $null) }
 $result.writeSeam = [bool]$write
+$Folder = if ($protected) { $protected.FullPath } else { Join-Path $Root 'none' }
+$result.folder = $Folder
 $file = Join-Path $Folder 'token'
 $failures = 0
 $firstError = $null
@@ -92,7 +105,7 @@ if ($write) {
   for ($i = 0; $i -lt $Issues; $i++) {
     $rng.GetBytes($bytes)
     $hex = -join ($bytes | ForEach-Object { $_.ToString('x2') })
-    try { $write.Invoke($null, @($Folder, $hex)) | Out-Null; $last = $hex }
+    try { $write.Invoke($protected, @('token', $hex)) | Out-Null; $last = $hex }
     catch { $failures++; if (-not $firstError) { $firstError = $_.Exception.InnerException.Message } }
   }
   [TokenReader]::Stop = $true

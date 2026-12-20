@@ -4,13 +4,14 @@ Without a CEM sign-in, this PC's Revit is reached only through the add-in's loca
 licence. The socket itself is read-only, whatever the Python side does, since any process of this Windows user that
 reads its token could call it:
 1. `ReadOnlyCommands` names exactly the lector tools (tools/*.py, role='lector'): a command is a tool's name (0001);
-2. `SocketService.Authorize` refuses every other command, after the token check and before the command runs, with
-   the list's own code (-33201), never Unauthorized (-33200), which the client reads as a token mismatch and retries
-   (found live);
-3. the login window offers that default mode beside the CEM sign-in;
-4. the service and its sign-in come from the window's fixed list alone (CEMENGAL/CEM_Workspace#47, which ended «the
-   build's alone»): no variable overrides either, nor the remembered choice's file, which names an entry, never an
-   address.
+2. the local socket refuses every other command, after the token check and before the command runs, with the list's
+   own code (-33201), never Unauthorized (-33200), which the client reads as a token mismatch and retries (found
+   live). Since CEMENGAL/CEM_Workspace#68 the check is CEM_CSharpExtended's CemJsonRpcGate, tested there by running it
+   (`TheLocalListenerRefusesACommandThatIsNotListedWithItsOwnCode`); here, that the socket gives the gate this list
+   and this refusal, and that the gate is the socket's only way in (test_socket_auth_pins.py);
+3. the service and its sign-in come from the library's fixed list alone (CEMENGAL/CEM_Workspace#47; the list and the
+   window that offers the default mode beside the CEM sign-in are CEM_CSharpExtended's since #68, tested there): no
+   file of the add-in holds an address, reads a variable for one, or builds an entry of its own.
 Each check is a function over text; the tests at the end prove each one catches a violation on a synthetic snippet.
 """
 
@@ -24,10 +25,7 @@ from .source import RepoSource as S
 
 COMMANDS = "plugin/Security/ReadOnlyCommands.cs"
 SOCKET = "plugin/Core/SocketService.cs"
-LOGIN = "plugin/UI/LoginWindow.cs"
-SETTINGS = "plugin/Configuration/ServiceAddress.cs"
-CHOICE = "plugin/Configuration/ServiceChoice.cs"
-MEMORY = "plugin/Security/ServiceChoiceFile.cs"
+COMMAND = "plugin/Core/MCPServiceConnection.cs"
 LECTOR = sorted(tool.name for tool in ALL_TOOLS if tool.role == "lector")
 
 
@@ -55,39 +53,39 @@ class ReadOnly:
         return wrong
 
     @staticmethod
-    def socket(text: str) -> list[str]:
-        authorize = S.between(text, "protected override string Authorize(", "private static string Shorten(")
+    def socket(text: str, commands: str) -> list[str]:
         wrong = []
-        token = authorize.find("McpAuthToken.Matches(")
-        allows = authorize.find("if (!ReadOnlyCommands.Allows(request.Method))")
-        passes = authorize.rfind("return null;")
-        if allows < 0:
-            wrong.append("the local socket runs any command")
-        elif not token < allows < passes:
-            wrong.append("the read-only check is not between the token check and the pass")
-        elif not re.search(r"if \(!ReadOnlyCommands\.Allows\(request\.Method\)\)\s*\{\s*(?:_logger\.\w+\([^;]*\);\s*)?return CreateErrorResponse\(request\.Id, ReadOnlyCommands\.ErrorCode, ReadOnlyCommands\.Refusal\);", authorize):
-            wrong.append("a command that is not read-only is not refused with the read-only code")
+        if not re.search(r"new CemJsonRpcGate\([^;]*?,\s*_token,\s*ReadOnlyCommands\.All,\s*ReadOnlyCommands\.Refusal,", text):
+            wrong.append("the local socket's gate does not take the read-only list and its refusal")
+        if not re.search(r"public static IEnumerable<string> All => Names;", commands):
+            wrong.append("the list the gate takes is not the read-only list")
         return wrong
 
     @staticmethod
-    def login(text: str) -> list[str]:
+    def address(plugin: dict[str, str]) -> list[str]:
+        """plugin: file name -> C# code of the add-in. The service and its sign-in are the library's list alone."""
         wrong = []
-        if not re.search(r"public enum Answer \{ Cancel, ReadOnly, SignedIn \}", text):
-            wrong.append("the login window does not answer cancel, read-only or signed in")
-        if not re.search(r"_readOnly\.Click \+= \(sender, e\) => \{ _answer = Answer\.ReadOnly; DialogResult = true; \};", text):
-            wrong.append("the default (read-only) choice is missing")
+        for name, text in sorted(plugin.items()):
+            if re.search(r"GetEnvironmentVariable|CEM_API_URL|CEM_REVITMCP", text):
+                wrong.append(f"{name} reads a variable")
+            if re.search(r"\b(?:https?|wss?)://", text):
+                wrong.append(f"{name} holds an address")
+            if re.search(r"new CemServiceChoice\(|new CemServiceSignIn\(|CemServiceChoice\.FromKey\(", text):
+                wrong.append(f"{name} builds a service entry or a sign-in of its own")
+        command = plugin.get(COMMAND, "")
+        if not re.search(r"CemServiceChoice service = files\.ReadChoice\(\) \?\? CemServiceChoice\.Default;", command):
+            wrong.append("the window does not open on the remembered entry, or NES")
+        if re.findall(r"\bservice = (?!files\.ReadChoice)[^;]*;", command) != ["service = signIn.Service;"]:
+            wrong.append("the service is not the one the person signed in for")
+        if not re.search(r"CemServiceLoginDialog\.Ask\(base\.Application\.MainWindowHandle, RevitServiceLink\.App, service, detail\);", command):
+            wrong.append("the sign-in is not the library's window")
+        if not re.search(r"if \(login\.Answer == CemServiceLoginAnswer\.ReadOnly\) break;", command):
+            wrong.append("the default (read-only) answer does not leave the add-in unsigned")
         return wrong
 
-    @staticmethod
-    def address(settings: str, choice: str, memory: str) -> list[str]:
-        wrong = []
-        if any(re.search(r"GetEnvironmentVariable|EnvironmentVariable|CEM_API_URL", t) for t in (settings, choice, memory)):
-            wrong.append("a variable overrides the service or its sign-in")
-        if not re.search(r"\? ServiceChoice\.FromKey\(\(string\)key\.Value\)\s*: null;", memory):
-            wrong.append("the remembered file does not name an entry of the fixed list")
-        if re.search(r"new ServiceChoice\(|https?://", memory):
-            wrong.append("the remembered file can hold an address")
-        return wrong
+
+def plugin_code() -> dict[str, str]:
+    return {S.rel(f): S.code(f.read_text(encoding="utf-8-sig")) for f in S.csharp("plugin")}
 
 
 def test_the_read_only_commands_are_exactly_the_lector_tools():
@@ -95,16 +93,12 @@ def test_the_read_only_commands_are_exactly_the_lector_tools():
     assert ReadOnly.list_matches(code(COMMANDS)) == []
 
 
-def test_the_local_socket_refuses_any_command_that_is_not_read_only():
-    assert ReadOnly.socket(code(SOCKET)) == []
+def test_the_local_socket_gives_its_gate_the_read_only_list_and_its_refusal():
+    assert ReadOnly.socket(code(SOCKET), code(COMMANDS)) == []
 
 
-def test_the_login_window_offers_the_default_read_only_mode():
-    assert ReadOnly.login(code(LOGIN)) == []
-
-
-def test_the_service_and_its_sign_in_come_from_the_fixed_list_alone():
-    assert ReadOnly.address(code(SETTINGS), code(CHOICE), code(MEMORY)) == []
+def test_the_service_and_its_sign_in_come_from_the_librarys_fixed_list_alone():
+    assert ReadOnly.address(plugin_code()) == []
 
 
 # Each check catches a violation (synthetic snippets; no repo file is changed)
@@ -128,51 +122,36 @@ def test_the_list_check_catches_a_wrong_list(old, new):
 
 
 @pytest.mark.parametrize(
-    "old, new",
+    "path, old, new",
     [
-        ("if (!ReadOnlyCommands.Allows(request.Method))", "if (false)"),
-        ("return CreateErrorResponse(request.Id, ReadOnlyCommands.ErrorCode, ReadOnlyCommands.Refusal);", "_logger.Info(\"x\");"),
-        ("ReadOnlyCommands.ErrorCode, ReadOnlyCommands.Refusal", "JsonRPCErrorCodes.Unauthorized, ReadOnlyCommands.Refusal"),
+        (SOCKET, "ReadOnlyCommands.All,", "new[] { \"send_code_to_revit\" },"),
+        (SOCKET, "ReadOnlyCommands.Refusal,", "\"no\","),
+        (COMMANDS, "All => Names;", "All => Everything;"),
     ],
-    ids=["no-check", "logged-not-refused", "unauthorized-code"],
+    ids=["another-list", "another-refusal", "not-the-list"],
 )
-def test_the_socket_check_catches_a_socket_that_runs_anything(old, new):
-    text = code(SOCKET)
-    assert old in text, old
-    assert ReadOnly.socket(text.replace(old, new)) != []
-
-
-def test_the_socket_check_catches_the_read_only_check_before_the_token():
-    text = code(SOCKET)
-    moved = text.replace("protected override string Authorize(JsonRPCRequest request)\n        {",
-                         "protected override string Authorize(JsonRPCRequest request)\n        {\n            if (!ReadOnlyCommands.Allows(request.Method)) { }", 1)
-    assert moved != text
-    assert ReadOnly.socket(moved) != []
-
-
-@pytest.mark.parametrize(
-    "old, new",
-    [("_answer = Answer.ReadOnly; DialogResult = true;", "_answer = Answer.Cancel; DialogResult = false;")],
-    ids=["no-default"],
-)
-def test_the_login_check_catches_a_window_without_the_default(old, new):
-    text = code(LOGIN)
-    assert old in text, old
-    assert ReadOnly.login(text.replace(old, new)) != []
+def test_the_socket_check_catches_a_gate_with_another_list(path, old, new):
+    texts = {SOCKET: code(SOCKET), COMMANDS: code(COMMANDS)}
+    assert old in texts[path], old
+    texts[path] = texts[path].replace(old, new)
+    assert ReadOnly.socket(texts[SOCKET], texts[COMMANDS]) != []
 
 
 @pytest.mark.parametrize(
     "path, old, new",
     [
-        (SETTINGS, 'NesSignInUrl = "https://cemengal.app";', 'NesSignInUrl = Environment.GetEnvironmentVariable("CEM_API_URL") ?? "https://cemengal.app";'),
-        (CHOICE, "SignInUrl = signInUrl;", 'SignInUrl = Environment.GetEnvironmentVariable("X") ?? signInUrl;'),
-        (MEMORY, "? ServiceChoice.FromKey((string)key.Value)", "? ServiceChoice.FromUrl((string)key.Value)"),
-        (MEMORY, "private const string ServiceKey", 'private const string Fallback = "https://example.com";\n        private const string ServiceKey'),
+        (SOCKET, "_isRunning = true;", '_isRunning = true; var u = Environment.GetEnvironmentVariable("CEM_API_URL");'),
+        (COMMANDS, "public const int ErrorCode", 'private const string Fallback = "https://example.com";\n        public const int ErrorCode'),
+        (COMMAND, "service = signIn.Service;", "service = CemServiceChoice.FromKey(\"local\");"),
+        (COMMAND, "service = signIn.Service;", "service = signIn.Service; service = CemServiceChoice.Default;"),
+        (COMMAND, "files.ReadChoice() ?? CemServiceChoice.Default;", "CemServiceChoice.All[1];"),
+        (COMMAND, "if (login.Answer == CemServiceLoginAnswer.ReadOnly) break;", ""),
+        (COMMAND, "CemServiceLoginDialog.Ask(base.Application.MainWindowHandle, RevitServiceLink.App, service, detail);", "OwnWindow.Ask(service);"),
     ],
-    ids=["sign-in-variable", "choice-variable", "file-not-a-key", "file-holds-address"],
+    ids=["variable", "address", "own-entry", "another-service", "not-remembered", "no-default", "own-window"],
 )
 def test_the_address_check_catches_an_address_from_outside_the_list(path, old, new):
-    texts = {p: code(p) for p in (SETTINGS, CHOICE, MEMORY)}
-    assert old in texts[path], old
-    texts[path] = texts[path].replace(old, new)
-    assert ReadOnly.address(texts[SETTINGS], texts[CHOICE], texts[MEMORY]) != []
+    plugin = plugin_code()
+    assert old in plugin[path], old
+    plugin[path] = plugin[path].replace(old, new)
+    assert ReadOnly.address(plugin) != []

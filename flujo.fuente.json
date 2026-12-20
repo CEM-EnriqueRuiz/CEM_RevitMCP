@@ -96,7 +96,7 @@
           "titulo": "¿Hay una sesión guardada?",
           "que_es": "La sesión de tu último inicio, junto al servicio para el que se emitió.",
           "decide": [
-            {"actor": "complemento", "texto": "Solo en la primera pulsación, y solo si recuerda el servicio para el que se guardó; una sesión sin servicio recordado se borra sin enviarla."}
+            {"actor": "complemento", "texto": "Solo en la primera pulsación, y solo si recuerda el servicio para el que se guardó; una sesión sin servicio recordado ni se usa ni se envía, y la borra el siguiente inicio de sesión."}
           ],
           "opciones": [
             {"respuesta": "sí", "sigue": "conectar-servicio"},

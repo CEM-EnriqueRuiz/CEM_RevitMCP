@@ -16,6 +16,8 @@ from .source import RepoSource as S
 
 CSHARP = S.csharp("plugin", "commandset")
 PROJECTS = S.files("plugin", (".csproj", ".props", ".targets")) + S.files("commandset", (".csproj", ".props", ".targets"))
+# The Python server's own package. The shared service core is installed beside it (CEMENGAL/CEM_Workspace#68) and held to
+# the same rule in its own repo (CEM_PythonExtended/software_mcp/tests/guards/test_core_writes_nothing.py).
 PYTHON = S.files("server/cem_revit_mcp", (".py",))
 
 # A file write: create, append, copy, move, replace or delete a file or folder, a Revit save, or pointing Revit at a
@@ -37,14 +39,12 @@ WRITERS = {
     "commandset/Services/Views/ExportViewImageEventHandler.cs": "export_view_image's PNG, images kind (Revit's export renamed to the new artefact name)",
 }
 
-# The one C# writer outside CemTempFolder: the secrets' parent class. The socket's token (decision 0022) and the service
-# session (McpSessionToken, CEMENGAL/CEM_Workspace#21) are secrets, not temporary artefacts. They go to
-# %LOCALAPPDATA%\Cemengal\RevitMCP, local and per user like %TEMP%, but never pruned while Revit runs, and ACL'd to the
-# user and SYSTEM (pinned in test_socket_auth_pins.py). The remembered «Servicio» (ServiceChoiceFile,
-# CEMENGAL/CEM_Workspace#47) is written by the same class, so it adds no writer.
-SECRET_WRITERS = {
-    "plugin/Security/ProtectedTokenFile.cs": "the token, session-token and service.json files in %LOCALAPPDATA%\\Cemengal\\RevitMCP (0022, #21, #47)",
-}
+# The secrets are not temporary artefacts: the socket's token (decision 0022), the service session
+# (CEMENGAL/CEM_Workspace#21) and the remembered «Servicio» (#47) go to %LOCALAPPDATA%\Cemengal\RevitMCP, local and per
+# user like %TEMP%, but never pruned while Revit runs, and ACL'd to the user and SYSTEM. Since CEMENGAL/CEM_Workspace#68
+# no file of the add-in writes them: CEM_CSharpExtended's CemProtectedFolder does, under the folder the add-in names
+# (SECRET_FOLDER, below), and is tested there. So the add-in itself has no writer left outside CemTempFolder.
+SECRET_FOLDER = "plugin/Core/RevitServiceLink.cs"
 
 # A file write in Python: open for writing, pathlib's writers, os/shutil/tempfile file operations, a log file handler.
 PYTHON_WRITE_API = re.compile(
@@ -125,16 +125,24 @@ def test_the_command_set_settings_page_is_read_only():
 
 def test_only_the_inventoried_files_write_and_each_takes_its_path_from_cem_temp_folder():
     writers = sorted(S.rel(f) for f in CSHARP if WRITE_API.search(csharp_code(f)))
-    assert writers == sorted([*WRITERS, *SECRET_WRITERS])
+    assert writers == sorted(WRITERS)
     for path in WRITERS:
         assert re.search(r"CemTempFolder\.(NewArtifactFile|ArtifactFolder)\(\s*McpLocalFiles\.App,", S.code(S.read(path))), path
 
 
-def test_the_token_writer_writes_only_under_localappdata_cemengal_revitmcp():
-    for path in SECRET_WRITERS:
-        text = S.code(S.read(path))
-        assert re.search(r"Environment\.SpecialFolder\.LocalApplicationData\s*\),\s*\"Cemengal\",\s*McpLocalFiles\.App\s*\)", text), path
-        assert not re.search(r"CemTempFolder|GetTempPath|ACCDocs", text), path
+def test_the_secrets_folder_is_the_librarys_under_localappdata_cemengal_revitmcp():
+    # The folder's name is the add-in's one constant, the same as its %TEMP% folder's; the root (%LOCALAPPDATA%\Cemengal)
+    # is the library's, read in the sibling repo.
+    assert re.search(r"App = new CemServiceApp\(McpLocalFiles\.App,", S.code(S.read(SECRET_FOLDER)))
+    users = sorted(S.rel(f) for f in CSHARP if re.search(r"new CemProtectedFolder\(|new CemServiceFiles\(", csharp_code(f)))
+    assert users == ["plugin/Core/RevitServiceLink.cs", "plugin/Core/SocketService.cs"]
+    for path in users:
+        assert re.findall(r"new (?:CemProtectedFolder|CemServiceFiles)\(([^()]*)\)", S.code(S.read(path))) in (["App"], ["RevitServiceLink.App.Folder"]), path
+    library = REPO.parent.parent / "CEM_CSharpExtended" / "CEM_CSharpExtended.Connection.Service" / "CemProtectedFolder.cs"
+    folder = S.code(library.read_text(encoding="utf-8-sig"))
+    assert re.search(r"this\(Environment\.GetFolderPath\(Environment\.SpecialFolder\.LocalApplicationData\), app\)", folder)
+    assert re.search(r'RootFolderName = "Cemengal";', folder)
+    assert not re.search(r"CemTempFolder|GetTempPath|ACCDocs", folder)
 
 
 def test_both_projects_name_the_same_app_folder_revitmcp():

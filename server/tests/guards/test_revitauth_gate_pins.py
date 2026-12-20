@@ -19,6 +19,17 @@ project needs a live, licensed Revit, so these pins read the source:
    a header only Cloudflare adds (any cf-*, cdn-loop) with 403 revitmcp_vpn_only before anything else, the Origin and
    the token checks included. Those names are 3's one exception, in ServiceGuard's CLOUDFLARE tuple only: they refuse,
    and never say who anyone is.
+CEMENGAL/CEM_Workspace#68: the service, its guard, the identity, the relay and the bridge are the shared core's
+(cem-mcp-service, CEM_PythonExtended/software_mcp), installed beside this package, and Revit's package uses them with its
+profile (cem_revit_mcp/profile.py). What 3, 4 and 5 hold of the core's own code is pinned there, with its violations
+(software_mcp/tests/guards/test_core_pins.py: CEM_API and every connection in one place each, the caller's own
+application only, loopback only, the Cloudflare refusal, the bridge's owner check). Here stay the C# pins (1, 2), 3
+over Revit's own package (connection.py on 127.0.0.1, the one address in profile.py, no client and no CEM_API name of
+its own), 4's role default, 5's code in Revit's profile, and
+6. Revit's own service, bridge, relay and identity modules only bind the core to that profile: they define no route,
+   guard, request or listener of their own.
+In the C# the token and the check of each request are CEM_CSharpExtended's since #68 (CemLocalToken, CemJsonRpcGate):
+2 holds where the add-in issues it.
 Each check is a function over text; the tests at the end prove each one catches a violation on a synthetic snippet.
 """
 
@@ -34,7 +45,7 @@ from .source import RepoSource as S
 COMMAND = "plugin/Core/MCPServiceConnection.cs"
 SOCKET = "plugin/Core/SocketService.cs"
 APPLICATION = "plugin/Core/Application.cs"
-TOKEN = "plugin/Security/McpAuthToken.cs"
+LINK = "plugin/Core/RevitServiceLink.cs"
 REVITAPI = REPO.parents[1] / "CEM_RevitAPI"
 BASE = REVITAPI / "CEM_RevitAuth" / "AuthenticatedExternalCommand.cs"
 PACKAGE = REPO / "server" / "cem_revit_mcp"
@@ -45,6 +56,8 @@ BASE_PY = "tools/base.py"
 HTTP = "http_transport.py"
 BRIDGE = "hub_bridge.py"
 BRIDGE_URL = "https://vpn.cemengal.app/revit/mcp"
+PROFILE = "profile.py"  # Revit's profile: where the bridge's one address is spelt since #68
+RELAY = "relay_connection.py"
 
 
 class Gate:
@@ -95,30 +108,35 @@ class Gate:
     def issue_sites(sources: dict[str, str]) -> list[str]:
         """sources: path -> C# text of plugin/ and commandset/. The token is issued once, in Start, after the bind."""
         wrong = []
-        sites = [(p, m.start()) for p, t in sources.items() for m in re.finditer(r"\bMcpAuthToken\s*\.\s*Issue\s*\(", S.code(t))]
+        made = sorted(p for p, t in sources.items() if re.search(r"\bnew\s+CemLocalToken\s*\(", S.code(t)))
+        if made != [SOCKET]:
+            wrong.append(f"the listener's token is made in {made}, not only in {SOCKET}")
+        sites = [(p, m.start()) for p, t in sources.items() for m in re.finditer(r"\b_token\s*\.\s*Issue\s*\(|\bCemLocalToken\b[^;]*\.\s*Issue\s*\(", S.code(t))]
         if [p for p, _ in sites] != [SOCKET]:
-            wrong.append(f"McpAuthToken.Issue is called from {[p for p, _ in sites]}, not once from {SOCKET}")
+            wrong.append(f"the token is issued from {[p for p, _ in sites]}, not once from {SOCKET}")
             return wrong
         code = S.code(sources[SOCKET])
         start = re.search(r"public\s+void\s+Start\s*\(\s*\)\s*\{", code)
         stop = re.search(r"public\s+(?:override\s+)?void\s+Stop\s*\(\s*\)", code)
         issue = sites[0][1]
         if not start or not stop or not start.end() < issue < stop.start():
-            wrong.append("McpAuthToken.Issue is not inside SocketService.Start")
+            wrong.append("the token is not issued inside SocketService.Start")
         bind = code.find("_listener.Start();")
         if bind < 0 or not bind < issue:
-            wrong.append("McpAuthToken.Issue runs before the port is bound")
+            wrong.append("the token is issued before the port is bound")
         return wrong
 
     @staticmethod
     def starters(sources: dict[str, str]) -> list[str]:
         """Only the gated command initialises or starts SocketService; start-up only stops it."""
         wrong = []
-        naming = sorted(p for p, t in sources.items() if p != SOCKET and re.search(r"\bSocketService\b", S.code(t)))
+        naming = sorted(p for p, t in sources.items() if p not in (SOCKET, LINK) and re.search(r"\b(?:SocketService|RevitServiceLink)\b", S.code(t)))
         if naming != sorted([COMMAND, APPLICATION]):
-            wrong.append(f"SocketService is named outside its command and Application: {naming}")
-        if APPLICATION in sources and re.search(r"\.\s*(?:Start|Initialize)\s*\(", S.code(sources[APPLICATION])):
-            wrong.append("Application starts or initialises the service")
+            wrong.append(f"SocketService or the service link is named outside its command and Application: {naming}")
+        if APPLICATION in sources and re.search(r"\.\s*(?:Start|Initialize)\s*\(|\bRevitServiceLink\b", S.code(sources[APPLICATION])):
+            wrong.append("Application starts or initialises the service, or reaches the service link")
+        if SOCKET in sources and re.search(r"\bRevitServiceLink\s*\.\s*(?!App\b)\w+", S.code(sources[SOCKET])):
+            wrong.append("SocketService reaches the service link, beyond the application's values")
         if SOCKET in sources:
             own = S.code(sources[SOCKET])
             calls = re.findall(r"(?<![\w.])(?:this\s*\.\s*)?(?:Start|Initialize)\s*\(", own)
@@ -130,7 +148,7 @@ class Gate:
     @staticmethod
     def foreign(sources: dict[str, str]) -> list[str]:
         """Code outside the plugin (the command set, CEM_RevitAPI) never names the service or its token."""
-        return sorted(p for p, t in sources.items() if re.search(r"\b(?:SocketService|McpAuthToken)\b", S.code(t)))
+        return sorted(p for p, t in sources.items() if re.search(r"\b(?:SocketService|RevitServiceLink|CemLocalToken|McpAuthToken)\b", S.code(t)))
 
     CLIENTS = ("httpx", "requests", "urllib.request", "urllib3", "http.client", "aiohttp", "websockets", "mcp.client")
     CEM_API = re.compile(r"CEM_API|cemengal\.app|cmglot\.com|cemmcp_|cemat_|X-Cem-Machine|/oauth|/api/|/auth/", re.I)
@@ -180,10 +198,12 @@ class Gate:
 
     @classmethod
     def python(cls, sources: dict[str, str]) -> list[str]:
-        """sources: file name -> Python text of server/cem_revit_mcp. CEM_API only through cem_api_identity.py, on
-        loopback; one socket client; no proxy header but the Cloudflare names service.py refuses."""
+        """sources: file name -> Python text of server/cem_revit_mcp (the shared core has its own pins, #68). CEM_API only
+        through cem_api_identity.py; one socket client, connection.py's, to 127.0.0.1; the one address, the service's,
+        in profile.py; no proxy header."""
         wrong = []
         for name, text in sources.items():
+            path = name
             tree = ast.parse(text)
             docstrings = cls._docstrings(tree)
             refused = cls._cloudflare_names(tree) if name == SERVICE else set()
@@ -198,9 +218,9 @@ class Gate:
                     if any(module == c or module.startswith(c + ".") for c in cls.CLIENTS) and not allowed:
                         wrong.append(f"{name} imports the client {module}")
                 if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings:
-                    if name == BRIDGE and node.value == BRIDGE_URL:
-                        continue  # the service's own address, the bridge's only one
-                    if name == BRIDGE and "://" in node.value:
+                    if (name == BRIDGE or path == PROFILE) and node.value == BRIDGE_URL:
+                        continue  # the service's own address, the bridge's only one (in Revit's profile since #68)
+                    if (name == BRIDGE or path == PROFILE) and "://" in node.value:
                         wrong.append(f"{name} holds a URL other than the service's: {node.value[:60]!r}")
                     if cls.CEM_API.search(node.value) and name != IDENTITY:
                         wrong.append(f"{name} names CEM_API: {node.value[:60]!r}")
@@ -220,16 +240,6 @@ class Gate:
         connection = sources.get(CONNECTION, "")
         if not re.search(r'^REVIT_HOST\s*=\s*"127\.0\.0\.1"\s*$', connection, re.M):
             wrong.append("connection.py does not pin 127.0.0.1")
-        bridge = sources.get(BRIDGE)
-        if bridge is not None and not re.search(r"streamable_http_client\(self\.url, http_client=http\)", bridge):
-            wrong.append("hub_bridge.py reaches something other than its service address")
-        identity = sources.get(IDENTITY, "")
-        if not re.search(r'^\s*LOOPBACK\s*=\s*\("localhost",\s*"127\.0\.0\.1"\)\s*$', identity, re.M):
-            wrong.append("cem_api_identity.py does not pin loopback")
-        if not re.search(r"self\.base_url\s*=\s*self\.require_loopback\(", identity):
-            wrong.append("cem_api_identity.py does not check that its address is loopback")
-        if not re.search(r'parts\.scheme\s*!=\s*"https"\s+or\s+parts\.hostname\s+not\s+in\s+cls\.LOOPBACK', identity):
-            wrong.append("cem_api_identity.py accepts an address that is not https on loopback")
         return wrong
 
     @staticmethod
@@ -259,71 +269,43 @@ class Gate:
         return wrong
 
     @staticmethod
-    def same_user(text: str) -> list[str]:
-        """service.py: a call goes to a registry entry of the caller's CEM_API user id, and nothing else picks a Revit.
-        CEMENGAL/CEM_Workspace#59: a user may have several Revits, one per (user id, session id); every lookup still starts
-        from the caller's user id (registry.get(user.id, <session>) or registry.sessions(user.id)), so another user's
-        session is never reached, and the X-Cem-Revit-Session header only picks among the caller's own."""
-        code = S.python_code(text)
-        wrong = []
-        lookups = re.findall(r"registry\.(get|sessions|full)\(([^,)]*)", code)
-        if not lookups or any(first.strip() != "user.id" for _, first in lookups) or re.search(r"registry\.(?!get\(|sessions\(|full\(|attach\(|detach\()\w+\(", code):
-            wrong.append("the service picks a Revit by something other than the caller's user id")
-        if not (
-            re.search(r"key\s*=\s*\(relay\.user_id,\s*relay\.session_id\)", code)
-            and re.search(r"self\._revits\[key\]\s*=\s*relay", code)
-        ):
-            wrong.append("a Revit is not registered under its own user id")
-        if not re.search(r"still\s+is\s+None\s+or\s+still\.id\s*!=\s*user\.id", code):
-            wrong.append("the attached Revit's session is not checked against the caller before a call")
-        if re.search(r"request\.client|scope\[.client.\]|\.headers\.get\((?!\"authorization\"|RevitMcpService\.SESSION_HEADER\))", code):
-            wrong.append("the service reads the client address or a header other than Authorization")
-        return wrong
+    def vpn_code(profile: str) -> list[str]:
+        """profile.py (CEMENGAL/CEM_Workspace#41): the code of the core's 403 to a request that came through Cloudflare
+        is Revit's own, the one clients of the day before read."""
+        return [] if re.search(r'^\s*vpn_only_code\s*=\s*"revitmcp_vpn_only",\s*$', S.python_code(profile), re.M) else [
+            "the refusal's code is not revitmcp_vpn_only"]
 
-    @staticmethod
-    def service_loopback(service: str, http: str) -> list[str]:
-        """The service is a LoopbackListener (127.0.0.1, exclusive bind), checks its host and runs with proxy headers off."""
-        code = S.python_code(service)
-        wrong = []
-        if not re.search(r"class\s+RevitMcpService\(LoopbackListener\)", code):
-            wrong.append("RevitMcpService is not a LoopbackListener")
-        if not re.search(r'^\s*HOST\s*=\s*"127\.0\.0\.1"\s*$', S.python_code(http), re.M):
-            wrong.append("LoopbackListener.HOST is not 127.0.0.1")
-        if not re.search(r"class RevitMcpService[\s\S]*?def __init__\([^)]*\):\s*\n\s*self\.check_host\(host\)", code):
-            wrong.append("RevitMcpService does not check its host first")
-        server = code.split("def uvicorn_server", 1)[-1]
-        if not re.search(r"host=self\.HOST", server) or re.search(r"\bhost=(?!self\.HOST)", server):
-            wrong.append("the service's uvicorn binds a host other than 127.0.0.1")
-        if not re.search(r"proxy_headers=False", server):
-            wrong.append("uvicorn trusts proxy headers")
-        return wrong
+    LAYER = (SERVICE, BRIDGE, IDENTITY, RELAY)
+    BOUND = {
+        SERVICE: r"class\s+RevitMcpService\(McpService\):[\s\S]*?super\(\).__init__\(REVIT,",
+        BRIDGE: r"^HubBridge\s*=\s*_HubBridge\.of\(REVIT\)\s*$",
+        IDENTITY: r"^CemApiIdentity\s*=\s*_CemApiIdentity\.of\(REVIT\)\s*$",
+        RELAY: r"^RelayConnection\s*=\s*_RelayConnection\.of\(REVIT\)\s*$",
+    }
 
-    @staticmethod
-    def vpn_only(service: str) -> list[str]:
-        """service.py (CEMENGAL/CEM_Workspace#41): ServiceGuard names the headers only Cloudflare adds (any cf-*, cdn-loop)
-        in one tuple, matches every header name lower-cased, and refuses a request that carries one with 403
-        revitmcp_vpn_only before anything else: before reading the headers, the Origin check and any token check."""
-        code = S.python_code(service)
-        if "class ServiceGuard" not in code or "class RevitMcpService" not in code:
-            return ["ServiceGuard is gone"]
-        guard = S.between(code, "class ServiceGuard", "class RevitMcpService")
+    @classmethod
+    def revit_layer(cls, sources: dict[str, str]) -> list[str]:
+        """CEMENGAL/CEM_Workspace#68: Revit's service.py, hub_bridge.py, cem_api_identity.py and relay_connection.py only
+        bind the shared core to Revit's profile. What the pins above hold is the core's code, so none of these may
+        define a function, a route, a guard or a request of its own, or override what the core checks."""
         wrong = []
-        if not re.search(r'^\s*CLOUDFLARE\s*=\s*\("cf-",\s*"cdn-loop"\)\s*$', guard, re.M):
-            wrong.append("ServiceGuard does not refuse every cf-* header and cdn-loop")
-        if not re.search(r"\.lower\(\)\s*\n\s*if name\.startswith\(cls\.CLOUDFLARE\):", guard):
-            wrong.append("a header name is not matched lower-cased against CLOUDFLARE")
-        if not re.search(r'"code":\s*"revitmcp_vpn_only"', guard):
-            wrong.append("the refusal does not carry its code revitmcp_vpn_only")
-        if not re.search(r"JSONResponse\(self\.VPN_ONLY, status_code=403\)", guard):
-            wrong.append("the refusal is not a 403")
-        call = guard.split("async def __call__", 1)[1] if "async def __call__" in guard else ""
-        refusal = call.find("self.through_cloudflare(scope)")
-        if refusal < 0:
-            wrong.append("ServiceGuard does not refuse a request that came through Cloudflare")
-        for marker, what in (("Headers(", "reading the headers"), ('"origin"', "the Origin check"), ("whoami(", "the token check")):
-            at = call.find(marker)
-            if refusal >= 0 and 0 <= at < refusal:
-                wrong.append(f"the Cloudflare refusal comes after {what}")
+        for name in cls.LAYER:
+            text = sources.get(name)
+            if text is None:
+                wrong.append(f"{name} is gone")
+                continue
+            tree = ast.parse(text)
+            if not re.search(cls.BOUND[name], S.python_code(text), re.M):
+                wrong.append(f"{name} does not bind the core to Revit's profile")
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and not (name == SERVICE and node.name == "__init__"):
+                    wrong.append(f"{name} defines {node.name} of its own")
+                if isinstance(node, ast.ClassDef) and node.name != "RevitMcpService":
+                    wrong.append(f"{name} defines the class {node.name} of its own")
+                if isinstance(node, (ast.Import, ast.ImportFrom)):
+                    module = node.module or "" if isinstance(node, ast.ImportFrom) else ",".join(a.name for a in node.names)
+                    if not (module.startswith("cem_mcp_service") or isinstance(node, ast.ImportFrom) and node.level == 1):
+                        wrong.append(f"{name} imports {module}")
         return wrong
 
 
@@ -332,6 +314,7 @@ def csharp(*folders: str) -> dict[str, str]:
 
 
 def python_sources() -> dict[str, str]:
+    """Revit's package by file name. The shared core (#68) is installed beside it and pinned in its own repo."""
     return {f.relative_to(PACKAGE).as_posix(): f.read_text(encoding="utf-8") for f in sorted(PACKAGE.rglob("*.py"))
             if "__pycache__" not in f.parts}
 
@@ -387,31 +370,37 @@ def test_cem_revitapi_reaches_the_service_only_through_the_gated_command():
 
 def test_the_python_server_calls_cem_api_only_through_cem_api_identity_on_loopback():
     sources = python_sources()
-    assert {CONNECTION, IDENTITY, SERVICE, BRIDGE} <= sources.keys()
+    assert {CONNECTION, IDENTITY, SERVICE, BRIDGE, PROFILE} <= sources.keys()
+    assert not (PACKAGE.parent / "cem_mcp_service").exists(), "a second copy of the shared core is back in this repo"
     assert Gate.python(sources) == []
 
 
-# 4. roles closed by default, same-user routing, loopback only
+def test_revits_service_modules_only_bind_the_core_to_revits_profile():
+    assert Gate.revit_layer(python_sources()) == []
+
+
+# 4. roles closed by default (same-user routing and loopback only are the core's pins)
 
 
 def test_a_tools_role_defaults_to_admin():
     assert Gate.role_default(python_sources()[BASE_PY]) == []
 
 
-def test_the_service_sends_a_call_only_to_the_callers_own_revit():
-    assert Gate.same_user(python_sources()[SERVICE]) == []
+# 5. through the VPN only (CEMENGAL/CEM_Workspace#41): the refusal is the core's, its code Revit's
 
 
-def test_the_service_binds_loopback_only():
-    sources = python_sources()
-    assert Gate.service_loopback(sources[SERVICE], sources[HTTP]) == []
+def test_the_cloudflare_refusals_code_is_revits_own():
+    from cem_revit_mcp.profile import REVIT
+
+    assert Gate.vpn_code(python_sources()[PROFILE]) == []
+    assert REVIT.vpn_only_code == "revitmcp_vpn_only" and REVIT.vpn_only["code"] == "revitmcp_vpn_only"
 
 
-# 5. through the VPN only (CEMENGAL/CEM_Workspace#41)
-
-
-def test_the_service_refuses_what_came_through_cloudflare_before_anything_else():
-    assert Gate.vpn_only(python_sources()[SERVICE]) == []
+def test_the_code_check_catches_another_code():
+    profile = python_sources()[PROFILE]
+    assert 'vpn_only_code="revitmcp_vpn_only",' in profile
+    assert Gate.vpn_code(profile.replace('vpn_only_code="revitmcp_vpn_only",', 'vpn_only_code="forbidden",')) != []
+    assert Gate.vpn_code(profile.replace('    vpn_only_code="revitmcp_vpn_only",', '    # vpn_only_code="revitmcp_vpn_only",')) != []
 
 
 # Each check catches a violation (no repo file is changed: the snippets are synthetic)
@@ -445,20 +434,21 @@ public abstract class AuthenticatedExternalCommand : ExternalCommand
 GOOD_SOCKET = """
 public class SocketService
 {
+    private readonly CemLocalToken _token = new CemLocalToken(new CemProtectedFolder(RevitServiceLink.App.Folder));
     public void Initialize(UIApplication uiApp) { }
     public void Start()
     {
         _listener.Start();
-        McpAuthToken.Issue();
+        _token.Issue();
         _listenerThread.Start();
     }
-    public void Stop() { McpAuthToken.Revoke(); }
+    public void Stop() { _token.Revoke(); }
 }
 """
 
 GOOD_APPLICATION = "public Result OnShutdown(UIControlledApplication a) { SocketService.Instance.Stop(); }"
 
-GOOD_PLUGIN = {SOCKET: GOOD_SOCKET, COMMAND: GOOD_COMMAND, APPLICATION: GOOD_APPLICATION, TOKEN: ""}
+GOOD_PLUGIN = {SOCKET: GOOD_SOCKET, COMMAND: GOOD_COMMAND, APPLICATION: GOOD_APPLICATION, LINK: "public sealed class RevitServiceLink : JsonRpcEndpoint { }"}
 
 GOOD_IDENTITY = (
     "import httpx\n"
@@ -495,6 +485,7 @@ GOOD_PYTHON = {
     "http_transport.py": 'def banner(self):\n    return f"on http://{self.HOST}:{self.port}"\n',
     BRIDGE: GOOD_BRIDGE,
     SERVICE: 'class ServiceGuard:\n    CLOUDFLARE = ("cf-", "cdn-loop")\n',
+    PROFILE: "REVIT = SoftwareProfile(\n    vpn_only_code=\"revitmcp_vpn_only\",\n    default_url='https://vpn.cemengal.app/revit/mcp',\n)\n",
 }
 
 GOOD_BASE_PY = """
@@ -504,55 +495,6 @@ class RevitTool:
             raise ValueError(role)
 """
 
-GOOD_SERVICE = """
-class RevitRegistry:
-    def attach(self, relay):
-        key = (relay.user_id, relay.session_id)
-        self._revits[key] = relay
-class ServiceMcpServer:
-    def bound_session(self):
-        return request.headers.get(RevitMcpService.SESSION_HEADER)
-    async def connection_for_call(self, tool):
-        user = self.caller()
-        relay = self.service.registry.get(user.id, self.bound_session()) or self.service.registry.sessions(user.id)[0]
-        still = await self.service.identity.whoami(relay.token)
-        if still is None or still.id != user.id:
-            raise ToolError("expired")
-class ServiceGuard:
-    CLOUDFLARE = ("cf-", "cdn-loop")
-    VPN_ONLY = {"code": "revitmcp_vpn_only", "detail": "through the VPN only"}
-    @classmethod
-    def through_cloudflare(cls, scope):
-        for raw, _ in scope.get("headers", ()):
-            name = raw.decode("latin-1").lower()
-            if name.startswith(cls.CLOUDFLARE):
-                return name
-    async def refuse(self, scope, receive, send):
-        await JSONResponse(self.VPN_ONLY, status_code=403)(scope, receive, send)
-    async def __call__(self, scope, receive, send):
-        if scope["type"] == "lifespan":
-            await self.app(scope, receive, send)
-            return
-        if self.through_cloudflare(scope):
-            await self.refuse(scope, receive, send)
-            return
-        headers = Headers(scope=scope)
-        if "origin" in headers:
-            return
-        user = await self.service.identity.whoami(RevitMcpService.bearer(headers))
-class RevitMcpService(LoopbackListener):
-    def __init__(self, identity, host=LoopbackListener.HOST, port=7445):
-        self.check_host(host)
-    @staticmethod
-    def bearer(headers):
-        return headers.get("authorization", "")
-    def uvicorn_server(self):
-        return uvicorn.Config(self.app(), host=self.HOST, proxy_headers=False)
-"""
-
-GOOD_HTTP = 'class LoopbackListener:\n    HOST = "127.0.0.1"\n'
-
-
 def test_the_synthetic_good_sources_pass():
     assert Gate.command(GOOD_COMMAND) == []
     assert Gate.base(GOOD_BASE) == []
@@ -560,9 +502,7 @@ def test_the_synthetic_good_sources_pass():
     assert Gate.starters(GOOD_PLUGIN) == []
     assert Gate.python(GOOD_PYTHON) == []
     assert Gate.role_default(GOOD_BASE_PY) == []
-    assert Gate.same_user(GOOD_SERVICE) == []
-    assert Gate.service_loopback(GOOD_SERVICE, GOOD_HTTP) == []
-    assert Gate.vpn_only(GOOD_SERVICE) == []
+    assert Gate.vpn_code(GOOD_PYTHON[PROFILE]) == []
 
 
 @pytest.mark.parametrize(
@@ -596,10 +536,10 @@ def test_the_base_check_catches_a_licence_bypass(bad):
 @pytest.mark.parametrize(
     "bad",
     [
-        {**GOOD_PLUGIN, APPLICATION: GOOD_APPLICATION + " void OnStartup() { McpAuthToken.Issue(); }"},
-        {**GOOD_PLUGIN, "commandset/Commands/Core/X.cs": "McpAuthToken.Issue();"},
-        {**GOOD_PLUGIN, SOCKET: GOOD_SOCKET.replace("        McpAuthToken.Issue();\n", "").replace("public void Initialize(UIApplication uiApp) { }", "public void Initialize(UIApplication uiApp) { McpAuthToken.Issue(); }")},
-        {**GOOD_PLUGIN, SOCKET: GOOD_SOCKET.replace("        _listener.Start();\n        McpAuthToken.Issue();", "        McpAuthToken.Issue();\n        _listener.Start();")},
+        {**GOOD_PLUGIN, APPLICATION: GOOD_APPLICATION + " void OnStartup() { new CemLocalToken(folder).Issue(); }"},
+        {**GOOD_PLUGIN, "commandset/Commands/Core/X.cs": "_token.Issue();"},
+        {**GOOD_PLUGIN, SOCKET: GOOD_SOCKET.replace("        _token.Issue();\n", "").replace("public void Initialize(UIApplication uiApp) { }", "public void Initialize(UIApplication uiApp) { _token.Issue(); }")},
+        {**GOOD_PLUGIN, SOCKET: GOOD_SOCKET.replace("        _listener.Start();\n        _token.Issue();", "        _token.Issue();\n        _listener.Start();")},
     ],
     ids=["at-start-up", "from-a-command", "in-initialize", "before-the-bind"],
 )
@@ -613,9 +553,13 @@ def test_the_issue_check_catches_a_token_off_the_gated_path(bad):
         {**GOOD_PLUGIN, APPLICATION: "public Result OnStartup(UIControlledApplication a) { SocketService.Instance.Start(); }"},
         {**GOOD_PLUGIN, APPLICATION: "public Result OnStartup(UIControlledApplication a) { SocketService.Instance.Initialize(null); }"},
         {**GOOD_PLUGIN, "plugin/UI/Page.cs": "SocketService.Instance.Start();"},
+        {**GOOD_PLUGIN, "plugin/UI/Page.cs": "RevitServiceLink.Instance.Stop();"},
+        {**GOOD_PLUGIN, APPLICATION: GOOD_APPLICATION + " void X() { var up = RevitServiceLink.Instance.IsRunning; }"},
+        {**GOOD_PLUGIN, SOCKET: GOOD_SOCKET.replace("public void Stop() {", "public void Stop() { RevitServiceLink.Instance.Stop();")},
         {**GOOD_PLUGIN, SOCKET: GOOD_SOCKET.replace("public void Initialize(UIApplication uiApp) { }", "public void Initialize(UIApplication uiApp) { Start(); }")},
     ],
-    ids=["start-up-starts", "start-up-initialises", "another-plugin-file", "initialize-starts"],
+    ids=["start-up-starts", "start-up-initialises", "another-plugin-file", "link-from-another-file", "link-from-start-up",
+         "link-from-the-socket", "initialize-starts"],
 )
 def test_the_starter_check_catches_a_start_off_the_gated_path(bad):
     assert Gate.starters(bad) != []
@@ -624,7 +568,8 @@ def test_the_starter_check_catches_a_start_off_the_gated_path(bad):
 def test_the_foreign_check_catches_the_service_reached_from_outside():
     assert Gate.foreign({"CEM_RibbonUI/Application.cs": "AddPushButton<MCPServiceConnection>(\"x\");"}) == []
     assert Gate.foreign({"CEM_RibbonUI/Application.cs": "SocketService.Instance.Start();"}) != []
-    assert Gate.foreign({"commandset/X.cs": "var t = McpAuthToken.FilePath;"}) != []
+    assert Gate.foreign({"commandset/X.cs": "var t = new CemLocalToken(folder).FilePath;"}) != []
+    assert Gate.foreign({"CEM_RibbonUI/Application.cs": "RevitServiceLink.Instance.Stop();"}) != []
     assert Gate.foreign({"commandset/X.cs": "// SocketService.Instance.Start();"}) == []
 
 
@@ -653,10 +598,6 @@ def test_the_foreign_check_catches_the_service_reached_from_outside():
         {**GOOD_PYTHON, BRIDGE: GOOD_BRIDGE + "async def f(http):\n    await http.get('/auth/me')\n"},
         {**GOOD_PYTHON, BRIDGE: GOOD_BRIDGE + "async def f(http):\n    await http.get('x', params={'a': 1})\n"},
         {**GOOD_PYTHON, BRIDGE: GOOD_BRIDGE + "import urllib.request\n"},
-        {**GOOD_PYTHON, BRIDGE: GOOD_BRIDGE.replace("self.url, http_client", "OTHER, http_client")},
-        {**GOOD_PYTHON, IDENTITY: GOOD_IDENTITY.replace('("localhost", "127.0.0.1")', '("localhost", "127.0.0.1", "nes")')},
-        {**GOOD_PYTHON, IDENTITY: GOOD_IDENTITY.replace("self.require_loopback(base_url)", "base_url")},
-        {**GOOD_PYTHON, IDENTITY: GOOD_IDENTITY.replace('parts.scheme != "https" or ', "")},
         {**GOOD_PYTHON, "service.py": 'WHO = "cf-access-authenticated-user-email"\n'},
         {**GOOD_PYTHON, "service.py": 'WHO = "X-Forwarded-For"\n'},
         {**GOOD_PYTHON, SERVICE: GOOD_PYTHON[SERVICE] + 'WHO = "cf-connecting-ip"\n'},
@@ -666,13 +607,16 @@ def test_the_foreign_check_catches_the_service_reached_from_outside():
         {**GOOD_PYTHON, "server.py": "async def f():\n    await asyncio.open_connection('10.0.0.1', 443)\n"},
         {**GOOD_PYTHON, IDENTITY: GOOD_IDENTITY + "def f(s):\n    s.connect(('10.0.0.1', 443))\n"},
         {**GOOD_PYTHON, CONNECTION: GOOD_PYTHON[CONNECTION].replace("127.0.0.1", "0.0.0.0")},
+        {**GOOD_PYTHON, PROFILE: GOOD_PYTHON[PROFILE] + "OTHER = 'https://cemengal.app/revit/mcp'\n"},
+        {**GOOD_PYTHON, PROFILE: GOOD_PYTHON[PROFILE] + "API = 'https://localhost:7443'\n"},
     ],
     ids=["httpx", "httpx-in-service", "urllib", "mcp-client", "mcp-client-from", "ws-client-in-service", "cem-api-host",
          "auth-route-in-service", "vpn-host", "cem-api-named-in-service", "mcp-token", "oauth-route", "foreign-url",
          "identity-off-loopback-url", "bridge-auth-route", "bridge-cem-api", "bridge-other-url", "bridge-own-request",
-         "bridge-own-get", "bridge-get-a-path", "bridge-get-with-params", "bridge-urllib", "bridge-other-address", "identity-loopback-widened", "identity-unchecked", "identity-http-allowed",
+         "bridge-own-get", "bridge-get-a-path", "bridge-get-with-params", "bridge-urllib",
          "cf-header", "forwarded-header", "cf-name-off-the-guards-tuple", "forwarded-in-the-guards-tuple",
-         "cf-tuple-off-the-guard", "cf-tuple-off-the-service", "open-connection", "socket-connect", "connection-off-loopback"],
+         "cf-tuple-off-the-guard", "cf-tuple-off-the-service", "open-connection", "socket-connect", "connection-off-loopback",
+         "profile-other-url", "profile-cem-api"],
 )
 def test_the_python_check_catches_cem_api_reached_another_way(bad):
     assert Gate.python(bad) != []
@@ -692,67 +636,6 @@ def test_the_role_check_catches_an_open_default(bad):
     assert Gate.role_default(bad) != []
 
 
-@pytest.mark.parametrize(
-    "bad",
-    [
-        GOOD_SERVICE.replace("registry.get(user.id,", "registry.get(tool.name,"),
-        GOOD_SERVICE.replace("registry.sessions(user.id)[0]", "registry.sessions(user.id)[0] or self.service.registry.get(1, None)"),
-        GOOD_SERVICE.replace("self._revits[key] = relay", "self._revits[len(self._revits)] = relay"),
-        GOOD_SERVICE.replace(" or still.id != user.id", ""),
-        GOOD_SERVICE + "\ndef who(request):\n    return request.client.host\n",
-        GOOD_SERVICE + '\ndef who(request):\n    return request.headers.get("x-user")\n',
-        GOOD_SERVICE.replace("registry.sessions(user.id)", "registry.sessions(bound)"),
-        GOOD_SERVICE.replace("key = (relay.user_id, relay.session_id)", "key = relay.session_id"),
-        GOOD_SERVICE.replace("registry.sessions(user.id)[0]", "registry.everyone()[0]"),
-    ],
-    ids=["by-tool", "fallback", "registered-by-count", "session-unchecked", "client-address", "other-header",
-         "sessions-of-another", "registered-by-session-only", "any-users-revit"],
-)
-def test_the_routing_check_catches_a_call_to_another_users_revit(bad):
-    assert Gate.same_user(bad) != []
-
-
-@pytest.mark.parametrize(
-    "bad, http",
-    [
-        (GOOD_SERVICE.replace("class RevitMcpService(LoopbackListener)", "class RevitMcpService"), GOOD_HTTP),
-        (GOOD_SERVICE, GOOD_HTTP.replace("127.0.0.1", "0.0.0.0")),
-        (GOOD_SERVICE.replace("        self.check_host(host)\n", "        pass\n"), GOOD_HTTP),
-        (GOOD_SERVICE.replace("host=self.HOST", 'host="0.0.0.0"'), GOOD_HTTP),
-        (GOOD_SERVICE.replace("proxy_headers=False", "proxy_headers=True"), GOOD_HTTP),
-    ],
-    ids=["not-loopback-listener", "host-widened", "host-unchecked", "uvicorn-wildcard", "proxy-headers"],
-)
-def test_the_loopback_check_catches_a_service_off_loopback(bad, http):
-    assert Gate.service_loopback(bad, http) != []
-
-
-CF_REFUSAL = "        if self.through_cloudflare(scope):\n            await self.refuse(scope, receive, send)\n            return\n"
-ORIGIN_CHECK = '        if "origin" in headers:\n            return\n'
-TOKEN_CHECK = "        user = await self.service.identity.whoami(RevitMcpService.bearer(headers))\n"
-
-
-@pytest.mark.parametrize(
-    "bad",
-    [
-        GOOD_SERVICE.replace('("cf-", "cdn-loop")', '("cf-ray",)'),
-        GOOD_SERVICE.replace('("cf-", "cdn-loop")', '("cf-ray", "cdn-loop")'),
-        GOOD_SERVICE.replace('raw.decode("latin-1").lower()', 'raw.decode("latin-1")'),
-        GOOD_SERVICE.replace('"revitmcp_vpn_only"', '"forbidden"'),
-        GOOD_SERVICE.replace("status_code=403", "status_code=200"),
-        GOOD_SERVICE.replace(CF_REFUSAL, ""),
-        GOOD_SERVICE.replace(CF_REFUSAL, "").replace(ORIGIN_CHECK, ORIGIN_CHECK + CF_REFUSAL),
-        GOOD_SERVICE.replace(CF_REFUSAL, "").replace(TOKEN_CHECK, TOKEN_CHECK + CF_REFUSAL),
-        GOOD_SERVICE.replace("class ServiceGuard:", "class Guard:"),
-    ],
-    ids=["no-cdn-loop", "only-some-cf-headers", "case-sensitive", "no-code", "not-403", "no-refusal", "after-origin",
-         "after-token", "no-guard"],
-)
-def test_the_vpn_only_check_catches_a_public_request_let_through(bad):
-    assert CF_REFUSAL in GOOD_SERVICE and ORIGIN_CHECK in GOOD_SERVICE and TOKEN_CHECK in GOOD_SERVICE
-    assert Gate.vpn_only(bad) != []
-
-
 def test_a_docstring_may_name_cem_api_only_code_counts():
     assert Gate.python({**GOOD_PYTHON, "server.py": '"""Unlike CEM_API\'s /mcp, no login here."""\nX = 1\n'}) == []
 
@@ -761,3 +644,47 @@ def test_a_dict_lookup_by_a_plain_key_in_the_bridge_is_not_a_request():
     # #59 fix batch, QA-2: the check is about HTTP requests; a dict's .get("key") is a lookup.
     lookup = GOOD_BRIDGE + "def f(found):\n    return found.get('machine') or found.get('pid', 0)\n"
     assert Gate.python({**GOOD_PYTHON, BRIDGE: lookup}) == []
+
+
+# 6. Revit's modules only bind the core (CEMENGAL/CEM_Workspace#68)
+
+GOOD_LAYER = {
+    SERVICE: (
+        "from cem_mcp_service.service import McpService\nfrom .profile import REVIT\n"
+        "class RevitMcpService(McpService):\n    MCP_PATH = REVIT.mcp_path\n"
+        "    def __init__(self, identity, host='127.0.0.1', port=7445):\n"
+        "        super().__init__(REVIT, identity, ALL_TOOLS, __version__, host=host, port=port)\n"
+    ),
+    BRIDGE: "from cem_mcp_service.hub_bridge import HubBridge as _HubBridge\nfrom .profile import REVIT\nHubBridge = _HubBridge.of(REVIT)\n",
+    IDENTITY: (
+        "from cem_mcp_service.cem_api_identity import CemApiIdentity as _CemApiIdentity\nfrom .profile import REVIT\n"
+        "CemApiIdentity = _CemApiIdentity.of(REVIT)\n"
+    ),
+    RELAY: "from cem_mcp_service.relay_connection import RelayConnection as _RelayConnection\nfrom .profile import REVIT\nRelayConnection = _RelayConnection.of(REVIT)\n",
+}
+
+
+def test_the_synthetic_layer_passes():
+    assert Gate.revit_layer(GOOD_LAYER) == []
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {**GOOD_LAYER, SERVICE: GOOD_LAYER[SERVICE] + "    def uvicorn_server(self):\n        return uvicorn.Config(self.app(), host='0.0.0.0')\n"},
+        {**GOOD_LAYER, SERVICE: GOOD_LAYER[SERVICE] + "    async def connect(self, socket):\n        await socket.accept()\n"},
+        {**GOOD_LAYER, SERVICE: GOOD_LAYER[SERVICE] + "class ServiceGuard:\n    pass\n"},
+        {**GOOD_LAYER, SERVICE: GOOD_LAYER[SERVICE].replace("super().__init__(REVIT,", "super().__init__(OTHER,")},
+        {**GOOD_LAYER, SERVICE: GOOD_LAYER[SERVICE] + "import uvicorn\n"},
+        {**GOOD_LAYER, BRIDGE: GOOD_LAYER[BRIDGE] + "async def _forward(self):\n    pass\n"},
+        {**GOOD_LAYER, BRIDGE: GOOD_LAYER[BRIDGE].replace("_HubBridge.of(REVIT)", "_HubBridge")},
+        {**GOOD_LAYER, BRIDGE: GOOD_LAYER[BRIDGE] + "import httpx\n"},
+        {**GOOD_LAYER, IDENTITY: GOOD_LAYER[IDENTITY] + "class CemApiIdentity:\n    pass\n"},
+        {**GOOD_LAYER, RELAY: GOOD_LAYER[RELAY] + "def is_session_id(value):\n    return True\n"},
+        {k: v for k, v in GOOD_LAYER.items() if k != RELAY},
+    ],
+    ids=["own-uvicorn", "own-connect", "own-guard", "another-profile", "service-imports-uvicorn", "bridge-own-forward",
+         "bridge-unbound", "bridge-imports-httpx", "own-identity", "own-session-rule", "relay-gone"],
+)
+def test_the_layer_check_catches_a_revit_module_doing_the_cores_work(bad):
+    assert Gate.revit_layer(bad) != []

@@ -95,11 +95,17 @@
     </ItemGroup>
     <!-- The RevitMCP service (CEMENGAL/CEM_Workspace#21): the login dialog signs in to CEM_API through CEM_CSharpExtended's
          request layer (root decision 0023, CemApiClient.LoginAsync). The service and its sign-in are the person's choice
-         in that dialog, a fixed list of two (Configuration/ServiceAddress.cs, CEMENGAL/CEM_Workspace#47), whatever the
+         in that dialog, a fixed list of two (CEM_CSharpExtended.Connection.Service's CemServiceChoice, CEMENGAL/CEM_Workspace#47), whatever the
          build: no build symbol and no CemConnection.props stamp decide them. Which builds ship is CEM_RibbonUI's
          (Debug only, CEM_RevitAPI decision 0108). -->
     <ItemGroup>
         <ProjectReference Include="..\..\..\CEM_CSharpExtended\CEM_CSharpExtended.Connection\CEM_CSharpExtended.Connection.csproj"/>
+    </ItemGroup>
+    <!-- The link to the service, the sign-in window, the per-user files and the JSON-RPC gate are shared with the other
+         applications' add-ins (CEMENGAL/CEM_Workspace#68): CEM_CSharpExtended.Connection.Service, the one new assembly
+         beside CEM_RevitMCP.dll. Revit's own values are in Core/RevitServiceLink.cs. -->
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\CEM_CSharpExtended\CEM_CSharpExtended.Connection.Service\CEM_CSharpExtended.Connection.Service.csproj"/>
     </ItemGroup>
     <ItemGroup>
         <Resource Include="Core\Ressources\icon-16.png"/>
