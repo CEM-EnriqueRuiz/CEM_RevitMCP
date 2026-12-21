@@ -6,7 +6,7 @@ using CEM_RevitMCP_CommandSet.Services.Views;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Views
 {
-    public class ExportViewImageCommand : ExternalEventCommandBase
+    public class ExportViewImageCommand : XExternalEventCommandBase
     {
         private ExportViewImageEventHandler H => (ExportViewImageEventHandler)Handler;
         public override string CommandName => "export_view_image";

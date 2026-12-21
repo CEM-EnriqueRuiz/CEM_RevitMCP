@@ -5,7 +5,7 @@ using CEM_RevitMCP_CommandSet.Services.Test;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Test
 {
-    public class SayHelloCommand : ExternalEventCommandBase
+    public class SayHelloCommand : XExternalEventCommandBase
     {
         private static readonly object _executionLock = new object();
         private SayHelloEventHandler _handler => (SayHelloEventHandler)Handler;

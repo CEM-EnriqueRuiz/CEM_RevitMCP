@@ -6,7 +6,7 @@ using CEM_RevitMCP_CommandSet.Services.Family;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Family
 {
-    public class FamilyExtrusionCommand : ExternalEventCommandBase
+    public class FamilyExtrusionCommand : XExternalEventCommandBase
     {
         private FamilyExtrusionEventHandler H => (FamilyExtrusionEventHandler)Handler;
         public override string CommandName => "family_create_extrusion";
@@ -22,7 +22,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Family
         }
     }
 
-    public class FamilyRevolutionCommand : ExternalEventCommandBase
+    public class FamilyRevolutionCommand : XExternalEventCommandBase
     {
         private FamilyRevolutionEventHandler H => (FamilyRevolutionEventHandler)Handler;
         public override string CommandName => "family_create_revolution";
@@ -35,7 +35,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Family
         }
     }
 
-    public class FamilyAssociateParameterCommand : ExternalEventCommandBase
+    public class FamilyAssociateParameterCommand : XExternalEventCommandBase
     {
         private FamilyAssociateParameterEventHandler H => (FamilyAssociateParameterEventHandler)Handler;
         public override string CommandName => "family_associate_parameter";
@@ -49,7 +49,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Family
         }
     }
 
-    public class FamilyAddReferencePlaneCommand : ExternalEventCommandBase
+    public class FamilyAddReferencePlaneCommand : XExternalEventCommandBase
     {
         private FamilyAddReferencePlaneEventHandler H => (FamilyAddReferencePlaneEventHandler)Handler;
         public override string CommandName => "family_add_reference_plane";

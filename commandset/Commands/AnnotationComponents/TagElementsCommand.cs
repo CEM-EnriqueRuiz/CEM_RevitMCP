@@ -9,7 +9,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.AnnotationComponents
     /// <summary>
     ///     Generic element tagging in a view (generalizes tag_walls / tag_rooms).
     /// </summary>
-    public class TagElementsCommand : ExternalEventCommandBase
+    public class TagElementsCommand : XExternalEventCommandBase
     {
         private TagElementsEventHandler _handler => (TagElementsEventHandler)Handler;
 

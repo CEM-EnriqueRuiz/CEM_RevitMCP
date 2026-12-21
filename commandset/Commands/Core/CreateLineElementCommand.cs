@@ -6,7 +6,7 @@ using RevitMCPSDK.API.Base;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Core
 {
-    public class CreateLineElementCommand : ExternalEventCommandBase
+    public class CreateLineElementCommand : XExternalEventCommandBase
     {
         private CreateLineElementEventHandler _handler => (CreateLineElementEventHandler)Handler;
 

@@ -141,7 +141,10 @@ class RevitConnection:
         try:
             return await asyncio.wait_for(asyncio.open_connection(self.host, self.port), self.CONNECT_TIMEOUT)
         except (OSError, asyncio.TimeoutError):
-            raise RevitError("connect to revit client failed") from None
+            raise RevitError(
+                f"Cannot reach Revit at {self.host}:{self.port}. In Revit, with a model open, press {REVIT.button} (Cemengal tab, "
+                "panel CEM_AI)."
+            ) from None
 
     async def _send_command(self, reader, writer, command: str, params: dict) -> Any:
         response = await self._request(reader, writer, command, params, self.token_file.read(fresh=False))

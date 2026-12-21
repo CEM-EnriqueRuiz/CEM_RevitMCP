@@ -37,7 +37,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Architecture
                 CurveLoop loop = McpResolveUtils.BuildCurveLoop(Request.Boundary, out string w);
                 if (loop == null) { Fail($"Invalid boundary: {w}"); return; }
 
-                using (var tx = new Transaction(doc, "Create Ceiling"))
+                using (var tx = new Transaction(doc, "Crear techo"))
                 {
                     tx.Start();
                     var ceiling = Ceiling.Create(doc, new List<CurveLoop> { loop }, ceilingType.Id, level.Id);

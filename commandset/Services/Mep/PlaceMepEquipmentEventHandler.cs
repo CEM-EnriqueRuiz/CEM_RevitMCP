@@ -37,7 +37,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Mep
                 }
                 Level level = McpResolveUtils.ResolveLevel(doc, Request.Level);
 
-                using (var tx = new Transaction(doc, "Place MEP Equipment"))
+                using (var tx = new Transaction(doc, "Colocar equipo MEP"))
                 {
                     tx.Start();
                     if (!symbol.IsActive) { symbol.Activate(); doc.Regenerate(); }

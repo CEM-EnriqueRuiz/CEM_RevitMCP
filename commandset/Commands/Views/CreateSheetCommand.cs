@@ -9,7 +9,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Views
     /// <summary>
     ///     Create a sheet from a title block and optionally place views on it.
     /// </summary>
-    public class CreateSheetCommand : ExternalEventCommandBase
+    public class CreateSheetCommand : XExternalEventCommandBase
     {
         private CreateSheetEventHandler _handler => (CreateSheetEventHandler)Handler;
 

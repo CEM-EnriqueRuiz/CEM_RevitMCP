@@ -32,7 +32,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Mep
                 if (typeId == ElementId.InvalidElementId) { Fail("No ConduitType available."); return; }
                 if (level == null) { Fail("No level available."); return; }
 
-                using (var tx = new Transaction(doc, "Create Conduit"))
+                using (var tx = new Transaction(doc, "Crear tubo"))
                 {
                     tx.Start();
                     foreach (var seg in Request.Segments)

@@ -5,7 +5,7 @@ using RevitMCPSDK.API.Base;
 
 namespace CEM_RevitMCP_CommandSet.Commands.DataExtraction
 {
-    public class ExportRoomDataCommand : ExternalEventCommandBase
+    public class ExportRoomDataCommand : XExternalEventCommandBase
     {
         private ExportRoomDataEventHandler _handler => (ExportRoomDataEventHandler)Handler;
 

@@ -51,7 +51,7 @@ namespace CEM_RevitMCP_CommandSet.Services.AnnotationComponents
                 List<object> createdTags = new List<object>();
                 List<string> errors = new List<string>();
 
-                using (Transaction tran = new Transaction(doc, "标记墙体"))
+                using (Transaction tran = new Transaction(doc, "Etiquetar muros"))
                 {
                     tran.Start();
 
@@ -182,7 +182,7 @@ try
             }
             catch (Exception ex)
             {
-                TaskDialog.Show("错误", $"标记墙体时出错: {ex.Message}");
+                TaskDialog.Show("CEM_RevitMCP", $"No se han podido etiquetar los muros: {ex.Message}");
                 TaggingResults = new
                 {
                     success = false,

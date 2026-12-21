@@ -37,7 +37,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Family
 
                 DBFamily family = null;
                 bool ok;
-                using (var tx = new Transaction(doc, "Load Family"))
+                using (var tx = new Transaction(doc, "Cargar familia"))
                 {
                     tx.Start();
                     ok = doc.LoadFamily(Request.Path, new OverwriteFamilyLoadOptions(Request.Overwrite), out family);

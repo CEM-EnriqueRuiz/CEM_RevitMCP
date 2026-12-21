@@ -34,7 +34,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Views
                     return;
                 }
 
-                using (var tx = new Transaction(doc, "Place Viewports"))
+                using (var tx = new Transaction(doc, "Colocar vistas en plano"))
                 {
                     tx.Start();
                     double startX = McpResolveUtils.MmToFt(150), startY = McpResolveUtils.MmToFt(600);

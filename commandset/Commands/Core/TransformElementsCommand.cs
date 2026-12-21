@@ -9,7 +9,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
     /// <summary>
     ///     Move / rotate / mirror / copy / array a batch of elements.
     /// </summary>
-    public class TransformElementsCommand : ExternalEventCommandBase
+    public class TransformElementsCommand : XExternalEventCommandBase
     {
         private TransformElementsEventHandler _handler => (TransformElementsEventHandler)Handler;
 

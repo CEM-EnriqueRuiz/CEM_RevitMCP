@@ -184,7 +184,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
 
                     // Step3 批量创建楼板
                     Floor floor = null;
-                    using (Transaction transaction = new Transaction(doc, "创建面状构件"))
+                    using (Transaction transaction = new Transaction(doc, "Crear elementos de superficie"))
                     {
                         transaction.Start();
 
@@ -284,7 +284,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                     Success = false,
                     Message = $"创建面状构件时出错: {ex.Message}",
                 };
-                TaskDialog.Show("错误", $"创建面状构件时出错: {ex.Message}");
+                TaskDialog.Show("CEM_RevitMCP", $"No se han podido crear los elementos de superficie: {ex.Message}");
             }
             finally
             {

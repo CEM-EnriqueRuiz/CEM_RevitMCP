@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Access
 {
-    public class GetCurrentViewInfoCommand : ExternalEventCommandBase
+    public class GetCurrentViewInfoCommand : XExternalEventCommandBase
     {
         private GetCurrentViewInfoEventHandler _handler => (GetCurrentViewInfoEventHandler)Handler;
 

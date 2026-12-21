@@ -9,7 +9,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Views
     /// <summary>
     ///     Place one or more views as viewports on an existing sheet.
     /// </summary>
-    public class PlaceViewportCommand : ExternalEventCommandBase
+    public class PlaceViewportCommand : XExternalEventCommandBase
     {
         private PlaceViewportEventHandler _handler => (PlaceViewportEventHandler)Handler;
 

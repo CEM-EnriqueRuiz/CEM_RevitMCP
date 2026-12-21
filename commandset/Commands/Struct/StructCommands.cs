@@ -7,7 +7,7 @@ using CEM_RevitMCP_CommandSet.Services.Struct;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Struct
 {
-    public class CreateBeamCommand : ExternalEventCommandBase
+    public class CreateBeamCommand : XExternalEventCommandBase
     {
         private StructLineMemberEventHandler H => (StructLineMemberEventHandler)Handler;
         public override string CommandName => "struct_create_beam";
@@ -21,7 +21,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Struct
         }
     }
 
-    public class CreateBraceCommand : ExternalEventCommandBase
+    public class CreateBraceCommand : XExternalEventCommandBase
     {
         private StructLineMemberEventHandler H => (StructLineMemberEventHandler)Handler;
         public override string CommandName => "struct_create_brace";
@@ -35,7 +35,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Struct
         }
     }
 
-    public class CreateColumnCommand : ExternalEventCommandBase
+    public class CreateColumnCommand : XExternalEventCommandBase
     {
         private StructColumnEventHandler H => (StructColumnEventHandler)Handler;
         public override string CommandName => "struct_create_column";
@@ -48,7 +48,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Struct
         }
     }
 
-    public class CreateFoundationCommand : ExternalEventCommandBase
+    public class CreateFoundationCommand : XExternalEventCommandBase
     {
         private StructFoundationEventHandler H => (StructFoundationEventHandler)Handler;
         public override string CommandName => "struct_create_foundation";

@@ -330,7 +330,7 @@ namespace CEM_RevitMCP_CommandSet.Services.ParentTools
                 var sources = new FilteredElementCollector(ldoc).OfCategory(bic)
                     .WhereElementIsNotElementType().ToElements().ToList();
 
-                using (var tx = new Transaction(doc, "Reconstruct native from link"))
+                using (var tx = new Transaction(doc, "Reconstruir desde el vínculo"))
                 {
                     tx.Start();
 

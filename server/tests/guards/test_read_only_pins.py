@@ -19,6 +19,8 @@ import re
 
 import pytest
 
+from cem_revit_mcp.profile import REVIT
+from cem_revit_mcp.server import ReadOnlyMcpServer
 from cem_revit_mcp.tools import ALL_TOOLS
 
 from .source import RepoSource as S
@@ -77,7 +79,7 @@ class ReadOnly:
             wrong.append("the window does not open on the remembered entry, or NES")
         if re.findall(r"\bservice = (?!files\.ReadChoice)[^;]*;", command) != ["service = signIn.Service;"]:
             wrong.append("the service is not the one the person signed in for")
-        if not re.search(r"CemServiceLoginDialog\.Ask\(base\.Application\.MainWindowHandle, RevitServiceLink\.App, service, detail\);", command):
+        if not re.search(r"CemServiceLoginDialog\.Ask\(base\.Application\.MainWindowHandle, RevitServiceLink\.App, service, link\.NotConnectedBecause\);", command):
             wrong.append("the sign-in is not the library's window")
         if not re.search(r"if \(login\.Answer == CemServiceLoginAnswer\.ReadOnly\) break;", command):
             wrong.append("the default (read-only) answer does not leave the add-in unsigned")
@@ -95,6 +97,14 @@ def test_the_read_only_commands_are_exactly_the_lector_tools():
 
 def test_the_local_socket_gives_its_gate_the_read_only_list_and_its_refusal():
     assert ReadOnly.socket(code(SOCKET), code(COMMANDS)) == []
+
+
+def test_every_message_that_sends_a_person_to_the_button_says_where_it_is():
+    # CEMENGAL/CEM_Workspace#76: the panel too, as the other programs' do; connection.py's is in test_connection.py.
+    press = f"press {REVIT.button} (Cemengal tab, panel CEM_AI) and sign in"
+    assert REVIT.sign_in == f"in Revit, {press}"
+    assert press in ReadOnlyMcpServer.REFUSAL
+    assert press in S.between(code(COMMANDS), "public const string Refusal =", ";\n")
 
 
 def test_the_service_and_its_sign_in_come_from_the_librarys_fixed_list_alone():
@@ -146,7 +156,7 @@ def test_the_socket_check_catches_a_gate_with_another_list(path, old, new):
         (COMMAND, "service = signIn.Service;", "service = signIn.Service; service = CemServiceChoice.Default;"),
         (COMMAND, "files.ReadChoice() ?? CemServiceChoice.Default;", "CemServiceChoice.All[1];"),
         (COMMAND, "if (login.Answer == CemServiceLoginAnswer.ReadOnly) break;", ""),
-        (COMMAND, "CemServiceLoginDialog.Ask(base.Application.MainWindowHandle, RevitServiceLink.App, service, detail);", "OwnWindow.Ask(service);"),
+        (COMMAND, "CemServiceLoginDialog.Ask(base.Application.MainWindowHandle, RevitServiceLink.App, service, link.NotConnectedBecause);", "OwnWindow.Ask(service);"),
     ],
     ids=["variable", "address", "own-entry", "another-service", "not-remembered", "no-default", "own-window"],
 )

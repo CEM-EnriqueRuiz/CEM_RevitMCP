@@ -6,7 +6,7 @@ using CEM_RevitMCP_CommandSet.Services.Core;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Core
 {
-    public class ManageLinePatternCommand : ExternalEventCommandBase
+    public class ManageLinePatternCommand : XExternalEventCommandBase
     {
         private LinePatternEventHandler H => (LinePatternEventHandler)Handler;
         public override string CommandName => "manage_line_pattern";
@@ -18,7 +18,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class ManageFillPatternCommand : ExternalEventCommandBase
+    public class ManageFillPatternCommand : XExternalEventCommandBase
     {
         private FillPatternEventHandler H => (FillPatternEventHandler)Handler;
         public override string CommandName => "manage_fill_pattern";
@@ -30,7 +30,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class SetObjectStylesCommand : ExternalEventCommandBase
+    public class SetObjectStylesCommand : XExternalEventCommandBase
     {
         private ObjectStylesEventHandler H => (ObjectStylesEventHandler)Handler;
         public override string CommandName => "set_object_styles";

@@ -128,7 +128,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                         }
 
                         // 4. Bind to the project
-                        using (Transaction tx = new Transaction(doc, $"Bind Shared Parameter '{info.Name}'"))
+                        using (Transaction tx = new Transaction(doc, $"Añadir parámetro compartido «{info.Name}»"))
                         {
                             tx.Start();
 

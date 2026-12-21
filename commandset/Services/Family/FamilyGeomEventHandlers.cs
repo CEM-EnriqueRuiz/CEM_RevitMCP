@@ -178,7 +178,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Family
                     else res.Warnings.Add($"Material '{Request.Material}' not found in family; left unset.");
                 }
 
-                using (var tx = new Transaction(doc, "Family Extrusion"))
+                using (var tx = new Transaction(doc, "Crear extrusión"))
                 {
                     tx.Start();
 
@@ -251,7 +251,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Family
                 var profile = FamilyGeomHelpers.BuildProfile(Request.Profile, out string w);
                 if (profile == null) throw new ArgumentException(w ?? "invalid profile.");
 
-                using (var tx = new Transaction(doc, "Family Revolution"))
+                using (var tx = new Transaction(doc, "Crear revolución"))
                 {
                     tx.Start();
                     var sp = FamilyGeomHelpers.MakeSketchPlane(doc, Request.Profile[0], Request.Plane);
@@ -310,7 +310,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Family
                 FamilyParameter famParam = fm.get_Parameter(Request.FamilyParameter);
                 if (famParam == null) throw new ArgumentException($"Family parameter '{Request.FamilyParameter}' not found. Create it with family_add_parameter first.");
 
-                using (var tx = new Transaction(doc, "Associate Family Parameter"))
+                using (var tx = new Transaction(doc, "Asociar parámetro de familia"))
                 {
                     tx.Start();
                     fm.AssociateElementParameterToFamilyParameter(elemParam, famParam);
@@ -358,7 +358,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Family
                 if (Request.BubbleEnd == null || Request.FreeEnd == null || Request.CutVectorPoint == null)
                     throw new ArgumentException("bubbleEnd, freeEnd and cutVectorPoint are required.");
 
-                using (var tx = new Transaction(doc, "Add Reference Plane"))
+                using (var tx = new Transaction(doc, "Añadir plano de referencia"))
                 {
                     tx.Start();
                     var view = uiDoc.ActiveView;

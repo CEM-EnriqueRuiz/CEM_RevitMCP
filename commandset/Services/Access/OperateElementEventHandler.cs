@@ -195,7 +195,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Access
                     boundingBox.Max = new XYZ(boundingBox.Max.X + offset, boundingBox.Max.Y + offset, boundingBox.Max.Z + offset);
 
                     // 在3D视图中启用并设置剖切框
-                    using (Transaction trans = new Transaction(doc, "创建剖切框"))
+                    using (Transaction trans = new Transaction(doc, "Crear sección 3D"))
                     {
                         trans.Start();
                         targetView.IsSectionBoxActive = true;
@@ -209,7 +209,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Access
 
                 case ElementOperationType.SetColor:
                     // 将元素设置为指定颜色
-                    using (Transaction trans = new Transaction(doc, "设置元素颜色"))
+                    using (Transaction trans = new Transaction(doc, "Cambiar color de elementos"))
                     {
                         trans.Start();
                         SetElementsColor(doc, elementIds, setting.ColorValue);
@@ -222,7 +222,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Access
 
                 case ElementOperationType.SetTransparency:
                     // 设置元素在当前视图中的透明度
-                    using (Transaction trans = new Transaction(doc, "设置元素透明度"))
+                    using (Transaction trans = new Transaction(doc, "Cambiar transparencia de elementos"))
                     {
                         trans.Start();
 
@@ -247,7 +247,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Access
 
                 case ElementOperationType.Delete:
                     // 删除元素（需要事务）
-                    using (Transaction trans = new Transaction(doc, "删除元素"))
+                    using (Transaction trans = new Transaction(doc, "Borrar elementos"))
                     {
                         trans.Start();
                         doc.Delete(elementIds);
@@ -257,7 +257,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Access
 
                 case ElementOperationType.Hide:
                     // 隐藏元素（需要活动视图和事务）
-                    using (Transaction trans = new Transaction(doc, "隐藏元素"))
+                    using (Transaction trans = new Transaction(doc, "Ocultar elementos"))
                     {
                         trans.Start();
                         doc.ActiveView.HideElements(elementIds);
@@ -267,7 +267,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Access
 
                 case ElementOperationType.TempHide:
                     // 临时隐藏元素（需要活动视图和事务）
-                    using (Transaction trans = new Transaction(doc, "临时隐藏元素"))
+                    using (Transaction trans = new Transaction(doc, "Ocultar elementos temporalmente"))
                     {
                         trans.Start();
                         doc.ActiveView.HideElementsTemporary(elementIds);
@@ -277,7 +277,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Access
 
                 case ElementOperationType.Isolate:
                     // 隔离元素（需要活动视图和事务）
-                    using (Transaction trans = new Transaction(doc, "隔离元素"))
+                    using (Transaction trans = new Transaction(doc, "Aislar elementos"))
                     {
                         trans.Start();
                         doc.ActiveView.IsolateElementsTemporary(elementIds);
@@ -287,7 +287,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Access
 
                 case ElementOperationType.Unhide:
                     // 取消隐藏元素（需要活动视图和事务）
-                    using (Transaction trans = new Transaction(doc, "取消隐藏元素"))
+                    using (Transaction trans = new Transaction(doc, "Mostrar elementos ocultos"))
                     {
                         trans.Start();
                         doc.ActiveView.UnhideElements(elementIds);
@@ -297,7 +297,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Access
 
                 case ElementOperationType.ResetIsolate:
                     // 重置隔离（需要活动视图和事务）
-                    using (Transaction trans = new Transaction(doc, "重置隔离"))
+                    using (Transaction trans = new Transaction(doc, "Restablecer aislamiento"))
                     {
                         trans.Start();
                         doc.ActiveView.DisableTemporaryViewMode(TemporaryViewMode.TemporaryHideIsolate);

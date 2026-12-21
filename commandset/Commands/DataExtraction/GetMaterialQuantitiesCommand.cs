@@ -5,7 +5,7 @@ using RevitMCPSDK.API.Base;
 
 namespace CEM_RevitMCP_CommandSet.Commands.DataExtraction
 {
-    public class GetMaterialQuantitiesCommand : ExternalEventCommandBase
+    public class GetMaterialQuantitiesCommand : XExternalEventCommandBase
     {
         private GetMaterialQuantitiesEventHandler _handler => (GetMaterialQuantitiesEventHandler)Handler;
 

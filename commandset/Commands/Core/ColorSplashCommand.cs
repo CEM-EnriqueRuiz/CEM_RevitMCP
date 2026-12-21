@@ -5,7 +5,7 @@ using CEM_RevitMCP_CommandSet.Services.Core;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Core
 {
-    public class ColorSplashCommand : ExternalEventCommandBase
+    public class ColorSplashCommand : XExternalEventCommandBase
     {
         private ColorSplashEventHandler _handler => (ColorSplashEventHandler)Handler;
 

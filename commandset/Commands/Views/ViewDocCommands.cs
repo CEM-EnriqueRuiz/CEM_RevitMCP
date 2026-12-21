@@ -6,7 +6,7 @@ using CEM_RevitMCP_CommandSet.Services.Views;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Views
 {
-    public class CreateScheduleCommand : ExternalEventCommandBase
+    public class CreateScheduleCommand : XExternalEventCommandBase
     {
         private CreateScheduleEventHandler H => (CreateScheduleEventHandler)Handler;
         public override string CommandName => "create_schedule";
@@ -19,7 +19,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Views
         }
     }
 
-    public class DuplicateViewCommand : ExternalEventCommandBase
+    public class DuplicateViewCommand : XExternalEventCommandBase
     {
         private DuplicateViewEventHandler H => (DuplicateViewEventHandler)Handler;
         public override string CommandName => "duplicate_view";
@@ -31,7 +31,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Views
         }
     }
 
-    public class SetViewPropertiesCommand : ExternalEventCommandBase
+    public class SetViewPropertiesCommand : XExternalEventCommandBase
     {
         private SetViewPropertiesEventHandler H => (SetViewPropertiesEventHandler)Handler;
         public override string CommandName => "set_view_properties";
@@ -43,7 +43,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Views
         }
     }
 
-    public class ApplyFilterToViewCommand : ExternalEventCommandBase
+    public class ApplyFilterToViewCommand : XExternalEventCommandBase
     {
         private ApplyFilterToViewEventHandler H => (ApplyFilterToViewEventHandler)Handler;
         public override string CommandName => "apply_filter_to_view";
@@ -56,7 +56,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Views
         }
     }
 
-    public class PlaceTextCommand : ExternalEventCommandBase
+    public class PlaceTextCommand : XExternalEventCommandBase
     {
         private PlaceTextEventHandler H => (PlaceTextEventHandler)Handler;
         public override string CommandName => "place_text";
@@ -70,7 +70,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Views
         }
     }
 
-    public class CreateFilledRegionCommand : ExternalEventCommandBase
+    public class CreateFilledRegionCommand : XExternalEventCommandBase
     {
         private FilledRegionEventHandler H => (FilledRegionEventHandler)Handler;
         public override string CommandName => "create_filled_region";
@@ -83,7 +83,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Views
         }
     }
 
-    public class CreateRevisionCommand : ExternalEventCommandBase
+    public class CreateRevisionCommand : XExternalEventCommandBase
     {
         private RevisionEventHandler H => (RevisionEventHandler)Handler;
         public override string CommandName => "create_revision";
@@ -95,7 +95,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Views
         }
     }
 
-    public class CreateLegendCommand : ExternalEventCommandBase
+    public class CreateLegendCommand : XExternalEventCommandBase
     {
         private CreateLegendEventHandler H => (CreateLegendEventHandler)Handler;
         public override string CommandName => "create_legend";

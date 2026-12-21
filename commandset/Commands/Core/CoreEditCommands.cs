@@ -7,9 +7,9 @@ using CEM_RevitMCP_CommandSet.Services.Core;
 namespace CEM_RevitMCP_CommandSet.Commands.Core
 {
     // Several thin core-editing commands grouped in one file. Each is its own
-    // ExternalEventCommandBase with its own handler, per the MCP command contract.
+    // XExternalEventCommandBase with its own handler, per the MCP command contract.
 
-    public class DeleteElementsCommand : ExternalEventCommandBase
+    public class DeleteElementsCommand : XExternalEventCommandBase
     {
         private DeleteElementsEventHandler H => (DeleteElementsEventHandler)Handler;
         public override string CommandName => "delete_elements";
@@ -24,7 +24,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class DuplicateTypeCommand : ExternalEventCommandBase
+    public class DuplicateTypeCommand : XExternalEventCommandBase
     {
         private DuplicateTypeEventHandler H => (DuplicateTypeEventHandler)Handler;
         public override string CommandName => "duplicate_type";
@@ -40,7 +40,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class GroupElementsCommand : ExternalEventCommandBase
+    public class GroupElementsCommand : XExternalEventCommandBase
     {
         private GroupElementsEventHandler H => (GroupElementsEventHandler)Handler;
         public override string CommandName => "group_elements";
@@ -55,7 +55,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class UngroupGroupCommand : ExternalEventCommandBase
+    public class UngroupGroupCommand : XExternalEventCommandBase
     {
         private UngroupGroupEventHandler H => (UngroupGroupEventHandler)Handler;
         public override string CommandName => "ungroup_group";
@@ -70,7 +70,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class PinElementsCommand : ExternalEventCommandBase
+    public class PinElementsCommand : XExternalEventCommandBase
     {
         private PinElementsEventHandler H => (PinElementsEventHandler)Handler;
         public override string CommandName => "pin_elements";
@@ -85,7 +85,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class RenameElementCommand : ExternalEventCommandBase
+    public class RenameElementCommand : XExternalEventCommandBase
     {
         private RenameElementEventHandler H => (RenameElementEventHandler)Handler;
         public override string CommandName => "rename_element";

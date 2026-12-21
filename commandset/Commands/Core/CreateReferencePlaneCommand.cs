@@ -6,7 +6,7 @@ using RevitMCPSDK.API.Base;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Core
 {
-    public class CreateReferencePlaneCommand : ExternalEventCommandBase
+    public class CreateReferencePlaneCommand : XExternalEventCommandBase
     {
         private CreateReferencePlaneEventHandler _handler => (CreateReferencePlaneEventHandler)Handler;
 

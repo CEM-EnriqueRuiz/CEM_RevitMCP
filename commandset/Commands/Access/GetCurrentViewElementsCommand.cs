@@ -5,7 +5,7 @@ using RevitMCPSDK.API.Base;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Access
 {
-    public class GetCurrentViewElementsCommand : ExternalEventCommandBase
+    public class GetCurrentViewElementsCommand : XExternalEventCommandBase
     {
         private GetCurrentViewElementsEventHandler _handler => (GetCurrentViewElementsEventHandler)Handler;
 

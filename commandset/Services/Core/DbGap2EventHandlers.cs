@@ -28,7 +28,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                 CurtainGrid grid = ExtractGrid(host);
                 if (grid == null) throw new ArgumentException($"Element {Request.HostId} has no curtain grid (expected a curtain wall or curtain system).");
 
-                using (var tx = new Transaction(doc, "Edit Curtain Grid"))
+                using (var tx = new Transaction(doc, "Editar rejilla de muro cortina"))
                 {
                     tx.Start();
                     foreach (var p in Request.UGridPoints ?? new List<JZPoint>())
@@ -104,7 +104,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                     ? JZPoint.ToXYZ(Request.Center)
                     : (view.CropBox != null ? (view.CropBox.Min + view.CropBox.Max) * 0.5 : XYZ.Zero);
 
-                using (var tx = new Transaction(doc, "Place Image"))
+                using (var tx = new Transaction(doc, "Colocar imagen"))
                 {
                     tx.Start();
                     var typeOpts = new ImageTypeOptions(Request.Path, false, ImageTypeSource.Import);
@@ -168,7 +168,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                 if (ids.Count == 0) throw new ArgumentException("No elements are valid for CreateParts.");
                 res.SourceCount = ids.Count;
 
-                using (var tx = new Transaction(doc, "Create Parts"))
+                using (var tx = new Transaction(doc, "Crear piezas"))
                 {
                     tx.Start();
                     PartUtils.CreateParts(doc, ids);

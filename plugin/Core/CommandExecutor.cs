@@ -4,6 +4,7 @@ using RevitMCPSDK.API.Interfaces;
 using RevitMCPSDK.API.Models.JsonRPC;
 using RevitMCPSDK.Exceptions;
 using System;
+using System.Threading;
 
 namespace CEM_RevitMCP.Core
 {
@@ -19,11 +20,38 @@ namespace CEM_RevitMCP.Core
         }
 
         /// <summary>
+        /// The thread's data slot a command reads its call's closing from: the command set's
+        /// <c>ExternalEventTurn.ClosingSlot</c>, which this add-in cannot reference (it loads the set by reflection).
+        /// </summary>
+        public const string CallClosingSlot = "CEM_RevitMCP.CallClosing";
+
+        /// <summary>
+        /// Runs <paramref name="work"/> with <paramref name="closing"/> in this thread's <see cref="CallClosingSlot"/>,
+        /// and puts back what was there (CEMENGAL/CEM_Workspace#76): a command waiting for Revit gives up, and its write
+        /// never runs, when the connection that brought its call closes before Revit starts it.
+        /// </summary>
+        public static T WithClosing<T>(CancellationToken closing, Func<T> work)
+        {
+            LocalDataStoreSlot slot = Thread.GetNamedDataSlot(CallClosingSlot);
+            object before = Thread.GetData(slot);
+            Thread.SetData(slot, closing);
+            try
+            {
+                return work();
+            }
+            finally
+            {
+                Thread.SetData(slot, before);
+            }
+        }
+
+        /// <summary>
         /// Executes a Revit command declared inside a JSON-RPC request.
         /// </summary>
         /// <param name="request">A JSON-RPC request.</param>
+        /// <param name="closing">Cancelled when the connection that brought it closes (<see cref="WithClosing"/>).</param>
         /// <returns></returns>
-        public string ExecuteCommand(JsonRPCRequest request)
+        public string ExecuteCommand(JsonRPCRequest request, CancellationToken closing = default)
         {
             try
             {
@@ -47,7 +75,7 @@ namespace CEM_RevitMCP.Core
                 // Execute command
                 try
                 {
-                    object result = command.Execute(paramsObject, request.Id);
+                    object result = WithClosing(closing, () => command.Execute(paramsObject, request.Id));
                     _logger.Info("命令 {0} 执行成功\nCommand {0} executed successfully.", request.Method);
 
                     ActionLogger.Log(request.Method, paramsObject, true, DescribeResult(result));

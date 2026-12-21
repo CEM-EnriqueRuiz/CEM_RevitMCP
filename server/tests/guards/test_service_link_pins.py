@@ -8,11 +8,13 @@ only beside its service, the junctions, the fixed list. The add-in's C# runs onl
 pins read its source and hold what the library cannot know:
 1. Revit's values for the library: its folder, its route, its port and its two names, the same as the service's own
    profile (server/cem_revit_mcp/profile.py), and 64 calls at once, so Revit keeps queuing its own commands;
-2. one session for this Revit process, and the words a person reads for each way the link ends;
+2. one session for this Revit process, and why it is not attached, in the words a person reads;
 3. the link starts only from the RevitAuth-gated command, after the licence, and so does the sign-in window; the
    session is saved only there, the one that window returned, and the link goes to the service it was issued for;
-4. only 'Close Server' closes; the connected dialog names the account; Revit's closing ends the link, and the link's
-   handlers in Revit are added once and stay (QA-8 of #68);
+4. a press closes what is attached, whoever has the local port, and with the port alone only «Cerrar la conexión» closes
+   (CEMENGAL/CEM_Workspace#76; what a press does first is ButtonPress, run by plugin/test_runtime.py); the connected
+   dialog names the account; Revit's closing ends the link, also one that never attached, and the link's handlers in Revit
+   are added once and stay (QA-8 of #68);
 5. no build symbol and no CemConnection.props stamp choose a service.
 Each check is a function over text; the tests at the end prove each one catches a violation on a synthetic snippet.
 """
@@ -35,12 +37,24 @@ RETIRED = (
     "plugin/Security/LoopbackListenerOwner.cs", "plugin/Configuration/ServiceAddress.cs",
     "plugin/Configuration/ServiceChoice.cs", "plugin/UI/LoginWindow.cs", "plugin/UI/ConnectedAccount.cs",
 )
+# The ends the person did not ask for.
 ENDS = {
-    "Stopped": "stopped",
-    "SignedInAgain": "replaced by a new sign-in",
-    "SessionExpired": "the CEM session expired: press CEM_RevitMCP and sign in again",
-    "Replaced": "this Revit's session was attached again by a newer link to the service",
+    "SessionExpired": "La sesión de CEM ha caducado.",
+    "Replaced": "Una conexión más nueva de este mismo Revit ocupó su lugar.",
 }
+# Every text of the button's command, in its order; how a press ended is ButtonPress's (plugin/test_runtime.py).
+DIALOGS = [
+    "CEM_RevitMCP",
+    "CEM_RevitMCP está abierto en solo lectura",
+    "Este Revit no está conectado con el servicio RevitMCP. {link.NotConnectedBecause}",
+    "Iniciar sesión",
+    "Conecta este Revit con el servicio, con las herramientas del rol de su cuenta.",
+    "Cerrar la conexión",
+    "Cierra el puerto local: ningún agente podrá usar este Revit.",
+    "No se ha conectado: la sesión guardada de otro servicio no se ha podido borrar ({ex.Path}). ",
+    "Cierre el programa que la tenga abierta y vuelva a pulsar el botón.",
+    "Error: {ex.Message}",
+]
 
 
 def code(path: str) -> str:
@@ -85,25 +99,30 @@ class Link:
         words = dict(re.findall(r'case CemServiceLinkEnd\.(\w+): return "([^"]*)";', link))
         if words != ENDS:
             wrong.append(f"the words of the link's ends changed: {words}")
-        if not re.search(r"EndedBecause => Words\(_link\.EndedBecause\);", link):
-            wrong.append("the command is not told why the link ended in Revit's words")
+        # The last try first: it is newer than an end before it.
+        if '''NotConnectedBecause =>
+            _link.Detail != null ? $"El último intento no conectó ({_link.Detail})." : Words(_link.EndedBecause);''' not in link:
+            wrong.append("the command is not told why this Revit is not attached: the last try, or else how the link ended")
         return wrong
 
     @staticmethod
     def running(link: str) -> list[str]:
         """Each request through the shared dispatch; the document as the label; Revit's closing and Stop end the link."""
         wrong = []
-        if not re.search(r"RunAsync\(string request, CancellationToken stop\) => Task\.FromResult\(Dispatch\(request\)\);", link):
-            wrong.append("a request of the service does not run through the shared dispatch")
+        if not re.search(r"RunAsync\(string request, CancellationToken stop\) => Task\.FromResult\(Dispatch\(request, stop\)\);", link):
+            wrong.append("a request of the service does not run through the shared dispatch, with the link's stop")
         start = S.between(link, "public CemServiceLinkOutcome Start(", "public override void Stop()") if "public CemServiceLinkOutcome Start(" in link else ""
         if not re.search(r"_commandExecutor = executor \?\? throw new ArgumentNullException\(nameof\(executor\)\);", start):
             wrong.append("the link can start without the audited executor")
+        # The closing first: a service that does not answer leaves the session saved, and closing Revit must delete it too
+        # (CEMENGAL/CEM_Workspace#76; that StopAsync does is the library's CemServiceLinkTests).
         if not re.search(
-            r"_link\.SetDocumentAsync\(ActiveDocument\(uiApp\)\)[^;]*;\s*CemServiceLinkOutcome outcome = _link\.StartAsync\(signIn\)\.GetAwaiter\(\)\.GetResult\(\);\s*"
-            r"if \(outcome != CemServiceLinkOutcome\.Connected\) return outcome;\s*HookShutdown\(uiApp\);\s*HookLabel\(uiApp\);",
+            r"HookShutdown\(uiApp\);\s*_link\.SetDocumentAsync\(ActiveDocument\(uiApp\)\)[^;]*;\s*"
+            r"CemServiceLinkOutcome outcome = _link\.StartAsync\(signIn\)\.GetAwaiter\(\)\.GetResult\(\);\s*"
+            r"if \(outcome != CemServiceLinkOutcome\.Connected\) return outcome;\s*HookLabel\(uiApp\);",
             start,
         ):
-            wrong.append("Start does not attach with the sign-in it was given, then hook Revit's closing and its documents")
+            wrong.append("Start does not hook Revit's closing, attach with the sign-in it was given, then hook its documents")
         if not re.search(r"public override void Stop\(\) => _link\.StopAsync\(\)\.GetAwaiter\(\)\.GetResult\(\);", link):
             wrong.append("Stop does not end the link")
         if not re.search(r"class RevitServiceLink : JsonRpcEndpoint\b", link):
@@ -199,20 +218,40 @@ class Link:
         return wrong
 
     @staticmethod
-    def choice(command: str) -> list[str]:
-        """Found live: dismissing the 'not connected' choice closed the server. Only 'Close Server' closes it, only
-        'Sign in' signs in; a dismissal changes nothing, and so does cancelling the login window."""
+    def press(command: str) -> list[str]:
+        """CEMENGAL/CEM_Workspace#76: a second Revit has no local port, the first one's. What a press does first is
+        ButtonPress's, over what this Revit really has; closing is in one place, and says so; the local port is tried once
+        per press, and how it went is what the dialog says."""
         wrong = []
-        if not re.search(r"TaskDialogResult picked = choice\.Show\(\);", command):
-            wrong.append("the choice's answer is not kept")
-        if not re.search(r"if \(picked == TaskDialogResult\.CommandLink2\)\s*\{\s*link\.Stop\(\);\s*local\.Stop\(\);", command):
-            wrong.append("the server closes on something other than 'Close Server'")
-        if not re.search(r"if \(picked != TaskDialogResult\.CommandLink1\) return;", command):
-            wrong.append("a dismissed choice does not leave things as they are")
+        if not re.search(r"ButtonStep step = ButtonPress\.First\(link\.IsRunning, local\.IsRunning\);\s*if \(step == ButtonStep\.Ask\)\s*\{", command):
+            wrong.append("the press does not start from the link and the port this Revit has")
+        if len(re.findall(r"link\.Stop\(\);", command)) != 1 or not re.search(
+            r"if \(step == ButtonStep\.Close\)\s*\{\s*link\.Stop\(\);\s*local\.Stop\(\);\s*TaskDialog\.Show\(Title, ButtonPress\.Closed\);\s*return;\s*\}\s*"
+            r"bool startedHere = step == ButtonStep\.SignIn;",
+            command,
+        ):
+            wrong.append("closing does not end the link and the port in one place, and say it")
+        if not re.search(r"if \(portTried \|\| local\.IsRunning\) return;\s*portTried = true;\s*local\.Initialize\(base\.Application\);\s*local\.Start\(\);", command):
+            wrong.append("a press tries a port another Revit has more than once, loading every command again")
+        if not re.search(r": ButtonPress\.NotConnected\(local\.IsRunning, outcome, serviceUrl, link\.Detail\)\);", command):
+            wrong.append("a press that did not connect does not say what this Revit has")
+        return wrong
+
+    @staticmethod
+    def choice(command: str) -> list[str]:
+        """Found live: dismissing the 'not connected' choice closed the server. Only «Cerrar la conexión» closes it, only
+        «Iniciar sesión» signs in; a dismissal changes nothing, and so does cancelling the login window."""
+        wrong = []
+        if not re.search(
+            r"TaskDialogResult picked = choice\.Show\(\);\s*if \(picked == TaskDialogResult\.CommandLink2\) step = ButtonStep\.Close;\s*"
+            r"else if \(picked != TaskDialogResult\.CommandLink1\) return;\s*\}",
+            command,
+        ) or len(re.findall(r"\bstep = ", command)) != 2:
+            wrong.append("the server closes on something other than «Cerrar la conexión», or a dismissed choice acts")
         if not re.search(r"if \(login\.Answer == CemServiceLoginAnswer\.Cancel\)\s*\{\s*if \(startedHere\) local\.Stop\(\);\s*return;\s*\}", command):
             wrong.append("a cancelled login does not leave things as they were")
-        if not re.search(r"MainContent = link\.EndedBecause \?\? \"\",", command):
-            wrong.append("the choice does not say why the link ended")
+        if not re.search(r"MainContent = \$\"[^\"]*\{link\.NotConnectedBecause\}\"\.TrimEnd\(\),", command):
+            wrong.append("the choice does not say why this Revit is not connected")
         return wrong
 
     @staticmethod
@@ -226,12 +265,13 @@ class Link:
             wrong.append("the command does not start from the saved sign-in and the remembered service, or NES")
         if re.findall(r"link\.Start\(base\.Application, local\.Executor, ([^)]+)\)", command) != ["signIn", "signIn"]:
             wrong.append("the link does not go to the service of the sign-in")
-        if not re.search(r"if \(signIn != null && startedHere\)\s*\{\s*StartLocal\(\);\s*outcome = link\.Start\(", command):
-            wrong.append("'Sign in' reconnects with the saved session instead of opening the window")
-        if not re.search(r"CemServiceLoginDialog\.Ask\(base\.Application\.MainWindowHandle, RevitServiceLink\.App, service, detail\);", command):
+        # A second Revit is never asked first (its port is another's): after a try that did not connect, the window (#76).
+        if not re.search(r"if \(signIn != null && startedHere && link\.Detail == null\)\s*\{\s*StartLocal\(\);\s*outcome = link\.Start\(", command):
+            wrong.append("'Sign in', or a press after a try that did not connect, reconnects with the saved session instead of opening the window")
+        if not re.search(r"CemServiceLoginDialog\.Ask\(base\.Application\.MainWindowHandle, RevitServiceLink\.App, service, link\.NotConnectedBecause\);", command):
             wrong.append("the window does not open on the remembered service, with why the person signs in again")
         if not re.search(
-            r"catch \(CemSavedSessionInUseException ex\)\s*\{\s*TaskDialog\.Show\(\"revitMCP\",[^;]*No se ha conectado[^;]*ex\.Path[^;]*\);\s*"
+            r"catch \(CemSavedSessionInUseException ex\)\s*\{\s*TaskDialog\.Show\(Title,[^;]*No se ha conectado[^;]*ex\.Path[^;]*\);\s*"
             r"if \(startedHere\) local\.Stop\(\);\s*return;\s*\}\s*service = signIn\.Service;\s*StartLocal\(\);\s*outcome = link\.Start\(",
             command,
         ):
@@ -250,18 +290,10 @@ class Link:
             wrong.append("the connected dialog does not name the account, its role and this Revit")
         if not re.search(r"string serviceUrl = service\.ServiceUrl\(RevitServiceLink\.App\);", command):
             wrong.append("the dialogs do not name the service's own address")
-        if "read-only on this PC too" in command:
-            wrong.append("the ambiguous 'read-only on this PC too' wording is back")
-        for said in (
-            "The MCP is on, read-only on this PC; this Revit is not connected to the RevitMCP service.",
-            "Sign in and connect to the service",
-            "Close Server",
-            "Servidor abierto, solo lectura en este equipo: el servicio RevitMCP de {serviceUrl} no responde ({detail}). "
-            "Vuelve a pulsar el botón para iniciar sesión o para elegir otro servicio.",
-            "Open Server, read-only on this PC (default mode, not signed in).",
-        ):
-            if said not in command:
-                wrong.append(f"a text the person reads changed: {said}")
+        # CEMENGAL/CEM_Workspace#76: whatever the person reads is in Spanish, and the title is the button's name.
+        said = re.findall(r'"((?:[^"\\]|\\.)*)"', command)
+        if said != DIALOGS:
+            wrong.append(f"a text the person reads changed: {[text for text in said if text not in DIALOGS] or said}")
         return wrong
 
 
@@ -281,7 +313,7 @@ def test_revits_values_are_the_services_own_profiles():
     assert (product, application) == (REVIT.service_label, REVIT.app)
 
 
-def test_this_revit_is_one_session_and_each_end_of_the_link_keeps_its_words():
+def test_this_revit_is_one_session_and_says_why_it_is_not_attached():
     assert Link.session(code(LINK)) == []
 
 
@@ -301,7 +333,11 @@ def test_only_the_gated_command_signs_in_saves_the_session_and_starts_the_link()
     assert Link.starters(plugin()) == []
 
 
-def test_only_close_server_closes_and_a_dismissed_choice_changes_nothing():
+def test_a_press_closes_what_is_attached_whoever_has_the_local_port():
+    assert Link.press(code(COMMAND)) == []
+
+
+def test_only_closing_the_connection_closes_and_a_dismissed_choice_changes_nothing():
     assert Link.choice(code(COMMAND)) == []
 
 
@@ -309,8 +345,13 @@ def test_the_command_uses_the_remembered_service_and_sign_in_always_reaches_the_
     assert Link.service(code(COMMAND)) == []
 
 
-def test_the_connected_dialog_names_the_account_and_the_texts_are_the_ones_of_the_day_before():
+def test_the_connected_dialog_names_the_account_and_every_text_is_in_spanish():
     assert Link.dialog(code(COMMAND)) == []
+
+
+def test_the_button_says_in_spanish_that_the_local_port_could_not_open():
+    # SocketService.Start's exception, which the command shows after «Error: ».
+    assert '$"El puerto local no se ha abierto: no se ha podido escribir su fichero de token {_token.FilePath} ({ex.Message})."' in code(SOCKET)
 
 
 def test_the_add_ins_close_codes_are_the_services():
@@ -359,11 +400,12 @@ def test_the_values_check_catches_another_application_or_a_link_that_refuses_rev
         ("_instance ?? (_instance = new RevitServiceLink())", "new RevitServiceLink()"),
         ("new CemServiceLink(App, new CemServiceSession(), Files,", "new CemServiceLink(App, Session(), Files,"),
         ("Files = new CemServiceFiles(App);", 'Files = new CemServiceFiles(new CemServiceApp("X", "/x", 1, "X", "X"));'),
-        ('return "stopped";', 'return "closed";'),
-        ('case CemServiceLinkEnd.SessionExpired: return "the CEM session expired: press CEM_RevitMCP and sign in again";', ""),
-        ("EndedBecause => Words(_link.EndedBecause);", "EndedBecause => _link.EndedBecause?.ToString();"),
+        ('return "La sesión de CEM ha caducado.";', 'return "expired";'),
+        ('case CemServiceLinkEnd.SessionExpired: return "La sesión de CEM ha caducado.";', ""),
+        (': Words(_link.EndedBecause);', ': _link.EndedBecause?.ToString();'),
+        ('_link.Detail != null ? $"El último intento no conectó ({_link.Detail})." : Words(_link.EndedBecause);', "Words(_link.EndedBecause) ?? _link.Detail;"),
     ],
-    ids=["public-constructor", "a-link-per-use", "session-per-start", "another-folder", "other-words", "an-end-without-words", "the-enums-name"],
+    ids=["public-constructor", "a-link-per-use", "session-per-start", "another-folder", "other-words", "an-end-without-words", "the-enums-name", "an-older-reason"],
 )
 def test_the_session_check_catches_a_second_session_or_other_words(old, new):
     text = code(LINK)
@@ -374,7 +416,8 @@ def test_the_session_check_catches_a_second_session_or_other_words(old, new):
 @pytest.mark.parametrize(
     "old, new",
     [
-        ("Task.FromResult(Dispatch(request));", "Task.FromResult(_commandExecutor.ExecuteCommand(null));"),
+        ("Task.FromResult(Dispatch(request, stop));", "Task.FromResult(_commandExecutor.ExecuteCommand(null));"),
+        ("Task.FromResult(Dispatch(request, stop));", "Task.FromResult(Dispatch(request, CancellationToken.None));"),
         ("_commandExecutor = executor ?? throw new ArgumentNullException(nameof(executor));", "_commandExecutor = executor;"),
         ("            HookShutdown(uiApp);\n", ""),
         ("            HookLabel(uiApp);\n", ""),
@@ -383,9 +426,9 @@ def test_the_session_check_catches_a_second_session_or_other_words(old, new):
         ("class RevitServiceLink : JsonRpcEndpoint", "class RevitServiceLink"),
         ("_ = _link.SetDocumentAsync(e.Document?.Title);", "_ = Task.CompletedTask;"),
         ("public bool IsRunning => _link.IsRunning;", 'public bool IsRunning => _link.IsRunning;\n        public string Session => Files.ReadSignIn().Token;'),
-        ("Files = new CemServiceFiles(App);", 'Files = new CemServiceFiles(App);\n            _link.Ended += because => TaskDialog.Show("revitMCP", Words(because));'),
+        ("Files = new CemServiceFiles(App);", 'Files = new CemServiceFiles(App);\n            _link.Ended += because => TaskDialog.Show("CEM_RevitMCP", Words(because));'),
     ],
-    ids=["own-dispatch", "no-executor", "closing-ignored", "documents-ignored", "another-sign-in", "stop-keeps-link",
+    ids=["own-dispatch", "stop-not-handed", "no-executor", "closing-ignored", "documents-ignored", "another-sign-in", "stop-keeps-link",
          "no-closing-hook", "label-not-sent", "reads-the-session", "interface-from-another-thread"],
 )
 def test_the_running_check_catches_a_link_that_does_not_end_or_runs_elsewhere(old, new):
@@ -461,11 +504,31 @@ def test_the_starter_check_catches_a_link_off_the_gated_path(change):
 @pytest.mark.parametrize(
     "old, new",
     [
-        ("if (picked != TaskDialogResult.CommandLink1) return;", ""),
-        ("if (picked == TaskDialogResult.CommandLink2)", "if (picked != TaskDialogResult.CommandLink1)"),
+        ("ButtonPress.First(link.IsRunning, local.IsRunning);", "ButtonPress.First(link.IsRunning && local.IsRunning, local.IsRunning);"),
+        ("ButtonPress.First(link.IsRunning, local.IsRunning);", "ButtonPress.First(link.IsRunning, true);"),
+        ("                    link.Stop();\n", ""),
+        ("                    local.Stop();\n                    TaskDialog.Show(Title, ButtonPress.Closed);", "                    TaskDialog.Show(Title, ButtonPress.Closed);"),
+        ("TaskDialog.Show(Title, ButtonPress.Closed);\n", ""),
+        ("if (portTried || local.IsRunning) return;", "if (local.IsRunning) return;"),
+        ("ButtonPress.NotConnected(local.IsRunning, outcome,", "ButtonPress.NotConnected(true, outcome,"),
+    ],
+    ids=["only-with-its-own-port", "port-taken-for-granted", "link-left-on", "port-left-open", "closed-in-silence",
+         "commands-loaded-again", "says-the-port-is-open"],
+)
+def test_the_press_check_catches_a_second_revit_that_does_not_close_or_claims_the_port(old, new):
+    text = code(COMMAND)
+    assert old in text, old
+    assert Link.press(text.replace(old, new)) != []
+
+
+@pytest.mark.parametrize(
+    "old, new",
+    [
+        ("else if (picked != TaskDialogResult.CommandLink1) return;", ""),
+        ("if (picked == TaskDialogResult.CommandLink2) step", "if (picked != TaskDialogResult.CommandLink1) step"),
         ("if (startedHere) local.Stop();\n                        return;\n                    }\n                    if (login.Answer == CemServiceLoginAnswer.ReadOnly)",
          "return;\n                    }\n                    if (login.Answer == CemServiceLoginAnswer.ReadOnly)"),
-        ('MainContent = link.EndedBecause ?? "",', 'MainContent = "",'),
+        ("{link.NotConnectedBecause}", ""),
     ],
     ids=["dismissal-signs-in", "dismissal-closes", "cancel-goes-on", "no-reason"],
 )
@@ -479,19 +542,20 @@ def test_the_choice_check_catches_a_dismissal_that_acts(old, new):
     "old, new",
     [
         ("CemServiceChoice service = files.ReadChoice() ?? CemServiceChoice.Default;", "CemServiceChoice service = CemServiceChoice.Default;"),
-        ("outcome = link.Start(base.Application, local.Executor, signIn);\n                    detail = link.Detail;\n                }\n                while",
-         "outcome = link.Start(base.Application, local.Executor, files.ReadSignIn());\n                    detail = link.Detail;\n                }\n                while"),
-        ("RevitServiceLink.App, service, detail);", "RevitServiceLink.App, CemServiceChoice.Default, detail);"),
-        ("RevitServiceLink.App, service, detail);", "RevitServiceLink.App, service, null);"),
-        ("if (signIn != null && startedHere)", "if (signIn != null)"),
+        ("outcome = link.Start(base.Application, local.Executor, signIn);\n                }\n                while",
+         "outcome = link.Start(base.Application, local.Executor, files.ReadSignIn());\n                }\n                while"),
+        ("RevitServiceLink.App, service, link.NotConnectedBecause);", "RevitServiceLink.App, CemServiceChoice.Default, link.NotConnectedBecause);"),
+        ("RevitServiceLink.App, service, link.NotConnectedBecause);", "RevitServiceLink.App, service, null);"),
+        ("if (signIn != null && startedHere && link.Detail == null)", "if (signIn != null && link.Detail == null)"),
+        ("if (signIn != null && startedHere && link.Detail == null)", "if (signIn != null && startedHere)"),
         ("catch (CemSavedSessionInUseException ex)", "catch (System.IO.FileNotFoundException ex)"),
-        ('TaskDialog.Show("revitMCP",\n                            $"No se ha conectado', '_logger.Info(\n                            $"No se ha conectado'),
+        ('TaskDialog.Show(Title,\n                            $"No se ha conectado', '_logger.Info(\n                            $"No se ha conectado'),
         ("if (startedHere) local.Stop();\n                        return;\n                    }\n                    service = signIn.Service;",
          "if (startedHere) local.Stop();\n                    }\n                    service = signIn.Service;"),
         ("service = signIn.Service;\n", ""),
         ("service = signIn.Service;", "service = CemServiceChoice.ThisComputer;"),
     ],
-    ids=["choice-ignored", "another-sign-in", "window-not-remembered", "no-reason", "sign-in-reconnects", "another-failure",
+    ids=["choice-ignored", "another-sign-in", "window-not-remembered", "no-reason", "sign-in-reconnects", "services-hidden", "another-failure",
          "goes-on-silently", "goes-on-after-message", "service-stale", "service-fixed"],
 )
 def test_the_service_check_catches_a_service_that_is_not_the_persons_choice(old, new):
@@ -507,11 +571,11 @@ def test_the_service_check_catches_a_service_that_is_not_the_persons_choice(old,
         ("CemConnectedAccount.Message(RevitServiceLink.App, serviceUrl, account, link.ThisRevit)", "CemConnectedAccount.Message(RevitServiceLink.App, serviceUrl, account)"),
         ("CemConnectedAccount.Message(RevitServiceLink.App, serviceUrl, account, link.ThisRevit)", "CemConnectedAccount.Message(RevitServiceLink.App, serviceUrl, null, link.ThisRevit)"),
         ("service.ServiceUrl(RevitServiceLink.App);", 'service.Label;'),
-        ("Close Server", "Server closed"),
-        ("no responde ({detail})", "no responde"),
-        ("(default mode, not signed in)", "(default)"),
+        ("Cerrar la conexión", "Close Server"),
+        ("No se ha conectado", "Not connected"),
+        ('Title = "CEM_RevitMCP"', 'Title = "revitMCP"'),
     ],
-    ids=["old-wording", "this-revit-missing", "account-missing", "no-address", "close-text", "unreachable-text", "default-text"],
+    ids=["old-wording", "this-revit-missing", "account-missing", "no-address", "close-text", "not-saved-text", "title"],
 )
 def test_the_dialog_check_catches_a_dialog_without_the_account_or_another_text(old, new):
     text = code(COMMAND)

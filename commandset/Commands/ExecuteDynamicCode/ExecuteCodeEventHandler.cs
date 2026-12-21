@@ -81,7 +81,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.ExecuteDynamicCode
                 }
                 else
                 {
-                    using (var transaction = new Transaction(doc, "执行AI代码"))
+                    using (var transaction = new Transaction(doc, "Ejecutar código de la IA"))
                     {
                         transaction.Start();
                         transactionStarted = true;

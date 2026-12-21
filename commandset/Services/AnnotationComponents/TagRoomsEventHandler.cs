@@ -197,7 +197,7 @@ namespace CEM_RevitMCP_CommandSet.Services.AnnotationComponents
                     }
                 }
 
-                using (Transaction tran = new Transaction(_doc, "Tag Rooms"))
+                using (Transaction tran = new Transaction(_doc, "Etiquetar habitaciones"))
                 {
                     // Set up failure handling to completely suppress any room-related warnings
                     FailureHandlingOptions failureOptions = tran.GetFailureHandlingOptions();
@@ -334,7 +334,7 @@ namespace CEM_RevitMCP_CommandSet.Services.AnnotationComponents
             }
             catch (Exception ex)
             {
-                TaskDialog.Show("Error", $"Error tagging rooms: {ex.Message}");
+                TaskDialog.Show("CEM_RevitMCP", $"No se han podido etiquetar las habitaciones: {ex.Message}");
                 TaggingResults = new
                 {
                     success = false,

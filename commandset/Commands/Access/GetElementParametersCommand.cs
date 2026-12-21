@@ -9,7 +9,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Access
     /// <summary>
     ///     Reads parameters from elements (read-back companion to set_element_parameters).
     /// </summary>
-    public class GetElementParametersCommand : ExternalEventCommandBase
+    public class GetElementParametersCommand : XExternalEventCommandBase
     {
         private GetElementParametersEventHandler _handler => (GetElementParametersEventHandler)Handler;
 

@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Access
 {
-    public class GetSelectedElementsCommand : ExternalEventCommandBase
+    public class GetSelectedElementsCommand : XExternalEventCommandBase
     {
         private static readonly object _executionLock = new object();
         private GetSelectedElementsEventHandler _handler => (GetSelectedElementsEventHandler)Handler;

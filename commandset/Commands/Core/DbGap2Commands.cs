@@ -6,7 +6,7 @@ using CEM_RevitMCP_CommandSet.Services.Core;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Core
 {
-    public class EditCurtainGridCommand : ExternalEventCommandBase
+    public class EditCurtainGridCommand : XExternalEventCommandBase
     {
         private EditCurtainGridEventHandler H => (EditCurtainGridEventHandler)Handler;
         public override string CommandName => "edit_curtain_grid";
@@ -19,7 +19,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class PlaceImageCommand : ExternalEventCommandBase
+    public class PlaceImageCommand : XExternalEventCommandBase
     {
         private PlaceImageEventHandler H => (PlaceImageEventHandler)Handler;
         public override string CommandName => "place_image";
@@ -32,7 +32,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class CreatePartsCommand : ExternalEventCommandBase
+    public class CreatePartsCommand : XExternalEventCommandBase
     {
         private CreatePartsEventHandler H => (CreatePartsEventHandler)Handler;
         public override string CommandName => "create_parts";

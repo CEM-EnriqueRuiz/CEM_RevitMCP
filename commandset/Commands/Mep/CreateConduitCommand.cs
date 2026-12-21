@@ -6,7 +6,7 @@ using CEM_RevitMCP_CommandSet.Services.Mep;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Mep
 {
-    public class CreateConduitCommand : ExternalEventCommandBase
+    public class CreateConduitCommand : XExternalEventCommandBase
     {
         private CreateConduitEventHandler _handler => (CreateConduitEventHandler)Handler;
 

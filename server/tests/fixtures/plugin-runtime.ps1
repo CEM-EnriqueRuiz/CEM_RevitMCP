@@ -3,7 +3,7 @@
 # CEMENGAL/CEM_Workspace#68 the token's file is written by CEM_CSharpExtended.Connection.Service.dll, which the add-in
 # ships beside its own DLL: it is loaded from there, as Revit loads it, and writes under a scratch folder
 # (<Root>\Cemengal\RevitMCP, the folder the add-in names). Loads the built net48 DLLs into Windows PowerShell and prints
-# one JSON object. The tokens are random and never printed.
+# one JSON object. The tokens are random and never printed. And what a press of the button does first and says (ButtonPress).
 param(
   [Parameter(Mandatory = $true)][string]$Dll,
   [Parameter(Mandatory = $true)][string]$Root,
@@ -85,6 +85,25 @@ $library = [Reflection.Assembly]::LoadFrom((Join-Path (Split-Path $Dll) 'CEM_CSh
 $app = $asm.GetType('CEM_RevitMCP.Core.RevitServiceLink').GetField('App', $static).GetValue($null)
 $result.app = [ordered]@{ folder = $app.Folder; route = $app.RoutePrefix; port = $app.LocalPort; product = $app.Product; application = $app.Application }
 $result.calls = $asm.GetType('CEM_RevitMCP.Core.RevitServiceLink').GetField('ConcurrentCalls', $static).GetValue($null)
+
+# --- The button: what a press does first, by whether this Revit is attached and whether the local port is its own, and what
+# it says when it did not connect. As char codes: Windows PowerShell prints in the console's code page.
+$button = $asm.GetType('CEM_RevitMCP.Core.ButtonPress')
+if ($button) {
+  $result.press = [ordered]@{}
+  foreach ($attached in $true, $false) {
+    foreach ($port in $true, $false) { $result.press["$attached,$port"] = [string]$button.GetMethod('First').Invoke($null, @($attached, $port)) }
+  }
+  $outcomes = $library.GetType('CEM_CSharpExtended.Connection.Service.CemServiceLinkOutcome')
+  $result.said = [ordered]@{ closed = [int[]][char[]]$button.GetField('Closed').GetValue($null) }
+  foreach ($port in $true, $false) {
+    foreach ($outcome in 'Unreachable', 'SignInNeeded') {
+      $text = $button.GetMethod('NotConnected').Invoke($null, @($port, [Enum]::Parse($outcomes, $outcome), 'https://servicio', 'motivo'))
+      $result.said["$(if ($port) { 'port' } else { 'none' }),$outcome"] = [int[]][char[]]$text
+    }
+  }
+}
+
 $folderType = $library.GetType('CEM_CSharpExtended.Connection.Service.CemProtectedFolder')
 $instance = [Reflection.BindingFlags]'NonPublic, Public, Instance'
 $scratch = $folderType.GetConstructor($instance, $null, [type[]]@([string], [string]), $null)

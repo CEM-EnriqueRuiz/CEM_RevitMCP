@@ -404,7 +404,7 @@ namespace CEM_RevitMCP_CommandSet.Utils
 
                 if (view3D == null)
                 {
-                    using (Transaction trans = new Transaction(doc, "Create 3D View"))
+                    using (Transaction trans = new Transaction(doc, "Crear vista 3D"))
                     {
                         trans.Start();
                         ViewFamilyType vft = new FilteredElementCollector(doc)
@@ -422,7 +422,7 @@ namespace CEM_RevitMCP_CommandSet.Utils
 
                 if (view3D == null)
                 {
-                    TaskDialog.Show("错误", "无法创建或获取3D视图");
+                    TaskDialog.Show("CEM_RevitMCP", "No se ha podido crear ni encontrar una vista 3D.");
                     return null;
                 }
 
@@ -481,7 +481,7 @@ namespace CEM_RevitMCP_CommandSet.Utils
             }
             catch (Exception ex)
             {
-                TaskDialog.Show("错误", $"获取最近面时发生错误：{ex.Message}");
+                TaskDialog.Show("CEM_RevitMCP", $"No se ha podido buscar la cara más cercana: {ex.Message}");
                 return null;
             }
         }
@@ -521,7 +521,7 @@ namespace CEM_RevitMCP_CommandSet.Utils
 
                 if (view3D == null)
                 {
-                    using (Transaction trans = new Transaction(doc, "Create 3D View"))
+                    using (Transaction trans = new Transaction(doc, "Crear vista 3D"))
                     {
                         trans.Start();
                         ViewFamilyType vft = new FilteredElementCollector(doc)
@@ -539,7 +539,7 @@ namespace CEM_RevitMCP_CommandSet.Utils
 
                 if (view3D == null)
                 {
-                    TaskDialog.Show("错误", "无法创建或获取3D视图");
+                    TaskDialog.Show("CEM_RevitMCP", "No se ha podido crear ni encontrar una vista 3D.");
                     return null;
                 }
 
@@ -604,7 +604,7 @@ namespace CEM_RevitMCP_CommandSet.Utils
             }
             catch (Exception ex)
             {
-                TaskDialog.Show("错误", $"获取最近宿主元素时发生错误：{ex.Message}");
+                TaskDialog.Show("CEM_RevitMCP", $"No se ha podido buscar el anfitrión más cercano: {ex.Message}");
                 return null;
             }
         }
@@ -698,7 +698,7 @@ namespace CEM_RevitMCP_CommandSet.Utils
 
             if (solidFill == null)
             {
-                TaskDialog.Show("错误", "未找到实心填充图案");
+                TaskDialog.Show("CEM_RevitMCP", "No se ha encontrado ningún patrón de relleno sólido.");
                 return;
             }
 

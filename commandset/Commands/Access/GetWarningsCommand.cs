@@ -8,7 +8,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Access
     /// <summary>
     ///     Returns the model's warnings (Document.GetWarnings) grouped and summarized.
     /// </summary>
-    public class GetWarningsCommand : ExternalEventCommandBase
+    public class GetWarningsCommand : XExternalEventCommandBase
     {
         private GetWarningsEventHandler _handler => (GetWarningsEventHandler)Handler;
 

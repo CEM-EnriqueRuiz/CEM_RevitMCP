@@ -58,7 +58,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                 var segs = DbGapHelpers.BuildSegments(Request.Points, Request.Closed, res.Warnings);
                 if (segs.Count == 0) throw new ArgumentException("No valid segments from points.");
 
-                using (var tx = new Transaction(doc, "Create Model Lines"))
+                using (var tx = new Transaction(doc, "Crear líneas de modelo"))
                 {
                     tx.Start();
                     var sp = DbGapHelpers.MakeSketchPlane(doc, Request.Points[0], Request.Plane);
@@ -121,7 +121,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                     if (style == null) res.Warnings.Add($"Line style '{Request.LineStyleName}' not found; using default.");
                 }
 
-                using (var tx = new Transaction(doc, "Create Detail Lines"))
+                using (var tx = new Transaction(doc, "Crear líneas de detalle"))
                 {
                     tx.Start();
                     foreach (var line in segs)
@@ -181,7 +181,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                 if (solid == null) throw new ArgumentException("Could not build geometry; check shape/min/max/profile.");
 
                 DirectShape ds;
-                using (var tx = new Transaction(doc, "Create Direct Shape"))
+                using (var tx = new Transaction(doc, "Crear forma directa"))
                 {
                     tx.Start();
                     ds = DirectShape.CreateElement(doc, catId);
@@ -273,7 +273,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                 XYZ end = Request.End != null ? JZPoint.ToXYZ(Request.End) : bend + new XYZ(2, 0, 0);
 
                 SpotDimension sd;
-                using (var tx = new Transaction(doc, "Create Spot Dimension"))
+                using (var tx = new Transaction(doc, "Crear cota de punto"))
                 {
                     tx.Start();
                     bool coord = (Request.Kind ?? "elevation").Trim().Equals("coordinate", StringComparison.OrdinalIgnoreCase);
@@ -354,7 +354,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                 if (namingCat == ElementId.InvalidElementId) throw new InvalidOperationException("No category available for the assembly.");
 
                 AssemblyInstance asm;
-                using (var tx = new Transaction(doc, "Create Assembly"))
+                using (var tx = new Transaction(doc, "Crear montaje"))
                 {
                     tx.Start();
                     if (!AssemblyInstance.IsValidNamingCategory(doc, namingCat, ids))
@@ -366,7 +366,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                 // Naming may require a separate transaction after creation regenerates.
                 if (!string.IsNullOrWhiteSpace(Request.Name))
                 {
-                    using (var tx = new Transaction(doc, "Name Assembly"))
+                    using (var tx = new Transaction(doc, "Nombrar montaje"))
                     {
                         tx.Start();
                         try { asm.AssemblyTypeName = Request.Name; } catch { res.Warnings.Add($"Could not set name '{Request.Name}'."); }
@@ -436,7 +436,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                 if (segs == 0) throw new ArgumentException("No valid segments.");
 
                 ElementId gridId;
-                using (var tx = new Transaction(doc, "Create Multi-Segment Grid"))
+                using (var tx = new Transaction(doc, "Crear rejilla de varios segmentos"))
                 {
                     tx.Start();
                     gridId = MultiSegmentGrid.Create(doc, gridType.Id, loop, doc.ActiveView?.SketchPlane?.Id ?? ElementId.InvalidElementId);

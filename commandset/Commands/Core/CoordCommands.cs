@@ -6,7 +6,7 @@ using CEM_RevitMCP_CommandSet.Services.Core;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Core
 {
-    public class ManageWorksetsCommand : ExternalEventCommandBase
+    public class ManageWorksetsCommand : XExternalEventCommandBase
     {
         private ManageWorksetsEventHandler H => (ManageWorksetsEventHandler)Handler;
         public override string CommandName => "coord_manage_worksets";
@@ -18,7 +18,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class LinkModelCommand : ExternalEventCommandBase
+    public class LinkModelCommand : XExternalEventCommandBase
     {
         private LinkModelEventHandler H => (LinkModelEventHandler)Handler;
         public override string CommandName => "coord_link_model";
@@ -30,7 +30,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class PurgeUnusedCommand : ExternalEventCommandBase
+    public class PurgeUnusedCommand : XExternalEventCommandBase
     {
         private PurgeUnusedEventHandler H => (PurgeUnusedEventHandler)Handler;
         public override string CommandName => "coord_purge_unused";
@@ -42,7 +42,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class AuditModelCommand : ExternalEventCommandBase
+    public class AuditModelCommand : XExternalEventCommandBase
     {
         private AuditModelEventHandler H => (AuditModelEventHandler)Handler;
         public override string CommandName => "coord_audit_model";
@@ -54,7 +54,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class ManagePhasesCommand : ExternalEventCommandBase
+    public class ManagePhasesCommand : XExternalEventCommandBase
     {
         private ManagePhasesEventHandler H => (ManagePhasesEventHandler)Handler;
         public override string CommandName => "coord_manage_phases";

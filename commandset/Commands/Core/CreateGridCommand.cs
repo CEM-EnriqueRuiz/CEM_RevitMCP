@@ -6,7 +6,7 @@ using RevitMCPSDK.API.Base;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Core
 {
-    public class CreateGridCommand : ExternalEventCommandBase
+    public class CreateGridCommand : XExternalEventCommandBase
     {
         private CreateGridEventHandler _handler => (CreateGridEventHandler)Handler;
 

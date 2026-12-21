@@ -30,7 +30,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Views
                 ElementId tbId = ResolveTitleBlock();
 
                 ViewSheet sheet;
-                using (var tx = new Transaction(doc, "Create Sheet"))
+                using (var tx = new Transaction(doc, "Crear plano"))
                 {
                     tx.Start();
                     sheet = ViewSheet.Create(doc, tbId);

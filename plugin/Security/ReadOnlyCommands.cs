@@ -21,7 +21,7 @@ namespace CEM_RevitMCP.Security
         public const int ErrorCode = -33201;
 
         public const string Refusal =
-            "Read-only on this PC: this command changes the model. In Revit, press CEM_RevitMCP (Cemengal tab) and sign in with your CEM account; your role's tools are then on the RevitMCP service.";
+            "Read-only on this PC: this command changes the model. In Revit, press CEM_RevitMCP (Cemengal tab, panel CEM_AI) and sign in with your CEM account; your role's tools are then on the RevitMCP service.";
 
         /// <summary>The list, for the local socket's gate (<see cref="Core.SocketService"/>), which compares exactly.</summary>
         public static IEnumerable<string> All => Names;

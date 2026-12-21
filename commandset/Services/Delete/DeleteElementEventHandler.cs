@@ -54,12 +54,12 @@ namespace CEM_RevitMCP_CommandSet.Services.Delete
                 }
                 if (invalidIds.Count > 0)
                 {
-                    TaskDialog.Show("警告", $"以下ID无效或元素不存在：{string.Join(", ", invalidIds)}");
+                    TaskDialog.Show("CEM_RevitMCP", $"Estos ID no son válidos o su elemento no existe: {string.Join(", ", invalidIds)}");
                 }
                 // 如果有可删除的元素，则执行删除
                 if (elementIdsToDelete.Count > 0)
                 {
-                    using (var transaction = new Transaction(doc, "Delete Elements"))
+                    using (var transaction = new Transaction(doc, "Borrar elementos"))
                     {
                         transaction.Start();
 
@@ -73,13 +73,13 @@ namespace CEM_RevitMCP_CommandSet.Services.Delete
                 }
                 else
                 {
-                    TaskDialog.Show("错误", "没有有效的元素可以删除");
+                    TaskDialog.Show("CEM_RevitMCP", "No hay ningún elemento válido que borrar.");
                     IsSuccess = false;
                 }
             }
             catch (Exception ex)
             {
-                TaskDialog.Show("错误", "删除元素失败: " + ex.Message);
+                TaskDialog.Show("CEM_RevitMCP", $"No se han podido borrar los elementos: {ex.Message}");
                 IsSuccess = false;
             }
             finally

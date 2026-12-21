@@ -17,7 +17,7 @@ namespace CEM_RevitMCP.Core
     /// <item>one session for this Revit process (CEMENGAL/CEM_Workspace#59);</item>
     /// <item>the execution: each request runs through the same dispatch as the local socket
     /// (<see cref="JsonRpcEndpoint.Dispatch"/>), so it reaches the audit log;</item>
-    /// <item>Revit's events: the active document's title is the session's label, and Revit's closing ends the link;</item>
+    /// <item>Revit's events: the active document's title is the session's label, and Revit's closing ends the link, attached or not;</item>
     /// <item>the words a person reads when the link ended.</item>
     /// </list>
     /// </summary>
@@ -65,18 +65,20 @@ namespace CEM_RevitMCP.Core
         /// <summary>How the connected dialog names this Revit (#59), as the person's MCP client lists it.</summary>
         public string ThisRevit => _link.Description;
 
-        /// <summary>Why the link last ended, for the ribbon command to say; null while it runs or before it ever did.</summary>
-        public string EndedBecause => Words(_link.EndedBecause);
+        /// <summary>
+        /// Why this Revit is not attached, for the person to read: its last start did not connect, which is newer, or else the
+        /// link ended by itself; null when neither (CEMENGAL/CEM_Workspace#76).
+        /// </summary>
+        public string NotConnectedBecause =>
+            _link.Detail != null ? $"El último intento no conectó ({_link.Detail})." : Words(_link.EndedBecause);
 
-        /// <summary>The words of each end, the ones the add-in has always shown.</summary>
+        /// <summary>The words of each end the person did not ask for, in Spanish, as every text a person reads.</summary>
         public static string Words(CemServiceLinkEnd? because)
         {
             switch (because)
             {
-                case CemServiceLinkEnd.Stopped: return "stopped";
-                case CemServiceLinkEnd.SignedInAgain: return "replaced by a new sign-in";
-                case CemServiceLinkEnd.SessionExpired: return "the CEM session expired: press CEM_RevitMCP and sign in again";
-                case CemServiceLinkEnd.Replaced: return "this Revit's session was attached again by a newer link to the service";
+                case CemServiceLinkEnd.SessionExpired: return "La sesión de CEM ha caducado.";
+                case CemServiceLinkEnd.Replaced: return "Una conexión más nueva de este mismo Revit ocupó su lugar.";
                 default: return null;
             }
         }
@@ -88,10 +90,12 @@ namespace CEM_RevitMCP.Core
         public CemServiceLinkOutcome Start(UIApplication uiApp, CommandExecutor executor, CemServiceSignIn signIn)
         {
             _commandExecutor = executor ?? throw new ArgumentNullException(nameof(executor));
+            // Before the start, not once attached: when the service does not answer, the session the person signed in with is
+            // already saved, and closing Revit deletes it too (CEMENGAL/CEM_Workspace#76).
+            HookShutdown(uiApp);
             _link.SetDocumentAsync(ActiveDocument(uiApp)).GetAwaiter().GetResult();
             CemServiceLinkOutcome outcome = _link.StartAsync(signIn).GetAwaiter().GetResult();
             if (outcome != CemServiceLinkOutcome.Connected) return outcome;
-            HookShutdown(uiApp);
             HookLabel(uiApp);
             return outcome;
         }
@@ -99,7 +103,7 @@ namespace CEM_RevitMCP.Core
         public override void Stop() => _link.StopAsync().GetAwaiter().GetResult();
 
         // One request of the service: the envelope the library read and wrote again, never the text it received.
-        private Task<string> RunAsync(string request, CancellationToken stop) => Task.FromResult(Dispatch(request));
+        private Task<string> RunAsync(string request, CancellationToken stop) => Task.FromResult(Dispatch(request, stop));
 
         // #59: the active document's title, read on Revit's thread (Start, the events); null when none is open.
         private static string ActiveDocument(UIApplication uiApp)

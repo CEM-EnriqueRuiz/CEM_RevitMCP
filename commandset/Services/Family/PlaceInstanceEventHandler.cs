@@ -41,7 +41,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Family
                 StructuralType st = McpFamilyUtils.ParseStructuralType(Request.StructuralType);
                 double rot = Request.Rotation * Math.PI / 180.0;
 
-                using (var tx = new Transaction(doc, "Place Family Instance"))
+                using (var tx = new Transaction(doc, "Colocar ejemplar de familia"))
                 {
                     tx.Start();
                     if (!symbol.IsActive) { symbol.Activate(); doc.Regenerate(); }

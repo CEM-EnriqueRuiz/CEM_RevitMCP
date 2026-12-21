@@ -111,7 +111,7 @@ server/cem_revit_mcp/tools/<domain>.py   RevitTool(name="my_command", descriptio
                                   call → RevitConnection.call("my_command", params)
         │  TCP JSON-RPC :8080
         ▼
-commandset/Commands/<Domain>/MyCommand.cs    : ExternalEventCommandBase — parse JObject, raise event, wait
+commandset/Commands/<Domain>/MyCommand.cs    : XExternalEventCommandBase — parse JObject, raise event, wait
 commandset/Services/<Domain>/MyEventHandler.cs: IExternalEventHandler   — do Revit work on the UI thread
 commandset/Models/<Domain>/MyModels.cs        : request/result DTOs ([JsonProperty])
         │  registered in
@@ -123,15 +123,24 @@ The three names that MUST be identical: the Python `RevitTool` `name`, the C# `C
 and the `command.json` `commandName`.
 
 > **Why the EventHandler dance:** the socket receives the request on a background thread; the Revit API only
-> runs on the UI thread. `ExternalEventCommandBase` raises a Revit `ExternalEvent` and blocks until
-> `IExternalEventHandler.Execute(UIApplication)` runs on the UI thread and signals back. **Never call the
-> Revit API directly from the command's `Execute` — always through the handler.**
+> runs on the UI thread. `XExternalEventCommandBase` (the SDK's `ExternalEventCommandBase`, mirrored) raises a
+> Revit `ExternalEvent` and blocks until `IExternalEventHandler.Execute(UIApplication)` runs on the UI thread and
+> signals back. **Never call the Revit API directly from the command's `Execute` — always through the handler.**
+>
+> **What Revit has not started never runs** (CEMENGAL/CEM_Workspace#76): the base waits through an `ExternalEventTurn`
+> (`commandset/Utils`). When the command's time runs out, or the connection that brought the call closes (the person
+> pressed the button), before Revit starts the handler, it is given up: the call ends (`TimeoutException` from the
+> command, or `OperationCanceledException` «Not run: …») and the handler never runs, even if Revit is free later. What
+> Revit already runs finishes. A newer call of the same tool replaces an older one Revit has not started (they share the
+> handler's parameters). The add-in hands each call its connection's closing (`CommandExecutor.WithClosing`). Derive
+> from `XExternalEventCommandBase`, never from the SDK's base; never raise or wait for a handler yourself
+> (`guards/test_external_event_pins.py`).
 
 ### Canonical templates
 
 **Command** (compact modern style, see `Commands/Struct/StructCommands.cs`, `Commands/ParentTools/…`):
 ```csharp
-public class MyCommand : ExternalEventCommandBase
+public class MyCommand : XExternalEventCommandBase
 {
     private MyEventHandler H => (MyEventHandler)Handler;
     public override string CommandName => "my_command";
@@ -148,7 +157,10 @@ public class MyCommand : ExternalEventCommandBase
 ```
 
 **EventHandler** — `IExternalEventHandler, IWaitableExternalEventHandler`; owns its own `Transaction`;
-returns `AIResult<T>` with a rich `Message`; signals `_resetEvent.Set()` in `finally`.
+returns `AIResult<T>` with a rich `Message`; signals `_resetEvent.Set()` in `finally`. Its `Transaction` (or
+`TransactionGroup`) is named in Spanish, short and with its action (`"Crear muro"`, `"Borrar elementos"`): Revit's
+Undo menu shows it to the person. Add it to `guards/test_undo_names_in_spanish.py`, which refuses Chinese and the old
+English names.
 
 **Python tool** — its JSON Schema mirrors the C# DTO field-for-field (describe **every** field — the LLM reads
 them); a `RevitTool` in the domain module's `TOOLS`.
@@ -164,7 +176,7 @@ them); a `RevitTool` in the domain module's `TOOLS`.
 8. **`verb_noun` snake_case**, domain-prefixed for non-core.
 
 ### Build & deploy checklist (per batch)
-1. `dotnet build commandset\CEM_RevitMCP_CommandSet.csproj -c "Debug R24" -p:Platform=x64` (`-p:CemRibbonHostBuild=true` to compile without deploying).
+1. `dotnet build commandset\CEM_RevitMCP_CommandSet.csproj -c "Debug R24" -p:Platform=x64` (`-p:CemRibbonHostBuild=true -p:DeployRevitAddin=false` to compile without deploying: the first alone still lets CEM_Rules and CEM_SwapManager, which the set references, deploy themselves to Revit's Addins folder).
 2. Add `command.json` entries; add a `RevitTool` in `server/cem_revit_mcp/tools/<domain>.py`; run the tests (`cd server; .venv\Scripts\python.exe -m pytest -q`).
 3. Rebuild CEM_RibbonUI **with Revit closed** (it stages `Commands\` + `commandRegistry.json` next to the plugin and deploys). A locked-DLL `MSB3231` here = the deploy step, not a code error.
 4. In Revit click **CEM_RevitMCP** to start the server; point the MCP client at `server\.venv\Scripts\python.exe -m cem_revit_mcp`.
@@ -269,8 +281,9 @@ warrants it (LLM tool-selection degrades with very large undifferentiated lists)
 
 (Claude Code CLI, read-only default: `claude mcp add cem-revitmcp-default -- "<checkout>\server\.venv\Scripts\python.exe" -m cem_revit_mcp`.)
 
-**Start Revit side:** open a project → Cemengal ribbon → **CEM_RevitMCP** (says "Open Server" → listens on :8080
-and loads the background commands). Leave the project active.
+**Start Revit side:** open a project → Cemengal ribbon → **CEM_RevitMCP** (says «Puerto local abierto…» or «Conectado…» → listens on :8080
+and loads the background commands). Leave the project active. With another Revit already on :8080, this one is reached
+through the service only: sign in. Pressing it again closes whatever this Revit has open.
 
 **Run, in order** (read-only first):
 - A. `get_warnings`; `family_get_types` (OST_Doors); `get_element_parameters` of a selected element.
@@ -281,7 +294,7 @@ and loads the background commands). Leave the project active.
 family-editor tools succeed in an .rfa and fail clearly in a project. Afterwards `%TEMP%\Cemengal\RevitMCP\actions-*.jsonl`
 should show `family_*`/`arch_*` calls rather than `send_code_to_revit`.
 
-**Triage:** "connect to revit client failed" → server not started / wrong port. Tools missing → your CEM role doesn't reach
+**Triage:** "Cannot reach Revit at 127.0.0.1:8080" → CEM_RevitMCP not pressed in Revit / wrong port. Tools missing → your CEM role doesn't reach
 them, the read-only default (26 tools), or a client on upstream's npm package (use the local Python server). "Command not found" → registry not
 deployed / name mismatch. "No <X>Type available" → project lacks that type. 0 commands loaded → rebuild
 CEM_RibbonUI **with Revit closed**.

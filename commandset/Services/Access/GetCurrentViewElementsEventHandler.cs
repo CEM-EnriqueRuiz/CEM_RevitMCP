@@ -162,7 +162,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Access
             }
             catch (Exception ex)
             {
-                TaskDialog.Show("error", ex.Message);
+                TaskDialog.Show("CEM_RevitMCP", $"No se han podido leer los elementos de la vista: {ex.Message}");
             }
             finally
             {

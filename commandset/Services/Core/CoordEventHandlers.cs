@@ -58,7 +58,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                         }
                         else
                         {
-                            using (var tx = new Transaction(doc, "Create Workset"))
+                            using (var tx = new Transaction(doc, "Crear subproyecto"))
                             {
                                 tx.Start();
                                 var ws = Workset.Create(doc, Request.Name);
@@ -87,7 +87,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                             var ws = GetUserWorksets().FirstOrDefault(w => w.Name.Equals(Request.Name, StringComparison.OrdinalIgnoreCase));
                             if (ws == null) throw new ArgumentException($"Workset '{Request.Name}' not found.");
                             res.WorksetId = ws.Id.IntegerValue;
-                            using (var tx = new Transaction(doc, "Assign Workset"))
+                            using (var tx = new Transaction(doc, "Asignar subproyecto"))
                             {
                                 tx.Start();
                                 foreach (var idVal in Request.ElementIds ?? new List<long>())
@@ -190,7 +190,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                 throw new ArgumentException($"path '{Request.Path}' does not exist.");
 
             string ext = System.IO.Path.GetExtension(Request.Path).ToLowerInvariant();
-            using (var tx = new Transaction(doc, "Load Link"))
+            using (var tx = new Transaction(doc, "Cargar vínculo"))
             {
                 tx.Start();
                 if (ext == ".rvt")
@@ -237,7 +237,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                 case "reload": type.Reload(); break;
                 case "unload": type.Unload(null); break;
                 case "remove":
-                    using (var tx = new Transaction(doc, "Remove Link"))
+                    using (var tx = new Transaction(doc, "Quitar vínculo"))
                     {
                         tx.Start();
                         doc.Delete(type.Id);
@@ -306,7 +306,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
 
                 if (!Request.DryRun && unused.Count > 0)
                 {
-                    using (var tx = new Transaction(doc, "Purge Unused"))
+                    using (var tx = new Transaction(doc, "Limpiar no utilizados"))
                     {
                         tx.Start();
                         try
@@ -456,7 +456,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                     bool clearDemo = Request.PhaseDemolished?.Trim().Equals("None", StringComparison.OrdinalIgnoreCase) == true;
                     ElementId demoId = clearDemo ? ElementId.InvalidElementId : ResolvePhaseId(Request.PhaseDemolished);
 
-                    using (var tx = new Transaction(doc, "Set Element Phase"))
+                    using (var tx = new Transaction(doc, "Cambiar fase de elementos"))
                     {
                         tx.Start();
                         foreach (var idVal in Request.ElementIds)

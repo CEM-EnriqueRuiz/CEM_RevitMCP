@@ -59,7 +59,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Views
                 long filterId;
                 string filterName = CreationInfo.Name;
 
-                using (Transaction tx = new Transaction(doc, $"Create View Filter '{filterName}'"))
+                using (Transaction tx = new Transaction(doc, $"Crear filtro de vista «{filterName}»"))
                 {
                     tx.Start();
 

@@ -6,7 +6,7 @@ using CEM_RevitMCP_CommandSet.Services.Mep;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Mep
 {
-    public class CreateCableTrayCommand : ExternalEventCommandBase
+    public class CreateCableTrayCommand : XExternalEventCommandBase
     {
         private CreateCableTrayEventHandler _handler => (CreateCableTrayEventHandler)Handler;
 

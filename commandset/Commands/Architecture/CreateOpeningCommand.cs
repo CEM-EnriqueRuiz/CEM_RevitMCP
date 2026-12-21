@@ -6,7 +6,7 @@ using CEM_RevitMCP_CommandSet.Services.Architecture;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Architecture
 {
-    public class CreateOpeningCommand : ExternalEventCommandBase
+    public class CreateOpeningCommand : XExternalEventCommandBase
     {
         private CreateOpeningEventHandler _handler => (CreateOpeningEventHandler)Handler;
 

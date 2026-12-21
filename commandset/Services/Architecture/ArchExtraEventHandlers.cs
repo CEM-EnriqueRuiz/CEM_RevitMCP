@@ -31,7 +31,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Architecture
                 if (pts.First().DistanceTo(pts.Last()) > 1e-6) pts.Add(pts.First());
                 for (int i = 0; i < pts.Count - 1; i++) { if (pts[i].DistanceTo(pts[i + 1]) > 1e-6) ca.Append(Line.CreateBound(pts[i], pts[i + 1])); }
 
-                using (var tx = new Transaction(doc, "Create Roof"))
+                using (var tx = new Transaction(doc, "Crear cubierta"))
                 {
                     tx.Start();
                     var roof = doc.Create.NewFootPrintRoof(ca, level, roofType, out _);
@@ -69,7 +69,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Architecture
                 var level = McpResolveUtils.ResolveLevel(doc, Request.Level);
                 if (level == null) { Fail(res, "No level available."); return; }
 
-                using (var tx = new Transaction(doc, "Create Curtain Wall"))
+                using (var tx = new Transaction(doc, "Crear muro cortina"))
                 {
                     tx.Start();
                     var curve = Line.CreateBound(JZPoint.ToXYZ(Request.Start), JZPoint.ToXYZ(Request.End));
@@ -104,7 +104,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Architecture
                 var a = McpResolveUtils.GetElement(doc, Request.FirstId);
                 var b = McpResolveUtils.GetElement(doc, Request.SecondId);
                 if (a == null || b == null) { Fail(res, "One or both elements not found."); return; }
-                using (var tx = new Transaction(doc, Join ? "Join Geometry" : "Unjoin Geometry"))
+                using (var tx = new Transaction(doc, Join ? "Unir geometría" : "Desunir geometría"))
                 {
                     tx.Start();
                     if (Join)
@@ -147,7 +147,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Architecture
                 var curves = new CurveArray();
                 for (int i = 0; i < pts.Count - 1; i++) { if (pts[i].DistanceTo(pts[i + 1]) > 1e-6) curves.Append(Line.CreateBound(pts[i], pts[i + 1])); }
 
-                using (var tx = new Transaction(doc, "Create Separator"))
+                using (var tx = new Transaction(doc, "Crear líneas de separación"))
                 {
                     tx.Start();
                     var sp = SketchPlane.Create(doc, Plane.CreateByNormalAndOrigin(XYZ.BasisZ, pts.First()));
@@ -203,7 +203,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Architecture
                 var scheme = schemes.FirstOrDefault(s => !string.IsNullOrWhiteSpace(Request.SchemeName) && s.Name.Equals(Request.SchemeName, StringComparison.OrdinalIgnoreCase)) ?? schemes.FirstOrDefault();
                 if (scheme == null) { Fail(res, "No AreaScheme available."); return; }
 
-                using (var tx = new Transaction(doc, "Create Area Plan"))
+                using (var tx = new Transaction(doc, "Crear plano de áreas"))
                 {
                     tx.Start();
                     var vp = ViewPlan.CreateAreaPlan(doc, scheme.Id, level.Id);
@@ -240,7 +240,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Architecture
                 if (!(McpResolveUtils.GetElement(doc, Request.AreaViewId) is ViewPlan areaView) || areaView.ViewType != ViewType.AreaPlan)
                 { Fail(res, "areaViewId must be an area plan view."); return; }
 
-                using (var tx = new Transaction(doc, "Create Area"))
+                using (var tx = new Transaction(doc, "Crear área"))
                 {
                     tx.Start();
                     foreach (var jp in Request.Points)
@@ -290,7 +290,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Architecture
 
                 var editScope = new StairsEditScope(doc, "MCP Create Stairs");
                 ElementId stairsId = editScope.Start(baseLevel.Id, topLevel.Id);
-                using (var tx = new Transaction(doc, "Create Stairs Run"))
+                using (var tx = new Transaction(doc, "Crear tramo de escalera"))
                 {
                     tx.Start();
                     var stairs = doc.GetElement(stairsId) as Stairs;
@@ -338,7 +338,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Architecture
                 var pos = (Request.Position ?? "Treads").Trim().Equals("Stringer", StringComparison.OrdinalIgnoreCase)
                     ? RailingPlacementPosition.Stringer : RailingPlacementPosition.Treads;
 
-                using (var tx = new Transaction(doc, "Create Railing"))
+                using (var tx = new Transaction(doc, "Crear barandilla"))
                 {
                     tx.Start();
                     var ids = Railing.Create(doc, host.Id, railingType.Id, pos);

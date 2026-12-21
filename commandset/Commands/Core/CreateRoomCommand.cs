@@ -9,7 +9,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
     /// <summary>
     /// Command to create and place rooms in Revit
     /// </summary>
-    public class CreateRoomCommand : ExternalEventCommandBase
+    public class CreateRoomCommand : XExternalEventCommandBase
     {
         private CreateRoomEventHandler _handler => (CreateRoomEventHandler)Handler;
 

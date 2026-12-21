@@ -35,7 +35,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Architecture
                 CurveLoop loop = McpResolveUtils.BuildCurveLoop(Request.Boundary, out string w);
                 if (loop == null) { Fail($"Invalid boundary: {w}"); return; }
 
-                using (var tx = new Transaction(doc, "Create Floor"))
+                using (var tx = new Transaction(doc, "Crear suelo"))
                 {
                     tx.Start();
                     var floor = Floor.Create(doc, new List<CurveLoop> { loop }, floorType.Id, level.Id);

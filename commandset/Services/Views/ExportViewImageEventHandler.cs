@@ -81,7 +81,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Views
                 options.SetViewsAndSheets(new List<ElementId> { view.Id });
 
                 ViewDetailLevel shown;
-                using (var group = new TransactionGroup(doc, "export_view_image (rolled back)"))
+                using (var group = new TransactionGroup(doc, "Exportar imagen de vista"))
                 {
                     group.Start();
                     try
@@ -137,7 +137,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Views
         /// </summary>
         private void ApplyDetailLevel(View view, ViewDetailLevel level, List<string> warnings)
         {
-            using (var t = new Transaction(doc, "Detail level for export"))
+            using (var t = new Transaction(doc, "Nivel de detalle para exportar"))
             {
                 t.Start();
                 View target = view;
@@ -159,8 +159,8 @@ namespace CEM_RevitMCP_CommandSet.Services.Views
         private void MakeExportNameSafe(View view, string stem, List<string> warnings)
         {
             string name = view.Name ?? "";
-            if (name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && !name.Contains("..")) return;
-            using (var t = new Transaction(doc, "Safe view name for export"))
+            if (XPath.ToSafeFileName(name) == name && !name.Contains("..")) return;
+            using (var t = new Transaction(doc, "Nombre de vista para exportar"))
             {
                 t.Start();
                 view.Name = stem;

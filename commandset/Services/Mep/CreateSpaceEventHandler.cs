@@ -31,7 +31,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Mep
                 Level level = McpResolveUtils.ResolveLevel(doc, Request.Level);
                 if (level == null) { Fail("No level available."); return; }
 
-                using (var tx = new Transaction(doc, "Create Space"))
+                using (var tx = new Transaction(doc, "Crear espacio"))
                 {
                     tx.Start();
                     if (Request.Points != null && Request.Points.Count > 0)

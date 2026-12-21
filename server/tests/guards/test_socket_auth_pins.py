@@ -108,7 +108,7 @@ class Gate:
         if not re.search(r"App = new CemServiceApp\(McpLocalFiles\.App,", link) or not re.search(r'const string App = "RevitMCP";', local):
             wrong.append("Revit's folder is not RevitMCP")
         if not re.search(
-            r"_gate = new CemJsonRpcGate\(\s*\(request, stop\) => Task\.FromResult\(Dispatch\(request\)\),\s*_token,\s*"
+            r"_gate = new CemJsonRpcGate\(\s*\(request, stop\) => Task\.FromResult\(Dispatch\(request, stop\)\),\s*_token,\s*"
             r"ReadOnlyCommands\.All,\s*ReadOnlyCommands\.Refusal,",
             text,
         ):
@@ -127,7 +127,7 @@ class Gate:
         """The parent's dispatch runs what a gate handed over and nothing decides there any more."""
         wrong = []
         body = S.between(endpoint, "protected string Dispatch(", "protected void HookShutdown(") if "protected string Dispatch(" in endpoint else ""
-        if not re.search(r"return _commandExecutor\.ExecuteCommand\(request\);", body):
+        if not re.search(r"return _commandExecutor\.ExecuteCommand\(request, closing\);", body):
             wrong.append("Dispatch does not run through CommandExecutor")
         if re.search(r"\bpublic\b[^;{]*\bDispatch\(|\binternal\b[^;{]*\bDispatch\(", endpoint):
             wrong.append("Dispatch can be called from outside an endpoint")
@@ -152,7 +152,7 @@ def test_every_message_of_the_local_socket_goes_through_the_librarys_gate_with_r
         ("ReadOnlyCommands.All,", "AllCommands(),"),
         ("string response = _gate.ProcessAsync(message).GetAwaiter().GetResult();", "string response = Dispatch(message);"),
         ("string response = _gate.ProcessAsync(message).GetAwaiter().GetResult();", "string response = _commandExecutor.ExecuteCommand(JsonConvert.DeserializeObject<JsonRPCRequest>(message));"),
-        ("_isRunning = true;", "_isRunning = true; _gate = new CemJsonRpcGate((request, stop) => Task.FromResult(Dispatch(request)));"),
+        ("_isRunning = true;", "_isRunning = true; _gate = new CemJsonRpcGate((request, stop) => Task.FromResult(Dispatch(request, stop)));"),
     ],
     ids=["another-folder", "another-file", "another-token", "any-command", "no-gate", "straight-to-the-executor", "a-second-gate"],
 )
@@ -169,7 +169,7 @@ def test_the_gate_pin_catches_another_folder_and_a_dispatch_anyone_can_call():
     endpoint = code(ENDPOINT)
     assert "protected string Dispatch(" in endpoint
     assert Gate.dispatch(endpoint.replace("protected string Dispatch(", "public string Dispatch(")) != []
-    assert Gate.dispatch(endpoint.replace("return _commandExecutor.ExecuteCommand(request);", "return null;")) != []
+    assert Gate.dispatch(endpoint.replace("return _commandExecutor.ExecuteCommand(request, closing);", "return null;")) != []
 
 
 def test_the_librarys_gate_answers_the_two_codes_the_python_client_tells_apart():

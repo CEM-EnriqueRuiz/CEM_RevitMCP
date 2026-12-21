@@ -26,7 +26,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                 if (names.Count == 0)
                     names = src.Parameters.Cast<Parameter>().Where(p => p.HasValue && !p.IsReadOnly && p.Definition != null).Select(p => p.Definition.Name).Distinct().ToList();
 
-                using (var tx = new Transaction(doc, "Copy Parameter Values"))
+                using (var tx = new Transaction(doc, "Copiar valores de parámetros"))
                 {
                     tx.Start();
                     foreach (var tid in Request.TargetIds)
@@ -90,7 +90,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                 }
 
                 int ok = 0;
-                using (var tx = new Transaction(doc, "Bulk Set Parameter"))
+                using (var tx = new Transaction(doc, "Cambiar parámetro en bloque"))
                 {
                     tx.Start();
                     foreach (var el in elements)
@@ -187,7 +187,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                     System.IO.File.WriteAllText(tmp, "");
                     app.SharedParametersFilename = tmp;
 
-                    using (var tx = new Transaction(doc, "Create Project Parameter"))
+                    using (var tx = new Transaction(doc, "Crear parámetro de proyecto"))
                     {
                         tx.Start();
                         var defFile = app.OpenSharedParameterFile();

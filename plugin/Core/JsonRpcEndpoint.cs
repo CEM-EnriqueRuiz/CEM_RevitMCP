@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using Autodesk.Revit.UI;
 using Autodesk.Revit.UI.Events;
 using Newtonsoft.Json;
@@ -30,9 +31,10 @@ namespace CEM_RevitMCP.Core
 
         /// <summary>
         /// Runs one request a gate let through and gives its whole JSON-RPC response. A failure here throws: the gate
-        /// answers it as an error with the request's id.
+        /// answers it as an error with the request's id. <paramref name="closing"/> is cancelled when the connection that
+        /// brought it closes: what Revit has not started by then never runs (CEMENGAL/CEM_Workspace#76).
         /// </summary>
-        protected string Dispatch(string requestJson)
+        protected string Dispatch(string requestJson, CancellationToken closing)
         {
             JsonRPCRequest request = JsonConvert.DeserializeObject<JsonRPCRequest>(requestJson);
             if (request == null || !request.IsValid())
@@ -42,7 +44,7 @@ namespace CEM_RevitMCP.Core
             // CEM divergence: dispatch through CommandExecutor (the single chokepoint) so every
             // call, including send_code_to_revit, reaches the ActionLogger audit log. Upstream
             // executed the command directly here, which bypassed the log.
-            return _commandExecutor.ExecuteCommand(request);
+            return _commandExecutor.ExecuteCommand(request, closing);
         }
 
         // CEM (decision 0022): the host may never call the plugin's OnShutdown (CEM_RibbonUI has none), which left the

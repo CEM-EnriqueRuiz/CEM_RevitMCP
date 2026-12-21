@@ -5,7 +5,7 @@ using RevitMCPSDK.API.Base;
 
 namespace CEM_RevitMCP_CommandSet.Commands.AnnotationComponents
 {
-    public class TagWallsCommand : ExternalEventCommandBase
+    public class TagWallsCommand : XExternalEventCommandBase
     {
         private TagWallsEventHandler _handler => (TagWallsEventHandler)Handler;
 

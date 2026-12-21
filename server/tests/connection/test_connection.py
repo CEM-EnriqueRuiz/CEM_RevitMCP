@@ -60,13 +60,16 @@ async def test_reaches_a_listener_bound_only_to_127_0_0_1_8080(tmp_path, monkeyp
     assert result == {"method": "where", "localAddress": "127.0.0.1"}
 
 
-async def test_a_refused_connection_says_connect_to_revit_client_failed(token_file):
+async def test_with_revit_closed_the_error_names_the_port_and_the_button_to_press(token_file):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]  # nothing listens here once closed
     with pytest.raises(Exception) as error:
         await RevitConnection("127.0.0.1", port, RevitTokenFile(token_file)).call("say_hello", {})
-    assert str(error.value) == "connect to revit client failed"
+    # As the other programs' local entries (CEMENGAL/CEM_Workspace#76): what could not be reached, and what to do.
+    assert str(error.value) == (
+        f"Cannot reach Revit at 127.0.0.1:{port}. In Revit, with a model open, press CEM_RevitMCP (Cemengal tab, panel CEM_AI)."
+    )
 
 
 async def test_buffers_an_answer_split_across_writes_until_it_parses(token_file):

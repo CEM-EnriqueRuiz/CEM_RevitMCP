@@ -35,7 +35,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Mep
                 if (pipeTypeId == ElementId.InvalidElementId) { Fail("No PipeType available."); return; }
                 if (level == null) { Fail("No level available."); return; }
 
-                using (var tx = new Transaction(doc, "Create Pipe"))
+                using (var tx = new Transaction(doc, "Crear tubería"))
                 {
                     tx.Start();
                     foreach (var seg in Request.Segments)

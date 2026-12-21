@@ -9,7 +9,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Views
     /// <summary>
     ///     Generic view creation: floor/ceiling plan, section, elevation, 3D, drafting.
     /// </summary>
-    public class CreateViewCommand : ExternalEventCommandBase
+    public class CreateViewCommand : XExternalEventCommandBase
     {
         private CreateViewEventHandler _handler => (CreateViewEventHandler)Handler;
 

@@ -6,7 +6,7 @@ using RevitMCPSDK.API.Base;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Core
 {
-    public class CreateSharedParameterCommand : ExternalEventCommandBase
+    public class CreateSharedParameterCommand : XExternalEventCommandBase
     {
         private CreateSharedParameterEventHandler _handler => (CreateSharedParameterEventHandler)Handler;
 

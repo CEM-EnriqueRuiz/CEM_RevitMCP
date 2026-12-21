@@ -10,7 +10,9 @@ Revit-bound C# that is only pinned in its source (0016). It checks:
    (what CemLocalToken.Issue calls), from the DLL the add-in ships beside its own; the library tests its own side, and
    this is the contract between that writer and this repo's Python reader, in the folder the add-in names;
 3. the add-in's values for the library (RevitServiceLink.App, ConcurrentCalls), read from the built DLL, are the
-   service's own profile's.
+   service's own profile's;
+4. what a press of CEM_RevitMCP does first and says at the end, with and without this Revit's own port (ButtonPress,
+   CEMENGAL/CEM_Workspace#76): a second Revit has the link alone, the local port being the first one's.
 The DLL must be built from the current source (plugin Debug R24): conftest.py's built_plugin builds a missing or stale
 one, never deploying (CEMENGAL/CEM_Workspace#47, QA-7). Ported from the TS plugin/runtime.test.ts; the Node reader became
 the Python client's.
@@ -29,7 +31,7 @@ from ..paths import FIXTURES, REPO, SERVER
 
 DLL = REPO / "plugin" / "bin" / "Debug" / "2024" / "CEM_RevitMCP.dll"
 LIBRARY = DLL.with_name("CEM_CSharpExtended.Connection.Service.dll")
-SOURCES = ["plugin/Utils/Logger.cs", "plugin/Utils/McpLocalFiles.cs", "plugin/Core/RevitServiceLink.cs", "plugin/Core/SocketService.cs", "plugin/Core/JsonRpcEndpoint.cs", "plugin/Core/MCPServiceConnection.cs", "plugin/Security/ReadOnlyCommands.cs"]
+SOURCES = ["plugin/Utils/Logger.cs", "plugin/Utils/McpLocalFiles.cs", "plugin/Core/RevitServiceLink.cs", "plugin/Core/SocketService.cs", "plugin/Core/JsonRpcEndpoint.cs", "plugin/Core/MCPServiceConnection.cs", "plugin/Core/ButtonPress.cs", "plugin/Security/ReadOnlyCommands.cs"]
 
 pytestmark = pytest.mark.usefixtures("built_plugin")
 
@@ -134,3 +136,37 @@ def test_the_built_add_in_ships_the_shared_library_and_gives_it_the_services_own
     assert (app["product"], app["application"]) == (REVIT.service_label, REVIT.app)
     # More than one: Revit queues its own commands, so the link must not refuse the next request (the user, #68).
     assert runtime["calls"] == 64
+
+
+def said(runtime, key: str) -> str:
+    return "".join(map(chr, runtime["said"][key]))
+
+
+def test_a_press_closes_a_revit_attached_to_the_service_whoever_has_the_local_port(run):
+    runtime, _ = run
+    # attached, its own port -> what the press does first. «True,False» is the second Revit.
+    assert runtime["press"] == {"True,True": "Close", "True,False": "Close", "False,True": "Ask", "False,False": "SignIn"}
+    assert said(runtime, "closed") == "Conexión cerrada. Ningún agente puede usar este Revit hasta que se vuelva a pulsar el botón."
+
+
+def test_with_its_own_port_a_press_that_did_not_connect_says_the_local_port_is_open(run):
+    runtime, _ = run
+    assert said(runtime, "port,Unreachable") == (
+        "Puerto local abierto, solo lectura: el servicio RevitMCP de https://servicio no responde (motivo). "
+        "Vuelva a pulsar el botón para iniciar sesión o para elegir otro servicio."
+    )
+    assert said(runtime, "port,SignInNeeded") == (
+        "Puerto local abierto, solo lectura: no se ha iniciado sesión. Los agentes de este equipo pueden consultar el modelo, pero no cambiarlo."
+    )
+
+
+def test_without_its_own_port_it_says_this_revit_is_connected_in_neither_way(run):
+    runtime, _ = run
+    assert said(runtime, "none,Unreachable") == (
+        "Este Revit no está conectado, ni con el servicio RevitMCP ni por el puerto local: el servicio RevitMCP de https://servicio no responde (motivo), "
+        "y el puerto local no se ha podido abrir, normalmente porque lo tiene otro Revit. Vuelva a pulsar el botón para iniciar sesión o para elegir otro servicio."
+    )
+    assert said(runtime, "none,SignInNeeded") == (
+        "Este Revit no está conectado, ni con el servicio RevitMCP ni por el puerto local: no se ha iniciado sesión, "
+        "y el puerto local no se ha podido abrir, normalmente porque lo tiene otro Revit. Vuelva a pulsar el botón para iniciar sesión."
+    )

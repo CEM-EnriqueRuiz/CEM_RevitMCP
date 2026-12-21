@@ -6,7 +6,7 @@ using CEM_RevitMCP_CommandSet.Services.Architecture;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Architecture
 {
-    public class CreateRoomCommand : ExternalEventCommandBase
+    public class CreateRoomCommand : XExternalEventCommandBase
     {
         private CreateRoomEventHandler _handler => (CreateRoomEventHandler)Handler;
 

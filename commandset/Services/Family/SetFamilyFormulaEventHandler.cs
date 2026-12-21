@@ -47,7 +47,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Family
                     return;
                 }
 
-                using (var tx = new Transaction(doc, "Set Family Formula"))
+                using (var tx = new Transaction(doc, "Cambiar fórmula de familia"))
                 {
                     tx.Start();
                     // Empty formula clears it

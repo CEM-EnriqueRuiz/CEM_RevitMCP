@@ -96,7 +96,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
 
                 foreach (var roomInfo in RoomData)
                 {
-                    using (Transaction tx = new Transaction(_doc, "Create Room"))
+                    using (Transaction tx = new Transaction(_doc, "Crear habitaciones"))
                     {
                         // Set up failure handling to completely suppress duplicate room number warnings
                         // Revit auto-assigns numbers which may conflict; we set unique numbers afterwards
@@ -276,7 +276,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                     Success = false,
                     Message = $"Error creating rooms: {ex.Message}",
                 };
-                TaskDialog.Show("Error", $"Error creating rooms: {ex.Message}");
+                TaskDialog.Show("CEM_RevitMCP", $"No se han podido crear las habitaciones: {ex.Message}");
             }
             finally
             {

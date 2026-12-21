@@ -40,7 +40,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Family
                 }
 
                 FamilyManager fm = doc.FamilyManager;
-                using (var tx = new Transaction(doc, "Add Family Parameter"))
+                using (var tx = new Transaction(doc, "Añadir parámetro de familia"))
                 {
                     tx.Start();
                     FamilyParameter fp;

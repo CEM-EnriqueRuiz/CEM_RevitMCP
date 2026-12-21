@@ -5,7 +5,7 @@ using RevitMCPSDK.API.Base;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Access
 {
-    public class GetAvailableFamilyTypesCommand : ExternalEventCommandBase
+    public class GetAvailableFamilyTypesCommand : XExternalEventCommandBase
     {
         private static readonly object _executionLock = new object();
         private GetAvailableFamilyTypesEventHandler _handler => (GetAvailableFamilyTypesEventHandler)Handler;

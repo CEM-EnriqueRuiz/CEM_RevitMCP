@@ -5,7 +5,7 @@ using RevitMCPSDK.API.Base;
 
 namespace CEM_RevitMCP_CommandSet.Commands.DataExtraction
 {
-    public class AnalyzeModelStatisticsCommand : ExternalEventCommandBase
+    public class AnalyzeModelStatisticsCommand : XExternalEventCommandBase
     {
         private AnalyzeModelStatisticsEventHandler _handler => (AnalyzeModelStatisticsEventHandler)Handler;
 

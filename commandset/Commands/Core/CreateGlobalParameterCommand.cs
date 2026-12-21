@@ -6,7 +6,7 @@ using RevitMCPSDK.API.Base;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Core
 {
-    public class CreateGlobalParameterCommand : ExternalEventCommandBase
+    public class CreateGlobalParameterCommand : XExternalEventCommandBase
     {
         private CreateGlobalParameterEventHandler _handler => (CreateGlobalParameterEventHandler)Handler;
 

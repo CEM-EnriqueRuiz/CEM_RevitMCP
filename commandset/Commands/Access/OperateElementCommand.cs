@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Access
 {
-    public class OperateElementCommand : ExternalEventCommandBase
+    public class OperateElementCommand : XExternalEventCommandBase
     {
         private OperateElementEventHandler _handler => (OperateElementEventHandler)Handler;
 

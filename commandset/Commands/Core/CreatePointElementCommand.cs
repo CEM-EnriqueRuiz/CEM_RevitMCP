@@ -6,7 +6,7 @@ using CEM_RevitMCP_CommandSet.Services.Core;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Core
 {
-    public class CreatePointElementCommand :    ExternalEventCommandBase
+    public class CreatePointElementCommand : XExternalEventCommandBase
     {
         private CreatePointElementEventHandler _handler => (CreatePointElementEventHandler)Handler;
 

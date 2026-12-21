@@ -9,7 +9,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
     /// <summary>
     /// Command to create levels in Revit with automatic floor plan view generation
     /// </summary>
-    public class CreateLevelCommand : ExternalEventCommandBase
+    public class CreateLevelCommand : XExternalEventCommandBase
     {
         private CreateLevelEventHandler _handler => (CreateLevelEventHandler)Handler;
 

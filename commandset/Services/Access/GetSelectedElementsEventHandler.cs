@@ -60,7 +60,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Access
             }
             catch (Exception ex)
             {
-                TaskDialog.Show("Error", "获取选中元素失败: " + ex.Message);
+                TaskDialog.Show("CEM_RevitMCP", $"No se ha podido leer la selección: {ex.Message}");
                 ResultElements = new List<Models.Common.ElementInfo>();
             }
             finally

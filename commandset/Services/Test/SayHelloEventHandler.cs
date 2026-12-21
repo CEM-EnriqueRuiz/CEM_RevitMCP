@@ -19,7 +19,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Test
         {
             try
             {
-                TaskDialog.Show("Revit MCP", Message);
+                TaskDialog.Show("CEM_RevitMCP", $"Mensaje de un agente: {Message}");
             }
             finally
             {

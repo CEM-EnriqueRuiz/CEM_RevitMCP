@@ -39,7 +39,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Family
                 }
 
                 FamilyManager fm = doc.FamilyManager;
-                using (var tx = new Transaction(doc, "Add Family Type"))
+                using (var tx = new Transaction(doc, "Añadir tipo de familia"))
                 {
                     tx.Start();
                     FamilyType ft = fm.NewType(Request.TypeName);

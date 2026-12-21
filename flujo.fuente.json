@@ -96,7 +96,7 @@
           "titulo": "¿Hay una sesión guardada?",
           "que_es": "La sesión de tu último inicio, junto al servicio para el que se emitió.",
           "decide": [
-            {"actor": "complemento", "texto": "Solo en la primera pulsación, y solo si recuerda el servicio para el que se guardó; una sesión sin servicio recordado ni se usa ni se envía, y la borra el siguiente inicio de sesión."}
+            {"actor": "complemento", "texto": "Solo si no hay nada abierto y el último intento de este Revit no falló, y solo si recuerda el servicio para el que se guardó; una sesión sin servicio recordado ni se usa ni se envía, y la borra el siguiente inicio de sesión."}
           ],
           "opciones": [
             {"respuesta": "sí", "sigue": "conectar-servicio"},
@@ -140,7 +140,7 @@
             {"actor": "servidor", "texto": "Pregunta a CEM_API quién es esa sesión y engancha este Revit a tu usuario como una sesión propia, junto a tus otros Revit (hasta 8); si este mismo Revit ya estaba enganchado, sustituye su enlace anterior."},
             {"actor": "complemento", "texto": "Te dice a qué servicio está conectado, con qué cuenta, con qué rol y qué Revit es este (equipo, proceso y documento)."}
           ],
-          "detalle": "Si el servicio no responde, Revit queda abierto en solo lectura en este equipo y el aviso lo dice; si rechaza la sesión, la borra y vuelve a abrir la ventana.",
+          "detalle": "Si el servicio no responde, Revit queda abierto en solo lectura en este equipo y el aviso lo dice; si rechaza la sesión, la borra y vuelve a abrir la ventana. El socket local es del primer Revit que lo abre: un segundo Revit solo tiene el servicio, y si tampoco conecta, el aviso dice que no está conectado de ninguna de las dos formas.",
           "sale": "Tu Revit enganchado al servicio, o en solo lectura si el servicio no responde."
         },
         {
@@ -273,6 +273,7 @@
           "pasa": [
             {"actor": "servidor", "texto": "Comprueba los datos de la llamada; unos datos que no valen vuelven como error y no llegan a Revit."},
             {"actor": "complemento", "texto": "Ejecuta el comando en Revit, dentro de su transacción, y devuelve un resultado en milímetros con un mensaje legible; en un lote, salta lo que falla y avisa."},
+            {"actor": "complemento", "texto": "Espera a que Revit esté libre, como mucho el tiempo de la herramienta: si se agota antes de que Revit la empiece, no se hace nunca; si ya ha empezado, termina."},
             {"actor": "complemento", "texto": "Anota cada comando en el registro de acciones de %TEMP%\\Cemengal\\RevitMCP; send_code_to_revit guarda antes el código exacto que ejecuta."}
           ],
           "sale": "El modelo cambiado, o lo leído, con su mensaje."
@@ -312,13 +313,14 @@
         {
           "clave": "cerrar-servidor",
           "tipo": "tarea",
-          "titulo": "Cerrar el servidor",
+          "titulo": "Cerrar la conexión",
           "que_es": "La segunda pulsación del botón.",
           "pasa": [
-            {"actor": "usuario", "texto": "Vuelves a pulsar CEM_RevitMCP y eliges cerrar el servidor."},
-            {"actor": "complemento", "texto": "Se desengancha del servicio y cierra el socket local, y borra tu sesión y el token."}
+            {"actor": "usuario", "texto": "Vuelves a pulsar CEM_RevitMCP; si está en solo lectura, eliges «Cerrar la conexión». En un segundo Revit es igual, y el primero sigue como estaba."},
+            {"actor": "complemento", "texto": "Se desengancha del servicio y cierra el socket local, y borra tu sesión y el token."},
+            {"actor": "complemento", "texto": "Lo que aún esperaba a que Revit quedara libre no se hace nunca; lo que ya corre termina."}
           ],
-          "detalle": "Si no lo cierras, se cierra al cerrar Revit, de la misma manera.",
+          "detalle": "Si no la cierras, se cierra al cerrar Revit, de la misma manera, aunque el servicio no llegara a responder.",
           "sale": "Tu Revit sin MCP."
         }
       ]

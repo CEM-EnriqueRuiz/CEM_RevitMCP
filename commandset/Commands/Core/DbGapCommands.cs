@@ -6,7 +6,7 @@ using CEM_RevitMCP_CommandSet.Services.Core;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Core
 {
-    public class CreateModelLinesCommand : ExternalEventCommandBase
+    public class CreateModelLinesCommand : XExternalEventCommandBase
     {
         private CreateModelLinesEventHandler H => (CreateModelLinesEventHandler)Handler;
         public override string CommandName => "create_model_lines";
@@ -19,7 +19,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class CreateDetailLinesCommand : ExternalEventCommandBase
+    public class CreateDetailLinesCommand : XExternalEventCommandBase
     {
         private CreateDetailLinesEventHandler H => (CreateDetailLinesEventHandler)Handler;
         public override string CommandName => "create_detail_lines";
@@ -32,7 +32,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class CreateDirectShapeCommand : ExternalEventCommandBase
+    public class CreateDirectShapeCommand : XExternalEventCommandBase
     {
         private CreateDirectShapeEventHandler H => (CreateDirectShapeEventHandler)Handler;
         public override string CommandName => "create_direct_shape";
@@ -45,7 +45,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class CreateSpotDimensionCommand : ExternalEventCommandBase
+    public class CreateSpotDimensionCommand : XExternalEventCommandBase
     {
         private CreateSpotDimensionEventHandler H => (CreateSpotDimensionEventHandler)Handler;
         public override string CommandName => "create_spot_dimension";
@@ -58,7 +58,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class CreateAssemblyCommand : ExternalEventCommandBase
+    public class CreateAssemblyCommand : XExternalEventCommandBase
     {
         private CreateAssemblyEventHandler H => (CreateAssemblyEventHandler)Handler;
         public override string CommandName => "create_assembly";
@@ -71,7 +71,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class CreateMultiSegmentGridCommand : ExternalEventCommandBase
+    public class CreateMultiSegmentGridCommand : XExternalEventCommandBase
     {
         private CreateMultiSegmentGridEventHandler H => (CreateMultiSegmentGridEventHandler)Handler;
         public override string CommandName => "create_multi_segment_grid";

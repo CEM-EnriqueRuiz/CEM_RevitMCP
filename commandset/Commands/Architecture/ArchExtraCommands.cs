@@ -6,7 +6,7 @@ using CEM_RevitMCP_CommandSet.Services.Architecture;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Architecture
 {
-    public class CreateRoofCommand : ExternalEventCommandBase
+    public class CreateRoofCommand : XExternalEventCommandBase
     {
         private CreateRoofEventHandler H => (CreateRoofEventHandler)Handler;
         public override string CommandName => "arch_create_roof";
@@ -19,7 +19,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Architecture
         }
     }
 
-    public class CreateCurtainWallCommand : ExternalEventCommandBase
+    public class CreateCurtainWallCommand : XExternalEventCommandBase
     {
         private CreateCurtainWallEventHandler H => (CreateCurtainWallEventHandler)Handler;
         public override string CommandName => "arch_create_curtain_wall";
@@ -32,7 +32,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Architecture
         }
     }
 
-    public class CreateAreaPlanCommand : ExternalEventCommandBase
+    public class CreateAreaPlanCommand : XExternalEventCommandBase
     {
         private CreateAreaPlanEventHandler H => (CreateAreaPlanEventHandler)Handler;
         public override string CommandName => "arch_create_area_plan";
@@ -44,7 +44,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Architecture
         }
     }
 
-    public class CreateAreaCommand : ExternalEventCommandBase
+    public class CreateAreaCommand : XExternalEventCommandBase
     {
         private CreateAreaEventHandler H => (CreateAreaEventHandler)Handler;
         public override string CommandName => "arch_create_area";
@@ -57,7 +57,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Architecture
         }
     }
 
-    public class CreateSeparatorCommand : ExternalEventCommandBase
+    public class CreateSeparatorCommand : XExternalEventCommandBase
     {
         private CreateSeparatorEventHandler H => (CreateSeparatorEventHandler)Handler;
         public override string CommandName => "arch_create_separator";
@@ -70,7 +70,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Architecture
         }
     }
 
-    public class JoinGeometryCommand : ExternalEventCommandBase
+    public class JoinGeometryCommand : XExternalEventCommandBase
     {
         private JoinGeometryEventHandler H => (JoinGeometryEventHandler)Handler;
         public override string CommandName => "arch_join_geometry";
@@ -83,7 +83,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Architecture
         }
     }
 
-    public class UnjoinGeometryCommand : ExternalEventCommandBase
+    public class UnjoinGeometryCommand : XExternalEventCommandBase
     {
         private JoinGeometryEventHandler H => (JoinGeometryEventHandler)Handler;
         public override string CommandName => "arch_unjoin_geometry";
@@ -96,7 +96,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Architecture
         }
     }
 
-    public class CreateStairsCommand : ExternalEventCommandBase
+    public class CreateStairsCommand : XExternalEventCommandBase
     {
         private CreateStairsEventHandler H => (CreateStairsEventHandler)Handler;
         public override string CommandName => "arch_create_stairs";
@@ -109,7 +109,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Architecture
         }
     }
 
-    public class CreateRailingCommand : ExternalEventCommandBase
+    public class CreateRailingCommand : XExternalEventCommandBase
     {
         private CreateRailingEventHandler H => (CreateRailingEventHandler)Handler;
         public override string CommandName => "arch_create_railing";

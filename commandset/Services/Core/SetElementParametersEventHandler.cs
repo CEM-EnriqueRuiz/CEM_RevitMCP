@@ -36,7 +36,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
             {
                 var results = new List<ParameterSetResult>();
 
-                using (Transaction tx = new Transaction(doc, "Set Element Parameters"))
+                using (Transaction tx = new Transaction(doc, "Cambiar parámetros de elementos"))
                 {
                     tx.Start();
 

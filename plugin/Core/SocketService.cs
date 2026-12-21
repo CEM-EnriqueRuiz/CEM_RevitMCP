@@ -63,7 +63,7 @@ namespace CEM_RevitMCP.Core
             _logger = new Logger();
             _token = new CemLocalToken(new CemProtectedFolder(RevitServiceLink.App.Folder));
             _gate = new CemJsonRpcGate(
-                (request, stop) => Task.FromResult(Dispatch(request)),
+                (request, stop) => Task.FromResult(Dispatch(request, stop)),
                 _token,
                 ReadOnlyCommands.All,
                 ReadOnlyCommands.Refusal,
@@ -160,7 +160,7 @@ namespace CEM_RevitMCP.Core
                 _listener = null;
                 _logger.Error("The MCP token file could not be written ({0}); the server is not started.", ex.Message);
                 throw new InvalidOperationException(
-                    $"The MCP server did not start: its token file {_token.FilePath} could not be written ({ex.Message}).", ex);
+                    $"El puerto local no se ha abierto: no se ha podido escribir su fichero de token {_token.FilePath} ({ex.Message}).", ex);
             }
 
             _listenerThread = new Thread(ListenForClients)

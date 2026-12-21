@@ -6,7 +6,7 @@ using CEM_RevitMCP_CommandSet.Services.Mep;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Mep
 {
-    public class PlaceMepEquipmentCommand : ExternalEventCommandBase
+    public class PlaceMepEquipmentCommand : XExternalEventCommandBase
     {
         private PlaceMepEquipmentEventHandler _handler => (PlaceMepEquipmentEventHandler)Handler;
 

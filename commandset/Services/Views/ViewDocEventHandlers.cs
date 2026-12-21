@@ -31,7 +31,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Views
                 var catId = new ElementId(bic);
                 ViewSchedule schedule;
 
-                using (var tx = new Transaction(doc, "Create Schedule"))
+                using (var tx = new Transaction(doc, "Crear tabla de planificación"))
                 {
                     tx.Start();
                     schedule = ViewSchedule.CreateSchedule(doc, catId);
@@ -144,7 +144,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Views
                 }
 
                 ElementId newId;
-                using (var tx = new Transaction(doc, "Duplicate View"))
+                using (var tx = new Transaction(doc, "Duplicar vista"))
                 {
                     tx.Start();
                     newId = source.Duplicate(opt);
@@ -203,7 +203,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Views
                 if (view == null) throw new ArgumentException($"View '{Request.ViewId}' not found.");
                 res.ViewId = view.Id.GetValue();
 
-                using (var tx = new Transaction(doc, "Set View Properties"))
+                using (var tx = new Transaction(doc, "Cambiar propiedades de vista"))
                 {
                     tx.Start();
 
@@ -320,7 +320,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Views
                 if (filter == null) throw new ArgumentException($"Filter '{Request.FilterName}' not found. Create it first with create_view_filter.");
                 res.FilterId = filter.Id.GetValue();
 
-                using (var tx = new Transaction(doc, "Apply Filter To View"))
+                using (var tx = new Transaction(doc, "Aplicar filtro a vista"))
                 {
                     tx.Start();
                     if (!view.GetFilters().Contains(filter.Id))
@@ -406,7 +406,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Views
 
                 XYZ pos = JZPoint.ToXYZ(Request.Position);
                 TextNote note;
-                using (var tx = new Transaction(doc, "Place Text"))
+                using (var tx = new Transaction(doc, "Colocar texto"))
                 {
                     tx.Start();
                     if (Request.Width > 0)
@@ -471,7 +471,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Views
                 if (frType == null) throw new InvalidOperationException("No FilledRegionType available in the document.");
 
                 FilledRegion fr;
-                using (var tx = new Transaction(doc, "Create Filled Region"))
+                using (var tx = new Transaction(doc, "Crear región rellenada"))
                 {
                     tx.Start();
                     fr = FilledRegion.Create(doc, frType.Id, view.Id, new List<CurveLoop> { loop });
@@ -518,7 +518,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Views
             try
             {
                 Revision rev;
-                using (var tx = new Transaction(doc, "Create Revision"))
+                using (var tx = new Transaction(doc, "Crear revisión"))
                 {
                     tx.Start();
                     rev = Revision.Create(doc);
@@ -594,7 +594,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Views
                     throw new InvalidOperationException("No existing legend view to duplicate. Create one legend manually first; this tool duplicates it.");
 
                 ElementId newId;
-                using (var tx = new Transaction(doc, "Create Legend"))
+                using (var tx = new Transaction(doc, "Crear leyenda"))
                 {
                     tx.Start();
                     newId = legend.Duplicate(ViewDuplicateOption.Duplicate);

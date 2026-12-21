@@ -37,7 +37,15 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
 
                 string op = (Request.Operation ?? "move").Trim().ToLowerInvariant();
 
-                using (var tx = new Transaction(doc, $"Transform ({op})"))
+                using (var tx = new Transaction(doc, op switch
+                {
+                    "move" => "Mover elementos",
+                    "copy" => "Copiar elementos",
+                    "array" => "Crear matriz de elementos",
+                    "rotate" => "Girar elementos",
+                    "mirror" => "Simetría de elementos",
+                    _ => "Transformar elementos"
+                }))
                 {
                     tx.Start();
                     switch (op)

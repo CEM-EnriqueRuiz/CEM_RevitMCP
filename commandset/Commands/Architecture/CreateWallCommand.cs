@@ -6,7 +6,7 @@ using CEM_RevitMCP_CommandSet.Services.Architecture;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Architecture
 {
-    public class CreateWallCommand : ExternalEventCommandBase
+    public class CreateWallCommand : XExternalEventCommandBase
     {
         private CreateWallEventHandler _handler => (CreateWallEventHandler)Handler;
 

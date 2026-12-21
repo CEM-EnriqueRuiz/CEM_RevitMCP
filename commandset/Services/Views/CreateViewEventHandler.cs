@@ -30,7 +30,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Views
                 View view = null;
                 string kind = (Request.ViewType ?? "FloorPlan").Trim().ToLowerInvariant();
 
-                using (var tx = new Transaction(doc, "Create View"))
+                using (var tx = new Transaction(doc, "Crear vista"))
                 {
                     tx.Start();
                     switch (kind)

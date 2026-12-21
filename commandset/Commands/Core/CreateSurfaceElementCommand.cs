@@ -6,7 +6,7 @@ using CEM_RevitMCP_CommandSet.Services.Core;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Core
 {
-    public class CreateSurfaceElementCommand : ExternalEventCommandBase
+    public class CreateSurfaceElementCommand : XExternalEventCommandBase
     {
         private CreateSurfaceElementEventHandler _handler => (CreateSurfaceElementEventHandler)Handler;
 

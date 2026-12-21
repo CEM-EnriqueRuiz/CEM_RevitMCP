@@ -6,7 +6,7 @@ using RevitMCPSDK.API.Base;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Struct
 {
-    public class CreateStructuralFramingSystemCommand : ExternalEventCommandBase
+    public class CreateStructuralFramingSystemCommand : XExternalEventCommandBase
     {
         private CreateStructuralFramingSystemEventHandler _handler => (CreateStructuralFramingSystemEventHandler)Handler;
 

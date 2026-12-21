@@ -35,7 +35,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Architecture
 
                 double offset = McpResolveUtils.MmToFt(Request.BaseOffset);
 
-                using (var tx = new Transaction(doc, "Create Wall"))
+                using (var tx = new Transaction(doc, "Crear muro"))
                 {
                     tx.Start();
                     foreach (var seg in Request.Segments)

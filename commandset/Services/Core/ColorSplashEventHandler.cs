@@ -156,7 +156,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                 Dictionary<string, int[]> colorMap = GenerateColors(parameterValueGroups.Keys.ToList());
 
                 // Apply colors to elements
-                using (Transaction transaction = new Transaction(doc, "Color Splash"))
+                using (Transaction transaction = new Transaction(doc, "Colorear por parámetro"))
                 {
                     transaction.Start();
 

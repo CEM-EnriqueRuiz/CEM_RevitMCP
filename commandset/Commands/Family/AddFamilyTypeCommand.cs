@@ -6,7 +6,7 @@ using CEM_RevitMCP_CommandSet.Services.Family;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Family
 {
-    public class AddFamilyTypeCommand : ExternalEventCommandBase
+    public class AddFamilyTypeCommand : XExternalEventCommandBase
     {
         private AddFamilyTypeEventHandler _handler => (AddFamilyTypeEventHandler)Handler;
 

@@ -19,7 +19,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
             try
             {
                 var ids = Request.ElementIds.Select(McpResolveUtils.ToElementId).Where(i => doc.GetElement(i) != null).ToList();
-                using (var tx = new Transaction(doc, "Delete Elements"))
+                using (var tx = new Transaction(doc, "Borrar elementos"))
                 {
                     tx.Start();
                     foreach (var id in ids)
@@ -52,7 +52,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
             {
                 var src = McpResolveUtils.ResolveType(doc, Request.SourceTypeName);
                 if (src == null) { Result = new AIResult<CoreEditResult> { Success = false, Message = $"Source type '{Request.SourceTypeName}' not found." }; _e.Set(); return; }
-                using (var tx = new Transaction(doc, "Duplicate Type"))
+                using (var tx = new Transaction(doc, "Duplicar tipo"))
                 {
                     tx.Start();
                     var dupId = src.Duplicate(Request.NewTypeName);
@@ -93,7 +93,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
             try
             {
                 var ids = Request.ElementIds.Select(McpResolveUtils.ToElementId).Where(i => doc.GetElement(i) != null).ToList();
-                using (var tx = new Transaction(doc, "Group Elements"))
+                using (var tx = new Transaction(doc, "Agrupar elementos"))
                 {
                     tx.Start();
                     var group = doc.Create.NewGroup(ids);
@@ -129,7 +129,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
             uiApp = app; var res = new CoreEditResult();
             try
             {
-                using (var tx = new Transaction(doc, "Ungroup"))
+                using (var tx = new Transaction(doc, "Desagrupar"))
                 {
                     tx.Start();
                     foreach (var gid in Request.ElementIds)
@@ -165,7 +165,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
             uiApp = app; var res = new CoreEditResult();
             try
             {
-                using (var tx = new Transaction(doc, "Pin/Unpin"))
+                using (var tx = new Transaction(doc, Request.Pinned ? "Bloquear elementos" : "Desbloquear elementos"))
                 {
                     tx.Start();
                     foreach (var id in Request.ElementIds)
@@ -201,7 +201,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                 var el = McpResolveUtils.GetElement(doc, Request.ElementId);
                 if (el == null) { Result = new AIResult<CoreEditResult> { Success = false, Message = $"Element {Request.ElementId} not found." }; _e.Set(); return; }
                 string old = el.Name;
-                using (var tx = new Transaction(doc, "Rename Element"))
+                using (var tx = new Transaction(doc, "Renombrar elemento"))
                 {
                     tx.Start();
                     el.Name = Request.NewName;

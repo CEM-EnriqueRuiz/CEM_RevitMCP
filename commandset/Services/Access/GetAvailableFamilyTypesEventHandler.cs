@@ -124,7 +124,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Access
             }
             catch (Exception ex)
             {
-                TaskDialog.Show("Error", "获取族类型失败: " + ex.Message);
+                TaskDialog.Show("CEM_RevitMCP", $"No se han podido leer los tipos de familia: {ex.Message}");
             }
             finally
             {

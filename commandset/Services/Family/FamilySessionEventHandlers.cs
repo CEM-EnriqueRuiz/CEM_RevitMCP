@@ -139,7 +139,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Family
         public static string FileName(string title)
         {
             string name = title.EndsWith(".rfa", StringComparison.OrdinalIgnoreCase) ? title.Substring(0, title.Length - 4) : title;
-            return string.Concat(name.Split(System.IO.Path.GetInvalidFileNameChars()));
+            return XPath.ToSafeFileName(name);
         }
     }
 
@@ -295,7 +295,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Family
                     {
                         DBFamily loaded = null;
                         bool ok;
-                        using (var tx = new Transaction(projectDoc, "Load Family From Session"))
+                        using (var tx = new Transaction(projectDoc, "Cargar familia en el proyecto"))
                         {
                             tx.Start();
                             ok = projectDoc.LoadFamily(savedPath, new OverwriteFamilyLoadOptions(true), out loaded);

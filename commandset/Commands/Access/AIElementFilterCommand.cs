@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Access
 {
-    public class AIElementFilterCommand : ExternalEventCommandBase
+    public class AIElementFilterCommand : XExternalEventCommandBase
     {
         private AIElementFilterEventHandler _handler => (AIElementFilterEventHandler)Handler;
 

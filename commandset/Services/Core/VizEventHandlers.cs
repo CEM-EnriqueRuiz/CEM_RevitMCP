@@ -116,7 +116,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                 if (string.IsNullOrWhiteSpace(Request.Name)) throw new ArgumentException("name is required.");
 
                 Material mat;
-                using (var tx = new Transaction(doc, "Create Material"))
+                using (var tx = new Transaction(doc, "Crear material"))
                 {
                     tx.Start();
                     var existing = VizHelpers.ResolveMaterial(doc, Request.Name);
@@ -180,7 +180,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                 var mat = VizHelpers.ResolveMaterial(doc, Request.Material);
                 if (mat == null) throw new ArgumentException($"Material '{Request.Material}' not found.");
 
-                using (var tx = new Transaction(doc, "Set Material Appearance"))
+                using (var tx = new Transaction(doc, "Cambiar aspecto de material"))
                 {
                     tx.Start();
                     VizHelpers.ApplyGraphics(doc, mat, Request.ColorRgb, Request.Transparency, Request.Shininess,
@@ -286,7 +286,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
 
                 bool paint = Request.Mode?.Trim().Equals("paint", StringComparison.OrdinalIgnoreCase) == true;
 
-                using (var tx = new Transaction(doc, "Assign Material"))
+                using (var tx = new Transaction(doc, "Asignar material"))
                 {
                     tx.Start();
                     foreach (var idVal in Request.ElementIds)

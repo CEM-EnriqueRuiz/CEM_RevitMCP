@@ -35,7 +35,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                 var createdIds = new List<int>();
                 var warnings = new List<string>();
 
-                using (Transaction tx = new Transaction(doc, "Create Reference Plane"))
+                using (Transaction tx = new Transaction(doc, "Crear plano de referencia"))
                 {
                     tx.Start();
 

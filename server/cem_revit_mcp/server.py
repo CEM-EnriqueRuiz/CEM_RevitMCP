@@ -43,7 +43,7 @@ class ReadOnlyMcpServer(RevitMcpServer):
     ROLE = "lector"
     REFUSAL = (
         "{name} is not read-only, and this PC's Revit MCP is read-only (the default mode). In Revit, press CEM_RevitMCP "
-        "(Cemengal tab) and sign in with your CEM account, then use cem-revitmcp: your role's tools are there."
+        "(Cemengal tab, panel CEM_AI) and sign in with your CEM account, then use cem-revitmcp: your role's tools are there."
     )
 
     def shows(self, tool: RevitTool) -> bool:

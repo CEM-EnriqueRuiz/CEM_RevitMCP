@@ -34,7 +34,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Architecture
 
                 var pts = Request.Boundary.Select(JZPoint.ToXYZ).ToList();
 
-                using (var tx = new Transaction(doc, "Create Opening"))
+                using (var tx = new Transaction(doc, "Crear hueco"))
                 {
                     tx.Start();
                     Opening opening = null;

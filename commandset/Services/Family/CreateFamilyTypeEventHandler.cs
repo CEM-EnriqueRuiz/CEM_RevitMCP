@@ -35,7 +35,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Family
                     return;
                 }
 
-                using (var tx = new Transaction(doc, "Create Family Type"))
+                using (var tx = new Transaction(doc, "Crear tipo de familia"))
                 {
                     tx.Start();
                     var newSymbol = source.Duplicate(Request.NewTypeName) as FamilySymbol;

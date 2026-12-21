@@ -71,7 +71,7 @@ namespace CEM_RevitMCP_CommandSet.Services.AnnotationComponents
                     .Equals("Vertical", StringComparison.OrdinalIgnoreCase)
                     ? TagOrientation.Vertical : TagOrientation.Horizontal;
 
-                using (var tx = new Transaction(doc, "Tag Elements"))
+                using (var tx = new Transaction(doc, "Etiquetar elementos"))
                 {
                     tx.Start();
                     foreach (var el in targets)

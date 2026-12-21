@@ -6,7 +6,7 @@ using RevitMCPSDK.API.Base;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Core
 {
-    public class SetElementParametersCommand : ExternalEventCommandBase
+    public class SetElementParametersCommand : XExternalEventCommandBase
     {
         private SetElementParametersEventHandler _handler => (SetElementParametersEventHandler)Handler;
 

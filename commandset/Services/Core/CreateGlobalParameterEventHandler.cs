@@ -40,7 +40,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                 var results = new List<GlobalParameterResultInfo>();
                 var warnings = new List<string>();
 
-                using (Transaction tx = new Transaction(doc, "Create Global Parameters"))
+                using (Transaction tx = new Transaction(doc, "Crear parámetros globales"))
                 {
                     tx.Start();
 

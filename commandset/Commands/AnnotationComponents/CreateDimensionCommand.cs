@@ -32,7 +32,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.AnnotationComponents;
 /// <summary>
 ///     Command to create dimensions
 /// </summary>
-public class CreateDimensionCommand : ExternalEventCommandBase
+public class CreateDimensionCommand : XExternalEventCommandBase
 {
     /// <summary>
     ///     Constructor

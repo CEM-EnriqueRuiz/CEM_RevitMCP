@@ -6,7 +6,7 @@ using CEM_RevitMCP_CommandSet.Services.Core;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Core
 {
-    public class CopyParameterValuesCommand : ExternalEventCommandBase
+    public class CopyParameterValuesCommand : XExternalEventCommandBase
     {
         private CopyParameterValuesEventHandler H => (CopyParameterValuesEventHandler)Handler;
         public override string CommandName => "copy_parameter_values";
@@ -21,7 +21,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class BulkSetByFilterCommand : ExternalEventCommandBase
+    public class BulkSetByFilterCommand : XExternalEventCommandBase
     {
         private BulkSetByFilterEventHandler H => (BulkSetByFilterEventHandler)Handler;
         public override string CommandName => "bulk_set_by_filter";
@@ -37,7 +37,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class ListParamsForCategoryCommand : ExternalEventCommandBase
+    public class ListParamsForCategoryCommand : XExternalEventCommandBase
     {
         private ListParamsForCategoryEventHandler H => (ListParamsForCategoryEventHandler)Handler;
         public override string CommandName => "list_parameters_for_category";
@@ -52,7 +52,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class CreateProjectParameterCommand : ExternalEventCommandBase
+    public class CreateProjectParameterCommand : XExternalEventCommandBase
     {
         private CreateProjectParameterEventHandler H => (CreateProjectParameterEventHandler)Handler;
         public override string CommandName => "create_project_parameter";
@@ -67,7 +67,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class GetElementInfoCommand : ExternalEventCommandBase
+    public class GetElementInfoCommand : XExternalEventCommandBase
     {
         private GetElementInfoEventHandler H => (GetElementInfoEventHandler)Handler;
         public override string CommandName => "get_element_info";
@@ -82,7 +82,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class GetElementGeometryCommand : ExternalEventCommandBase
+    public class GetElementGeometryCommand : XExternalEventCommandBase
     {
         private GetElementGeometryEventHandler H => (GetElementGeometryEventHandler)Handler;
         public override string CommandName => "get_element_geometry";
@@ -97,7 +97,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class FindElementsCommand : ExternalEventCommandBase
+    public class FindElementsCommand : XExternalEventCommandBase
     {
         private FindElementsEventHandler H => (FindElementsEventHandler)Handler;
         public override string CommandName => "find_elements";

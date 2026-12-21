@@ -6,7 +6,7 @@ using CEM_RevitMCP_CommandSet.Services.Architecture;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Architecture
 {
-    public class CreateFloorCommand : ExternalEventCommandBase
+    public class CreateFloorCommand : XExternalEventCommandBase
     {
         private CreateFloorEventHandler _handler => (CreateFloorEventHandler)Handler;
 

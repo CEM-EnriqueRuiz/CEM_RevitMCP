@@ -11,7 +11,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.AnnotationComponents
     /// Captures a live screenshot of the Revit main window and returns it as a base64 PNG
     /// so the AI model can visually evaluate the current result and decide how to improve it.
     /// </summary>
-    public class TakeScreenshotCommand : ExternalEventCommandBase
+    public class TakeScreenshotCommand : XExternalEventCommandBase
     {
         private TakeScreenshotEventHandler _handler => (TakeScreenshotEventHandler)Handler;
 

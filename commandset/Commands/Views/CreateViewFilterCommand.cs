@@ -6,7 +6,7 @@ using RevitMCPSDK.API.Base;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Views
 {
-    public class CreateViewFilterCommand : ExternalEventCommandBase
+    public class CreateViewFilterCommand : XExternalEventCommandBase
     {
         private CreateViewFilterEventHandler _handler => (CreateViewFilterEventHandler)Handler;
 

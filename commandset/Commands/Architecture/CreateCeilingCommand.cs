@@ -6,7 +6,7 @@ using CEM_RevitMCP_CommandSet.Services.Architecture;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Architecture
 {
-    public class CreateCeilingCommand : ExternalEventCommandBase
+    public class CreateCeilingCommand : XExternalEventCommandBase
     {
         private CreateCeilingEventHandler _handler => (CreateCeilingEventHandler)Handler;
 

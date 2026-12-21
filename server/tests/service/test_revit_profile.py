@@ -108,7 +108,7 @@ def test_what_a_tool_call_answers_is_worded_as_before():
         f"The Revit session {ID} this connection is bound to is not connected any more: call revit_sessions "
         "to see your connected Revits, then revit_use_session with one of them"
     )
-    assert T.none_connected("ana@cemengal.com") == "No Revit is connected for ana@cemengal.com: in Revit, press CEM_RevitMCP (Cemengal tab) and sign in"
+    assert T.none_connected("ana@cemengal.com") == "No Revit is connected for ana@cemengal.com: in Revit, press CEM_RevitMCP (Cemengal tab, panel CEM_AI) and sign in"
     assert T.several_connected(2, "ana@cemengal.com", "x; y") == (
         "2 Revits are connected for ana@cemengal.com: x; y. Choose one with revit_use_session "
         "(its id) before calling a Revit tool"
@@ -141,8 +141,8 @@ def test_the_relays_errors_are_worded_as_before_and_are_revit_errors():
 
 
 def test_the_bridges_messages_are_worded_as_before():
-    assert HubBridge.NO_SESSION == "No Revit session: in Revit, press CEM_RevitMCP (Cemengal tab) and sign in"
-    assert HubBridge.REFUSED == "The Revit session is not valid any more: in Revit, press CEM_RevitMCP (Cemengal tab) and sign in again"
+    assert HubBridge.NO_SESSION == "No Revit session: in Revit, press CEM_RevitMCP (Cemengal tab, panel CEM_AI) and sign in"
+    assert HubBridge.REFUSED == "The Revit session is not valid any more: in Revit, press CEM_RevitMCP (Cemengal tab, panel CEM_AI) and sign in again"
     assert HubBridge.UNAVAILABLE == "The sign-in service is unavailable; try again shortly"
     assert T.session_env_invalid("nope") == "CEM_REVITMCP_SESSION must be a session id as revit_sessions lists it (32 lowercase hex, or legacy): 'nope'"
     assert T.url_env_invalid("http://nes/x") == (

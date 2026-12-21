@@ -6,7 +6,7 @@ using CEM_RevitMCP_CommandSet.Services.Mep;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Mep
 {
-    public class CreateSpaceCommand : ExternalEventCommandBase
+    public class CreateSpaceCommand : XExternalEventCommandBase
     {
         private CreateSpaceEventHandler _handler => (CreateSpaceEventHandler)Handler;
 

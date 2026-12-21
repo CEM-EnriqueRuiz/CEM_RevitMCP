@@ -6,7 +6,7 @@ using CEM_RevitMCP_CommandSet.Services.Family;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Family
 {
-    public class FamilyOpenSessionCommand : ExternalEventCommandBase
+    public class FamilyOpenSessionCommand : XExternalEventCommandBase
     {
         private FamilyOpenSessionEventHandler H => (FamilyOpenSessionEventHandler)Handler;
         public override string CommandName => "family_open_session";
@@ -19,7 +19,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Family
         }
     }
 
-    public class FamilySaveSessionCommand : ExternalEventCommandBase
+    public class FamilySaveSessionCommand : XExternalEventCommandBase
     {
         private FamilySaveSessionEventHandler H => (FamilySaveSessionEventHandler)Handler;
         public override string CommandName => "family_save_session";

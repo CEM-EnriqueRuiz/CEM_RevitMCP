@@ -6,7 +6,7 @@ using CEM_RevitMCP_CommandSet.Services.Family;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Family
 {
-    public class PlaceInstanceCommand : ExternalEventCommandBase
+    public class PlaceInstanceCommand : XExternalEventCommandBase
     {
         private PlaceInstanceEventHandler _handler => (PlaceInstanceEventHandler)Handler;
 

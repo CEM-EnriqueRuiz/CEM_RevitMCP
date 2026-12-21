@@ -97,7 +97,7 @@ public class CreateDimensionEventHandler : IExternalEventHandler, IWaitableExter
                     view = Doc.ActiveView;
                 }
 
-                using (var transaction = new Transaction(Doc, "Create Dimension"))
+                using (var transaction = new Transaction(Doc, "Crear cotas"))
                 {
                     transaction.Start();
 
@@ -220,7 +220,7 @@ public class CreateDimensionEventHandler : IExternalEventHandler, IWaitableExter
                 Message = $"Error creating dimensions: {ex.Message}",
                 Response = new List<int>()
             };
-            TaskDialog.Show("Error", $"Error creating dimensions: {ex.Message}");
+            TaskDialog.Show("CEM_RevitMCP", $"No se han podido crear las cotas: {ex.Message}");
         }
         finally
         {
@@ -464,7 +464,7 @@ public class CreateDimensionEventHandler : IExternalEventHandler, IWaitableExter
         catch (Exception ex)
         {
             // Log error but continue processing
-            TaskDialog.Show("Debug", $"Error finding reference at point: {ex.Message}");
+            TaskDialog.Show("CEM_RevitMCP", $"No se ha podido buscar una referencia en el punto: {ex.Message}");
         }
 
         return null;

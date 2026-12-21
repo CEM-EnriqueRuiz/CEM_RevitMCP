@@ -9,7 +9,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.ParentTools
     // High-level "parent" tools that collapse the IFC/link → native reconstruction
     // pipeline the AI used to hand-write as send_code_to_revit recipes. Units mm.
 
-    public class LinkExtractGeometryCommand : ExternalEventCommandBase
+    public class LinkExtractGeometryCommand : XExternalEventCommandBase
     {
         private LinkExtractEventHandler H => (LinkExtractEventHandler)Handler;
         public override string CommandName => "parent_link_extract_geometry";
@@ -22,7 +22,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.ParentTools
         }
     }
 
-    public class SolidToMemberParamsCommand : ExternalEventCommandBase
+    public class SolidToMemberParamsCommand : XExternalEventCommandBase
     {
         private MemberParamsEventHandler H => (MemberParamsEventHandler)Handler;
         public override string CommandName => "parent_solid_to_member_params";
@@ -37,7 +37,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.ParentTools
         }
     }
 
-    public class ReconstructNativeCommand : ExternalEventCommandBase
+    public class ReconstructNativeCommand : XExternalEventCommandBase
     {
         private ReconstructEventHandler H => (ReconstructEventHandler)Handler;
         public override string CommandName => "parent_reconstruct_native";
@@ -53,7 +53,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.ParentTools
         }
     }
 
-    public class ValidateDeviationCommand : ExternalEventCommandBase
+    public class ValidateDeviationCommand : XExternalEventCommandBase
     {
         private ValidateDeviationEventHandler H => (ValidateDeviationEventHandler)Handler;
         public override string CommandName => "parent_validate_deviation";

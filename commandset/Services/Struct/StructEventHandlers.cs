@@ -73,7 +73,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Struct
                 if (sym == null) throw new InvalidOperationException("No Structural Framing type available. Load a beam/brace family first.");
 
                 FamilyInstance fi;
-                using (var tx = new Transaction(doc, MemberType == StructuralType.Brace ? "Create Brace" : "Create Beam"))
+                using (var tx = new Transaction(doc, MemberType == StructuralType.Brace ? "Crear tornapunta" : "Crear viga"))
                 {
                     tx.Start();
                     var line = Line.CreateBound(p1, p2);
@@ -130,7 +130,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Struct
                 XYZ loc = JZPoint.ToXYZ(Request.Location);
 
                 FamilyInstance fi;
-                using (var tx = new Transaction(doc, "Create Structural Column"))
+                using (var tx = new Transaction(doc, "Crear pilar estructural"))
                 {
                     tx.Start();
                     fi = doc.Create.NewFamilyInstance(loc, sym, baseLevel, StructuralType.Column);
@@ -199,7 +199,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Struct
                 XYZ loc = JZPoint.ToXYZ(Request.Location);
 
                 FamilyInstance fi;
-                using (var tx = new Transaction(doc, "Create Structural Foundation"))
+                using (var tx = new Transaction(doc, "Crear cimentación"))
                 {
                     tx.Start();
                     fi = doc.Create.NewFamilyInstance(loc, sym, level, StructuralType.Footing);

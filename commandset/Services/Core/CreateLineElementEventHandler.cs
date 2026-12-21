@@ -166,7 +166,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                     }
 
                     // Step3 调用通用方法创建族实例
-                    using (Transaction transaction = new Transaction(doc, "创建点状构件"))
+                    using (Transaction transaction = new Transaction(doc, "Crear elementos lineales"))
                     {
                         transaction.Start();
                         switch (builtInCategory)
@@ -253,7 +253,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                     Success = false,
                     Message = $"创建线状构件时出错: {ex.Message}",
                 };
-                TaskDialog.Show("错误", $"创建线状构件时出错: {ex.Message}");
+                TaskDialog.Show("CEM_RevitMCP", $"No se han podido crear los elementos lineales: {ex.Message}");
             }
             finally
             {

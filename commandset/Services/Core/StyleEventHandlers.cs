@@ -62,7 +62,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                     segs.Add(new LinePatternSegment(kind, McpResolveUtils.MmToFt(Math.Abs(Request.SegmentsMm[i]))));
                 }
 
-                using (var tx = new Transaction(doc, "Create Line Pattern"))
+                using (var tx = new Transaction(doc, "Crear patrón de línea"))
                 {
                     tx.Start();
                     var lp = new LinePattern(Request.Name) ;
@@ -136,7 +136,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                     return;
                 }
 
-                using (var tx = new Transaction(doc, "Create Fill Pattern"))
+                using (var tx = new Transaction(doc, "Crear patrón de relleno"))
                 {
                     tx.Start();
                     double angleRad = Request.Angle * Math.PI / 180.0;
@@ -188,7 +188,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                 var cat = McpResolveUtils.ResolveCategory(doc, Request.Category);
                 if (cat == null) throw new ArgumentException($"Category '{Request.Category}' not found.");
 
-                using (var tx = new Transaction(doc, "Set Object Styles"))
+                using (var tx = new Transaction(doc, "Cambiar estilos de objeto"))
                 {
                     tx.Start();
 

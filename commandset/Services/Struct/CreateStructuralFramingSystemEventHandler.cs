@@ -83,7 +83,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Struct
                     return;
                 }
 
-                using (Transaction trans = new Transaction(doc, "Create Beam System"))
+                using (Transaction trans = new Transaction(doc, "Crear sistema de vigas"))
                 {
                     trans.Start();
 
@@ -235,23 +235,29 @@ namespace CEM_RevitMCP_CommandSet.Services.Struct
             {
                 // Build detailed error message with troubleshooting
                 string errorDetails = $"Failed to create beam system: {ex.Message}";
+                // The dialog's own hint: what a person reads is in Spanish (CEMENGAL/CEM_Workspace#76), what the agent reads stays.
+                string hint = "";
 
                 // Add troubleshooting hints based on common errors
                 if (ex.Message.Contains("level") || ex.Message.Contains("Level"))
                 {
                     errorDetails += "\n\nTroubleshooting: Check that the level name is correct and exists in the project.";
+                    hint = "\n\nCompruebe que el nivel existe en el proyecto y que su nombre es correcto.";
                 }
                 else if (ex.Message.Contains("beam") || ex.Message.Contains("family"))
                 {
                     errorDetails += "\n\nTroubleshooting: Ensure structural framing families are loaded in the project.";
+                    hint = "\n\nCompruebe que el proyecto tiene cargadas familias de armazón estructural.";
                 }
                 else if (ex.Message.Contains("curve") || ex.Message.Contains("boundary"))
                 {
                     errorDetails += "\n\nTroubleshooting: Verify boundary coordinates form a valid rectangle (xMin < xMax, yMin < yMax).";
+                    hint = "\n\nCompruebe que el contorno es un rectángulo: el mínimo de X y de Y, menor que su máximo.";
                 }
                 else if (ex.Message.Contains("view") || ex.Message.Contains("3D"))
                 {
                     errorDetails += "\n\nTroubleshooting: BeamSystem creation may require a floor plan view to be active.";
+                    hint = "\n\nPuede que la vista activa tenga que ser una planta.";
                 }
 
                 // Add parameter summary for debugging
@@ -272,7 +278,12 @@ namespace CEM_RevitMCP_CommandSet.Services.Struct
                     Message = errorDetails,
                     Response = null
                 };
-                TaskDialog.Show("Error", errorDetails);
+                TaskDialog.Show("CEM_RevitMCP", $"No se ha podido crear el sistema de vigas: {ex.Message}{hint}\n\n" +
+                    $"Nivel: {Parameters.LevelName}\n" +
+                    $"Contorno: X({Parameters.XMin}, {Parameters.XMax}), Y({Parameters.YMin}, {Parameters.YMax})\n" +
+                    $"Separación: {Parameters.Spacing} mm\n" +
+                    $"Dirección: {Parameters.DirectionEdge}\n" +
+                    $"Tipo de viga: {Parameters.BeamTypeName ?? "automático"}");
             }
             finally
             {

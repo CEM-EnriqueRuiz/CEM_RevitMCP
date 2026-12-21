@@ -63,7 +63,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                     .Select(g => g.Name)
                     .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-                using (Transaction trans = new Transaction(doc, "Create Grid System"))
+                using (Transaction trans = new Transaction(doc, "Crear rejillas"))
                 {
                     trans.Start();
 
@@ -206,7 +206,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Core
                     Message = $"Failed to create grids: {ex.Message}",
                     Response = null
                 };
-                TaskDialog.Show("Error", $"Failed to create grids: {ex.Message}");
+                TaskDialog.Show("CEM_RevitMCP", $"No se han podido crear las rejillas: {ex.Message}");
             }
             finally
             {

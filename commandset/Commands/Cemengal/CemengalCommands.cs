@@ -9,7 +9,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Cemengal
     // The Cemengal add-ins (sibling CEM_RevitAPI repo), called through their own code. The MCP client
     // gives up after 2 minutes, so the long runs wait 115 s and say what to do if Revit is still working.
 
-    public class OpenToolCommand : ExternalEventCommandBase
+    public class OpenToolCommand : XExternalEventCommandBase
     {
         private OpenToolEventHandler H => (OpenToolEventHandler)Handler;
         public override string CommandName => "cem_open_tool";
@@ -22,7 +22,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Cemengal
         }
     }
 
-    public class SwapFindTypesCommand : ExternalEventCommandBase
+    public class SwapFindTypesCommand : XExternalEventCommandBase
     {
         private SwapFindTypesEventHandler H => (SwapFindTypesEventHandler)Handler;
         public override string CommandName => "cem_swap_find_types";
@@ -35,7 +35,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Cemengal
         }
     }
 
-    public class SwapListPresetsCommand : ExternalEventCommandBase
+    public class SwapListPresetsCommand : XExternalEventCommandBase
     {
         private SwapListPresetsEventHandler H => (SwapListPresetsEventHandler)Handler;
         public override string CommandName => "cem_swap_list_presets";
@@ -48,7 +48,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Cemengal
         }
     }
 
-    public class SwapRunCommand : ExternalEventCommandBase
+    public class SwapRunCommand : XExternalEventCommandBase
     {
         private SwapRunEventHandler H => (SwapRunEventHandler)Handler;
         public override string CommandName => "cem_swap_run";
@@ -65,7 +65,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Cemengal
         }
     }
 
-    public class SwapRemoveTrialCommand : ExternalEventCommandBase
+    public class SwapRemoveTrialCommand : XExternalEventCommandBase
     {
         private SwapRemoveTrialEventHandler H => (SwapRemoveTrialEventHandler)Handler;
         public override string CommandName => "cem_swap_remove_trial";
@@ -78,7 +78,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Cemengal
         }
     }
 
-    public class RulesApplyCommand : ExternalEventCommandBase
+    public class RulesApplyCommand : XExternalEventCommandBase
     {
         private RulesApplyEventHandler H => (RulesApplyEventHandler)Handler;
         public override string CommandName => "cem_rules_apply";

@@ -45,7 +45,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Access
             }
             catch (Exception ex)
             {
-                TaskDialog.Show("error", "获取信息失败");
+                TaskDialog.Show("CEM_RevitMCP", "No se han podido leer los datos de la vista.");
             }
             finally
             {

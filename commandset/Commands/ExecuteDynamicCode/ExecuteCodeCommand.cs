@@ -11,7 +11,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.ExecuteDynamicCode
     /// <summary>
     /// 处理代码执行的命令类
     /// </summary>
-    public class ExecuteCodeCommand : ExternalEventCommandBase
+    public class ExecuteCodeCommand : XExternalEventCommandBase
     {
         /// <summary>How long the call waits for Revit (1 minute). The snippet is not stopped when it expires.</summary>
         public const int TimeoutMs = 60000;

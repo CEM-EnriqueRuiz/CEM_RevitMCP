@@ -35,7 +35,7 @@ namespace CEM_RevitMCP_CommandSet.Services.Mep
                 if (ductTypeId == ElementId.InvalidElementId) { Fail("No DuctType available in the document."); return; }
                 if (level == null) { Fail("No level available."); return; }
 
-                using (var tx = new Transaction(doc, "Create Duct"))
+                using (var tx = new Transaction(doc, "Crear conducto"))
                 {
                     tx.Start();
                     foreach (var seg in Request.Segments)

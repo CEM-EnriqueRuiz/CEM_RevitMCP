@@ -6,7 +6,7 @@ using CEM_RevitMCP_CommandSet.Services.Core;
 
 namespace CEM_RevitMCP_CommandSet.Commands.Core
 {
-    public class CreateMaterialCommand : ExternalEventCommandBase
+    public class CreateMaterialCommand : XExternalEventCommandBase
     {
         private CreateMaterialEventHandler H => (CreateMaterialEventHandler)Handler;
         public override string CommandName => "viz_create_material";
@@ -19,7 +19,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class SetMaterialAppearanceCommand : ExternalEventCommandBase
+    public class SetMaterialAppearanceCommand : XExternalEventCommandBase
     {
         private SetMaterialAppearanceEventHandler H => (SetMaterialAppearanceEventHandler)Handler;
         public override string CommandName => "viz_set_material_appearance";
@@ -32,7 +32,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class ListMaterialsCommand : ExternalEventCommandBase
+    public class ListMaterialsCommand : XExternalEventCommandBase
     {
         private ListMaterialsEventHandler H => (ListMaterialsEventHandler)Handler;
         public override string CommandName => "viz_list_materials";
@@ -44,7 +44,7 @@ namespace CEM_RevitMCP_CommandSet.Commands.Core
         }
     }
 
-    public class AssignMaterialCommand : ExternalEventCommandBase
+    public class AssignMaterialCommand : XExternalEventCommandBase
     {
         private AssignMaterialEventHandler H => (AssignMaterialEventHandler)Handler;
         public override string CommandName => "viz_assign_material";
